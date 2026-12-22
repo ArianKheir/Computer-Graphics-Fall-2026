@@ -112,34 +112,16 @@ void grounds(const PlotInfo& plot) {
     }
 }
 
+void label(const Vec& center, std::string_view word, const Vec& tint = porcelain);
+
 void wordmark() {
-    // Letter centerlines use metres in the sign's local XY plane.
-    const auto stroke = [](float x0, float y0, float x1, float y1) {
-        beam({x0, y0, 0.0f}, {x1, y1, 0.0f}, 0.13f, 0.08f, porcelain);
-    };
-    stroke(-2.20f, -0.55f, -2.20f, 0.55f);
-    stroke(-2.20f, 0.52f, -1.47f, 0.52f);
-    stroke(-2.20f, 0.03f, -1.60f, 0.03f);
-    stroke(-1.03f, -0.35f, -1.03f, 0.35f);
-    stroke(-1.03f, 0.35f, -0.78f, 0.55f);
-    stroke(-0.78f, 0.55f, -0.43f, 0.55f);
-    stroke(-0.43f, 0.55f, -0.21f, 0.35f);
-    stroke(-0.21f, 0.35f, -0.21f, -0.35f);
-    stroke(-0.21f, -0.35f, -0.43f, -0.55f);
-    stroke(-0.43f, -0.55f, -0.78f, -0.55f);
-    stroke(-0.78f, -0.55f, -1.03f, -0.35f);
-    stroke(0.26f, 0.55f, 0.26f, -0.52f);
-    stroke(0.26f, -0.52f, 0.93f, -0.52f);
-    stroke(1.41f, -0.53f, 1.41f, 0.53f);
-    stroke(1.41f, 0.53f, 1.84f, 0.53f);
-    stroke(1.84f, 0.53f, 2.19f, 0.23f);
-    stroke(2.19f, 0.23f, 2.19f, -0.23f);
-    stroke(2.19f, -0.23f, 1.84f, -0.53f);
-    stroke(1.84f, -0.53f, 1.41f, -0.53f);
-    MatrixFrame emblem;
-    glTranslatef(2.69f, -0.34f, 0.0f);
-    glRotatef(45.0f, 0, 0, 1);
-    block({}, {0.28f, 0.28f, 0.08f}, amber);
+    MatrixFrame name;
+    glScalef(1.05f,1.05f,1.0f);
+    label({0,0.43f,0},"SADYKHEIR",ink);
+    MatrixFrame subtitle;
+    glTranslatef(0,-0.57f,0);
+    glScalef(0.56f,0.56f,1);
+    label({},"ART GALLERY",ink);
 }
 
 void display(const Placement& pose, int edition) {
@@ -258,15 +240,16 @@ void surrealInterior(const Colliders& hall, const InteriorImages& images) {
         const float t=(i+0.5f)/24.0f, halfWidth=9.2f-7.2f*t;
         const float roof=5.8f-2.6f*t-1.2f*std::sin(glm::pi<float>()*t);
         hall.box({15.7f-halfWidth,3.3f,8.4f-17*t},{0.90f,6.4f,17.0f/24+0.02f});
-        hall.box({15.7f+(10.95f-halfWidth)*0.5f,floor+roof+0.3f,8.4f-17*t},
-                 {10.95f+halfWidth,0.60f,17.0f/24+0.02f});
+        hall.box({15.7f+halfWidth,3.3f,8.4f-17*t},{0.90f,6.4f,17.0f/24+0.02f});
+        hall.box({15.7f,floor+roof+0.3f,8.4f-17*t},
+                 {halfWidth*2,0.60f,17.0f/24+0.02f});
     }
     hall.box({5.95f,3.4f,-1.57f},{0.35f,6.4f,21.14f});
     hall.box({5.95f,3.4f,11.64f},{0.35f,6.4f,0.48f});
     hall.box({5.95f,4.95f,10.2f},{0.35f,3.3f,2.4f});
     hall.box({6.225f,3.4f,8.32f},{0.90f,6.4f,0.18f});
     hall.box({16.55f,3.4f,-9.15f},{21.55f,6.4f,0.25f});
-    hall.box({20.175f,1.65f,-8.95f},{3.6f,3.0f,0.20f});
+    hall.box({15.7f,1.65f,-8.95f},{3.6f,3.0f,0.20f});
 }
 
 void exhibitionHall(const Colliders& site, const InteriorImages& images = {}) {
@@ -316,7 +299,7 @@ void exhibitionHall(const Colliders& site, const InteriorImages& images = {}) {
     }
     {
         MatrixFrame sign;
-        glTranslatef(0, 6.56f, 12.58f);
+        glTranslatef(0, 7.01f, 12.58f);
         wordmark();
     }
     block({0, 3.55f, 12.19f}, {6.0f, 1.47f, 0.64f}, ink);
@@ -366,6 +349,13 @@ void pavilionCanopy(const Vec& accent, float skew) {
 // Each pair of digits is a stroke between nodes of a three-by-three grid.
 std::string_view glyph(char letter) {
     switch (letter) {
+        case 'S': return "2003355886";
+        case 'D': return "0601155776";
+        case 'K': return "063238";
+        case 'H': return "062835";
+        case 'E': return "06023468";
+        case 'G': return "2006688554";
+        case 'O': return "02288660";
         case 'P': return "06022553";
         case 'R': return "0602255348";
         case 'I': return "021768";
@@ -379,7 +369,7 @@ std::string_view glyph(char letter) {
     }
 }
 
-void label(const Vec& center, std::string_view word) {
+void label(const Vec& center, std::string_view word, const Vec& tint) {
     MatrixFrame sign;
     glTranslatef(center.x, center.y, center.z);
     constexpr float spacing = 0.72f;
@@ -391,7 +381,7 @@ void label(const Vec& center, std::string_view word) {
         };
         const auto strokes = glyph(word[i]);
         for (std::size_t j = 0; j < strokes.size(); j += 2) {
-            beam(node(strokes[j]), node(strokes[j + 1]), 0.074f, 0.06f, porcelain);
+            beam(node(strokes[j]), node(strokes[j + 1]), 0.074f, 0.06f, tint);
         }
     }
 }
@@ -540,6 +530,31 @@ void fluorescent(float x,float y,float z,float width,float depth) {
     glPopAttrib();
 }
 
+void woodenFurniture(int type) {
+    const Vec wood{0.34f,0.19f,0.075f}, edge{0.48f,0.29f,0.12f};
+    if(type==0) {
+        block({0,0.47f,0},{0.66f,0.12f,0.65f},edge);
+        for(float x : {-0.25f,0.25f}) for(float z : {-0.24f,0.24f})
+            block({x,0.23f,z},{0.07f,0.46f,0.07f},wood);
+        for(float x : {-0.27f,0.27f}) block({x,0.86f,-0.27f},{0.07f,0.80f,0.07f},wood);
+        for(int i=0;i<3;++i) block({(i-1)*0.18f,0.91f,-0.27f},{0.045f,0.53f,0.045f},edge);
+        block({0,1.23f,-0.27f},{0.65f,0.09f,0.09f},edge);
+    } else {
+        const float h=type==1 ? 2.30f : 1.05f;
+        block({0,h*0.5f,0},{1.20f,h,0.54f},wood);
+        for(int grain=0;grain<7;++grain)
+            block({-0.48f+grain*0.16f,h*0.5f,0.274f},{0.009f,h-0.08f,0.008f},
+                  wood*(0.85f+0.04f*(grain%3)));
+        const int panels=type==1 ? 2 : 3;
+        for(int i=0;i<panels;++i) {
+            const Vec c=type==1 ? Vec{(i-0.5f)*0.57f,h*0.5f,0.285f}
+                                : Vec{0,0.18f+i*0.32f,0.285f};
+            block(c,type==1 ? Vec{0.54f,h-0.12f,0.035f} : Vec{1.10f,0.28f,0.035f},edge);
+            block(c+Vec{type==1 ? 0.16f : 0,0,0.035f},{0.09f,0.04f,0.05f},bronze);
+        }
+    }
+}
+
 void backrooms(const Colliders& site, const InteriorImages& images) {
     constexpr float height=2.85f, wallY=kFloor+height*0.5f;
     texturedBlock({25.6f,kFloor*0.5f,17.5f},{18.4f,kFloor,43.0f},images.carpet,1.6f);
@@ -560,6 +575,24 @@ void backrooms(const Colliders& site, const InteriorImages& images) {
     block({23.35f,2.81f,39.15f},{2.60f,0.12f,0.08f},{0.72f,0.60f,0.32f});
     block({23.35f,3.02f,39.65f},{4.0f,0.12f,1.5f},sand);
     pavers(24.0f,40.8f,15.0f,3.1f,6,2);
+
+    // Edge placements leave the center of each maze cell open.
+    for(int i=0;i<12;++i) {
+        const int row=i%9, column=(i==5 || i==10) ? 0 : (i*3)%4, type=i%3;
+        const float x=16.6f+(column+0.5f)*4.5f;
+        const float z=-3.8f+(row+0.5f)*(42.6f/9);
+        const bool inverted=i==3 || i==8;
+        const bool embedded=i==5 || i==10;
+        const Placement pose{{x+(embedded ? -2.05f : -1.45f),inverted ? 3.02f : kFloor,z},
+                             static_cast<float>((i%2)*180),Vec{1}};
+        MatrixFrame object;
+        pose.apply();
+        if(inverted) glRotatef(180,0,0,1);
+        woodenFurniture(type);
+        const float h=type==0 ? 1.30f : type==1 ? 2.30f : 1.05f;
+        site.box({pose.position.x,inverted ? 3.02f-h*0.5f : kFloor+h*0.5f,z},
+                 {type==0 ? 0.72f : 1.24f,h,0.65f});
+    }
 
     // A deterministic spanning tree makes every maze cell reachable.
     constexpr int columns=4,rows=9,cells=columns*rows;
