@@ -204,3 +204,25 @@ The facade now reads **SADYKHEIR ART GALLERY**, replacing FOLD. Internal `FoldGa
 Latest measurements supersede earlier revision counts. The outdoor geometry accounts for 4,176 ground, 2,148 landmark, 1,500 mosaic, 1,368 exhibit, 3,528 furniture and 17,028 garden vertices; hall 34,398, Print Room 7,584, Backrooms 9,168, the portrait quad (six additional corners when its texture is loaded) and separate mirror draw 2,340 bring the frame total to 83,244. These are expanded triangle corners and line endpoints, matching the checker.
 
 Fresh gate and aerial views accompany this audit. Evidence harnesses stay outside the submitted repository; no camera or core edits are included. Performance depends on hardware. The full stock checker (including night), final submission/ZIP and each member's oral defense are not established by this local audit. Optional bonus eligibility, especially full display-list coverage after the mirror addition, is not guaranteed.
+
+## Reflection optimization check (2026-12-08)
+
+Static architecture already uses a display list. The mirror now computes reflection coordinates once for each of its 392 shared vertices, instead of repeating the calculation for 1,572 face corners every frame. Face-specific longitude seam correction is retained. A numerical guard also prevents a slightly negative floating-point `sin(pi)` from producing invalid tip coordinates through a fractional power.
+
+An external comparison harness verified UV agreement within 0.000001, with identical positions and normals, at five camera locations including a coincident vertex; both reference and optimized calculations used the corrected tip formula. The rebuilt scene and lint pass. The final daytime-only checker reports 83,244 vertices, five textures, 238 colliders, zero failures and one timing warning (8.16 ms average draw). Before optimization the same checker measured 7.65 ms; timings vary, and this does not demonstrate a whole-scene speedup. Isolated mirror-draw medians were approximately 0.173 ms before and 0.170 ms after, a small difference that may be noise. No claim is made that the instructor's performance warning is eliminated. Night checks remain excluded.
+
+## Phase 2 animation
+
+| Moving element | What visitors see | Timing and implementation |
+| --- | --- | --- |
+| Uncanny tree | The trunk turns on its base while the crown turns relative to the trunk. | Automatic seven-second cycle. The trunk and crown use 34° and 38° amplitudes. See `uncannyTree` in `src/SurrealInterior.cpp` and `FoldGallery::update` in `src/MyZone.cpp`. |
+| David Lynch portrait curtains | Two pleated panels gather at the sides, hold the reveal, then close. | Automatic ten-second cycle with 2.4-second opening and closing transitions. See `drawPortraitCurtains` and `FoldGallery::update`. |
+| Backrooms chair | The inverted chair drops straight down, jumps up and down between flashes, then reappears at the ceiling. | Automatic 12-second cycle with 8.7 seconds of stillness before a drop that accelerates through 0.92 m over 1.18 seconds. See `drawFallingChair` and `FoldGallery::updateChair`. |
+| Black-and-white floor | Checkerboard rows scroll toward the entrance while the visitor advances toward the red door. | Active after five metres into the hall. The rows move at the visitor's measured forward speed plus 5 m/s along the hallway. Gray markers travel with the rows. The pattern holds on stops and reversals. See `FoldGallery::updateFloor` and `narrowingGalleryFloor`. |
+| Museum entrance leaves | The doors swing outward around the outer jambs while the central passage stays clear. | Approach opens the leaves, and **O** toggles holding them open. Each leaf swings 65° in 1.4 seconds. See `FoldGallery::updateDoor` and `openDoor`. |
+
+**F8** resets the animation state. The entrance responds to the visitor's location again on the next update.
+
+The easing function is `s(u) = 3u² − 2u³` with `u` clamped to [0, 1]. Its derivative, `6u − 6u²`, is zero at both endpoints. For a full 65° swing, the halfway point is 32.5°. When the door target changes, the current swing angle becomes the new starting angle.
+
+The tree's transform chain is gallery placement → base → trunk yaw → crown yaw about the joint at (−0.05, 2.8, 0) in tree-local metres. If the crown joint is `p`, the crown transform follows the trunk transform and applies `T(p) Ry(crownYaw) T(−p)`. Both joints move together while the base stays fixed. The static meshes for the three sections are stored in display lists.

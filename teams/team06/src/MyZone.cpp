@@ -22,6 +22,32 @@ constexpr float kPath = 0.036f;
 constexpr float kTerrace = 0.060f;
 constexpr float kFloor = 0.18f;
 constexpr float kDoorSwing = 65.0f;
+constexpr float kDoorSeconds = 1.4f;
+constexpr float kCurtainSeconds = 2.4f;
+constexpr float kChairCycleSeconds = 12.0f;
+constexpr float kChairWaitSeconds = 8.7f;
+constexpr float kChairDropSeconds = 1.18f;
+constexpr float kChairDropMetres = 0.92f;
+constexpr float kFloorRunThreshold = 5.0f;
+constexpr float kFloorExtraSpeed = 5.0f;  // m/s while advancing toward the red door
+constexpr Placement kHallway{{15.7f,kFloor+0.028f,8.4f}};
+constexpr Vec kTreePosition{-18.4f,kFloor,5.6f};
+constexpr Vec kPortraitCenter{0,3.4f,-12.06f};
+// This is the first of the existing two inverted Backrooms installations.
+constexpr int kFallingChairIndex = 3;
+constexpr Vec kChairMount{16.6f+1.5f*4.5f-1.45f,3.03f,-3.8f+3.5f*(42.6f/9)};
+
+float smoothstep(float u) {
+    u=std::clamp(u,0.0f,1.0f);
+    return u*u*(3.0f-2.0f*u);
+}
+
+bool inCheckerboardHall(const Vec& position) {
+    const float depth=-position.z;
+    const float halfWidth=9.2f-7.2f*depth/kNarrowingGalleryDepth;
+    return depth>=0.0f && depth<=kNarrowingGalleryDepth &&
+           std::abs(position.x)<halfWidth && position.y>=0.0f && position.y<5.8f;
+}
 
 // Geometry uses the OpenGL stack. Only init needs the matching CPU transforms
 // to register plot-local collision boxes with the city.
@@ -130,14 +156,15 @@ void display(const Placement& pose, int edition) {
     artwork(edition);
 }
 
-void openDoor(const Vec& center, float hingeX, float degrees) {
+void openDoor(GLuint mesh, const Vec& center, float hingeX, float degrees) {
     MatrixFrame leaf;
     glTranslatef(center.x, center.y, center.z);
     // The hinge is on the outer jamb in the door leaf's local coordinates.
     glTranslatef(hingeX, 0.0f, 0.0f);                // T(p)
     glRotatef(degrees, 0.0f, 1.0f, 0.0f);           // R
     glTranslatef(-hingeX, 0.0f, 0.0f);              // T(-p)
-    galleryDoor();
+    if(mesh) glCallList(mesh);
+    else galleryDoor();
 }
 
 void hallRoof() {
@@ -209,13 +236,7 @@ void surrealInterior(const Colliders& hall, const InteriorImages& images) {
         figureSculpture();
         hall.box({-11.6f,2.1f,-10.45f},{1.7f,3.8f,1.5f});
     }
-    {
-        MatrixFrame tree;
-        glTranslatef(-18.4f,kFloor,5.6f);
-        glRotatef(-12,0,1,0);
-        uncannyTree();
-        hall.box({-18.4f,kFloor+2.6f,5.6f},{0.7f,5.2f,0.7f});
-    }
+    hall.box(kTreePosition+Vec{0,2.6f,0},{0.7f,5.2f,0.7f});
     {
         MatrixFrame opening;
         glTranslatef(-16.5f,3.9f,11.88f);
@@ -224,12 +245,12 @@ void surrealInterior(const Colliders& hall, const InteriorImages& images) {
     }
     {
         MatrixFrame portrait;
-        glTranslatef(0,3.4f,-12.06f);
+        glTranslatef(kPortraitCenter.x,kPortraitCenter.y,kPortraitCenter.z);
         framedImage(images.lynch,4.1f*657.0f/1024.0f,4.1f);
     }
     {
         MatrixFrame illusion;
-        glTranslatef(15.7f,floor+0.002f,8.4f);
+        kHallway.apply();
         narrowingGallery();
     }
     facetedCeiling();
@@ -304,19 +325,10 @@ void exhibitionHall(const Colliders& site, const InteriorImages& images = {}) {
     }
     block({0, 3.55f, 12.19f}, {6.0f, 1.47f, 0.64f}, ink);
     block({0, 2.94f, 12.56f}, {6.0f, 0.095f, 0.11f}, bronze);
-    openDoor(kLeftDoor, -1.0f, -kDoorSwing);
-    openDoor(kRightDoor, 1.0f, kDoorSwing);
-
-    // Narrow strips of AABBs follow each open leaf while leaving the entry clear.
-    const float swing = glm::radians(kDoorSwing);
-    for (const float side : {-1.0f, 1.0f}) {
-        for (int i = 0; i < 6; ++i) {
-            const float distance = (i + 0.5f) / 3.0f;
-            walls.box({side * (3.0f - distance * std::cos(swing)), 1.48f,
-                       kLeftDoor.z + distance * std::sin(swing)},
-                      {0.30f, 2.60f, 0.41f});
-        }
-    }
+    // Keep collision on the fixed jambs. The SDK registers static boxes,
+    // while the two leaves sweep away from the permanent central passage.
+    for(float side : {-1.0f,1.0f})
+        walls.box({side*3.0f,1.48f,kLeftDoor.z},{0.20f,2.60f,0.54f});
     hallRoof();
 
     surface(0, kFloor + 0.007f, -0.1f, 52.6f, 23.65f, sand);
@@ -537,7 +549,7 @@ void woodenFurniture(int type) {
         for(float x : {-0.25f,0.25f}) for(float z : {-0.24f,0.24f})
             block({x,0.23f,z},{0.07f,0.46f,0.07f},wood);
         for(float x : {-0.27f,0.27f}) block({x,0.86f,-0.27f},{0.07f,0.80f,0.07f},wood);
-        for(int i=0;i<3;++i) block({(i-1)*0.18f,0.91f,-0.27f},{0.045f,0.53f,0.045f},edge);
+        for(int i=0;i<3;++i) block({(i-1)*0.18f,0.86f,-0.27f},{0.045f,0.70f,0.045f},edge);
         block({0,1.23f,-0.27f},{0.65f,0.09f,0.09f},edge);
     } else {
         const float h=type==1 ? 2.30f : 1.05f;
@@ -578,6 +590,7 @@ void backrooms(const Colliders& site, const InteriorImages& images) {
 
     // Edge placements leave the center of each maze cell open.
     for(int i=0;i<12;++i) {
+        if(i==kFallingChairIndex) continue;
         const int row=i%9, column=(i==5 || i==10) ? 0 : (i*3)%4, type=i%3;
         const float x=16.6f+(column+0.5f)*4.5f;
         const float z=-3.8f+(row+0.5f)*(42.6f/9);
@@ -634,6 +647,28 @@ void backrooms(const Colliders& site, const InteriorImages& images) {
             wall({x,wallY,z+cellDepth*0.5f},{cellWidth+0.22f,height,0.22f});
         if(cell!=7 && cell!=19 && cell!=30)
             fluorescent(x+(row%2 ? 0.40f : -0.35f),3.025f,z,1.20f,0.58f);
+    }
+}
+
+void drawFallingChair(float verticalOffset) {
+    MatrixFrame frame;
+    glTranslatef(kChairMount.x,kChairMount.y+verticalOffset,kChairMount.z);
+    glRotatef(180,0,0,1);
+    woodenFurniture(0);
+}
+
+void drawPortraitCurtains(float opening) {
+    constexpr float halfWidth=1.55f;
+    constexpr float height=4.45f;
+    MatrixFrame frame;
+    glTranslatef(kPortraitCenter.x,kPortraitCenter.y-height*0.5f,kPortraitCenter.z+0.19f);
+    block({0,height+0.14f,0.07f},{2.0f*halfWidth+0.18f,0.09f,0.13f},bronze);
+    for(float side : {-1.0f,1.0f}) {
+        MatrixFrame panel;
+        const float width=1.0f-0.78f*opening;
+        glTranslatef(side*(halfWidth-halfWidth*width*0.5f),0,0);
+        glScalef(width,1,1);
+        velvetCurtain(halfWidth,height);
     }
 }
 
@@ -867,6 +902,8 @@ class FoldGallery final : public Zone {
 public:
     ~FoldGallery() override {
         if (scenery_) glDeleteLists(scenery_, 1);
+        if (treeLists_) glDeleteLists(treeLists_, 3);
+        if (doorAndFloorLists_) glDeleteLists(doorAndFloorLists_, 2);
         if (images_.lynch) glDeleteTextures(1, &images_.lynch);
         if (images_.wallpaper) glDeleteTextures(1, &images_.wallpaper);
         if (images_.carpet) glDeleteTextures(1, &images_.carpet);
@@ -884,24 +921,171 @@ public:
         images_.mirror = makeMirrorMap(context,images_.lynch);
         if (!images_.lynch || !images_.wallpaper || !images_.carpet || !images_.ceiling || !images_.mirror)
             throw std::runtime_error("An interior texture could not be created or loaded");
+        treeLists_ = glGenLists(3);
+        if (treeLists_) compileUncannyTree(treeLists_);
+        doorAndFloorLists_ = glGenLists(2);
+        if(doorAndFloorLists_) {
+            glNewList(doorAndFloorLists_,GL_COMPILE);
+            galleryDoor();
+            glEndList();
+            glNewList(doorAndFloorLists_+1,GL_COMPILE);
+            narrowingGalleryFloor(0.0f);
+            glEndList();
+        }
         scenery_ = glGenLists(1);
         if (scenery_) glNewList(scenery_, GL_COMPILE);
         drawSite(context.plot(), &context, images_);
         if (scenery_) glEndList();
     }
 
+    void update(const Frame& frame) override {
+        const float treePhase=static_cast<float>(std::fmod(frame.time,7.0)/7.0)*glm::two_pi<float>();
+        trunkDegrees_=34.0f*std::sin(treePhase);
+        crownDegrees_=38.0f*std::sin(treePhase-0.85f);
+
+        const float curtainPhase=static_cast<float>(std::fmod(frame.time,10.0));
+        curtainOpening_=smoothstep((curtainPhase-1.0f)/kCurtainSeconds)*
+                        smoothstep((9.3f-curtainPhase)/kCurtainSeconds);
+
+        updateChair(frame.time);
+        updateFloor(frame);
+        updateDoor(frame);
+    }
+
+    void reset() override {
+        trunkDegrees_=0;
+        crownDegrees_=38.0f*std::sin(-0.85f);
+        curtainOpening_=0;
+        chairOffset_=0;
+        chairVisible_=true;
+        floorTravel_=0;
+        hasPreviousCamera_=false;
+        doorOpening_=0;
+        doorFrom_=0;
+        doorElapsed_=0;
+        doorTargetOpen_=false;
+        doorHeldOpen_=false;
+    }
+
+    void onKey(int key) override {
+        if(key=='o') doorHeldOpen_=!doorHeldOpen_;
+    }
+
     void draw(const Context& context) const override {
         if (scenery_) glCallList(scenery_);
         else drawSite(context.plot(), nullptr, images_);
+        if(chairVisible_) drawFallingChair(chairOffset_);
+
         MatrixFrame sculpture;
         kHall.apply();
+        openDoor(doorAndFloorLists_,kLeftDoor,-1.0f,-kDoorSwing*doorOpening_);
+        openDoor(doorAndFloorLists_,kRightDoor,1.0f,kDoorSwing*doorOpening_);
+        drawPortraitCurtains(curtainOpening_);
+        {
+            MatrixFrame tree;
+            glTranslatef(kTreePosition.x,kTreePosition.y,kTreePosition.z);
+            glRotatef(-12,0,1,0);
+            uncannyTree(treeLists_,trunkDegrees_,crownDegrees_);
+        }
+        {
+            MatrixFrame hallway;
+            kHallway.apply();
+            if(doorAndFloorLists_ && floorTravel_==0.0f) glCallList(doorAndFloorLists_+1);
+            else narrowingGalleryFloor(floorTravel_);
+        }
         constexpr Vec location{0,kFloor+0.16f,-6.0f};
         glTranslatef(location.x,location.y,location.z);
         mirrorSculpture(images_.mirror,context.frame().cameraPosition-kHall.position-location);
     }
 
 private:
+    void updateChair(double time) {
+        const float phase=static_cast<float>(std::fmod(time,kChairCycleSeconds));
+        const float fall=phase-kChairWaitSeconds;
+        const float u=std::clamp(fall/kChairDropSeconds,0.0f,1.0f);
+        chairOffset_=-kChairDropMetres*u*u;
+        chairVisible_=true;
+        if(fall<kChairDropSeconds) return;
+
+        struct Glitch {
+            float endTime;
+            float offset;
+            float downwardDrift;
+            bool visible;
+        };
+        // Let the eye catch a short piece of falling motion between the jumps.
+        static constexpr std::array<Glitch,8> frames{{
+            {0.15f,-kChairDropMetres,0.22f,true},
+            {0.23f,0,0,false},
+            {0.42f,-0.54f,0.16f,true},
+            {0.52f,0,0,false},
+            {0.65f,-1.34f,0.12f,true},
+            {0.77f,-0.84f,0.06f,true},
+            {0.82f,-1.18f,0.02f,true},
+            {1.21f,0,0,false},
+        }};
+        const float elapsed=fall-kChairDropSeconds;
+        float startTime=0.0f;
+        for(const auto& frame : frames) {
+            if(elapsed<frame.endTime) {
+                const float progress=(elapsed-startTime)/(frame.endTime-startTime);
+                chairOffset_=frame.offset-frame.downwardDrift*progress;
+                chairVisible_=frame.visible;
+                return;
+            }
+            startTime=frame.endTime;
+        }
+        chairOffset_=0;
+    }
+
+    void updateFloor(const Frame& frame) {
+        const Vec camera=frame.cameraPosition-kHall.position-kHallway.position;
+        const bool inHall=inCheckerboardHall(camera);
+        const float now=std::max(0.0f,-camera.z-kFloorRunThreshold);
+        if(hasPreviousCamera_ && inCheckerboardHall(previousCamera_) && inHall) {
+            const float before=std::max(0.0f,-previousCamera_.z-kFloorRunThreshold);
+            // The camera is sampled after the host applies wheel speed and collision.
+            const float advance=now-before;
+            if(advance>0.0f) {
+                const float extra=kFloorExtraSpeed*frame.dt;
+                floorTravel_=std::fmod(floorTravel_+advance+extra,kNarrowingGalleryDepth);
+            }
+        }
+        previousCamera_=camera;
+        hasPreviousCamera_=true;
+    }
+
+    void updateDoor(const Frame& frame) {
+        const Vec camera=frame.cameraPosition-kHall.position;
+        const bool approaching=std::abs(camera.x)<4.0f &&
+                               std::abs(camera.z-kLeftDoor.z)<11.0f && camera.y<3.8f;
+        const bool open=approaching || doorHeldOpen_;
+        if(open!=doorTargetOpen_) {
+            doorTargetOpen_=open;
+            doorFrom_=doorOpening_;
+            doorElapsed_=0.0f;
+        }
+        doorElapsed_=std::min(kDoorSeconds,doorElapsed_+frame.dt);
+        const float target=doorTargetOpen_ ? 1.0f : 0.0f;
+        doorOpening_=doorFrom_+(target-doorFrom_)*smoothstep(doorElapsed_/kDoorSeconds);
+    }
+
+    float trunkDegrees_=0;
+    float crownDegrees_=38.0f*std::sin(-0.85f);
+    float curtainOpening_=0;
+    float chairOffset_=0;
+    bool chairVisible_=true;
+    float floorTravel_=0;
+    Vec previousCamera_{};
+    bool hasPreviousCamera_=false;
+    float doorOpening_=0;
+    float doorFrom_=0;
+    float doorElapsed_=0;
+    bool doorTargetOpen_=false;
+    bool doorHeldOpen_=false;
     GLuint scenery_ = 0;
+    GLuint treeLists_ = 0;
+    GLuint doorAndFloorLists_ = 0;
     InteriorImages images_;
 };
 
