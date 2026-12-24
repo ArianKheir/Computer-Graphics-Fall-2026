@@ -1,4 +1,4 @@
-#include "GalleryGeometry.h"
+#include "CourtyardAnimation.h"
 
 #include <algorithm>
 #include <array>
@@ -23,13 +23,25 @@ constexpr float kTerrace = 0.060f;
 constexpr float kFloor = 0.18f;
 constexpr float kDoorSwing = 65.0f;
 constexpr float kDoorSeconds = 1.4f;
+constexpr double kTreeCycleSeconds = 7.0;
+constexpr float kTrunkSwingDegrees = 34.0f;
+constexpr float kCrownSwingDegrees = 38.0f;
+constexpr float kCrownPhaseRadians = -0.85f;
+constexpr double kCurtainCycleSeconds = 10.0;
 constexpr float kCurtainSeconds = 2.4f;
+constexpr float kCurtainOpeningStartSeconds = 1.0f;
+constexpr float kCurtainClosingEndSeconds = 9.3f;
 constexpr float kChairCycleSeconds = 12.0f;
-constexpr float kChairWaitSeconds = 8.7f;
+constexpr float kChairWaitSeconds = 7.65f;
 constexpr float kChairDropSeconds = 1.18f;
 constexpr float kChairDropMetres = 0.92f;
+constexpr float kChairReboundHalfSeconds = 0.275f;
+constexpr float kChairReboundMetres = 0.20f;
+constexpr float kChairSettleSeconds = 0.60f;
+constexpr float kChairReturnSeconds = 1.70f;
 constexpr float kFloorRunThreshold = 5.0f;
 constexpr float kFloorExtraSpeed = 5.0f;  // m/s while advancing toward the red door
+constexpr float kFloorResponseSeconds = 0.18f;
 constexpr Placement kHallway{{15.7f,kFloor+0.028f,8.4f}};
 constexpr Vec kTreePosition{-18.4f,kFloor,5.6f};
 constexpr Vec kPortraitCenter{0,3.4f,-12.06f};
@@ -890,6 +902,9 @@ void drawSite(const PlotInfo& plot, Context* context, const InteriorImages& imag
     printRoom(colliders);
     backrooms(colliders, images);
     ribbonCourt(colliders);
+    CourtyardFountain::drawBasin();
+    constexpr float basinWidth = 2.0f * CourtyardFountain::kOuterRadius;
+    colliders.box(CourtyardFountain::kCenter + Vec{0, 0.24f, 0}, {basinWidth, 0.48f, basinWidth});
     mosaicCourt(colliders);
     outdoorExhibits(colliders);
     furniture(plot, colliders);
@@ -936,29 +951,37 @@ public:
         if (scenery_) glNewList(scenery_, GL_COMPILE);
         drawSite(context.plot(), &context, images_);
         if (scenery_) glEndList();
+        sculpture_.init();
+        fountain_.reset();
     }
 
     void update(const Frame& frame) override {
-        const float treePhase=static_cast<float>(std::fmod(frame.time,7.0)/7.0)*glm::two_pi<float>();
-        trunkDegrees_=34.0f*std::sin(treePhase);
-        crownDegrees_=38.0f*std::sin(treePhase-0.85f);
+        const float treePhase=static_cast<float>(std::fmod(frame.time,kTreeCycleSeconds)/kTreeCycleSeconds)*
+                              glm::two_pi<float>();
+        trunkDegrees_=kTrunkSwingDegrees*std::sin(treePhase);
+        crownDegrees_=kCrownSwingDegrees*std::sin(treePhase+kCrownPhaseRadians);
 
-        const float curtainPhase=static_cast<float>(std::fmod(frame.time,10.0));
-        curtainOpening_=smoothstep((curtainPhase-1.0f)/kCurtainSeconds)*
-                        smoothstep((9.3f-curtainPhase)/kCurtainSeconds);
+        const float curtainPhase=static_cast<float>(std::fmod(frame.time,kCurtainCycleSeconds));
+        curtainOpening_=smoothstep((curtainPhase-kCurtainOpeningStartSeconds)/kCurtainSeconds)*
+                        smoothstep((kCurtainClosingEndSeconds-curtainPhase)/kCurtainSeconds);
 
+        sculpture_.update(frame.time);
+        fountain_.update(frame.dt);
         updateChair(frame.time);
         updateFloor(frame);
         updateDoor(frame);
     }
 
     void reset() override {
+        sculpture_.reset();
+        fountain_.reset();
         trunkDegrees_=0;
-        crownDegrees_=38.0f*std::sin(-0.85f);
+        crownDegrees_=kCrownSwingDegrees*std::sin(kCrownPhaseRadians);
         curtainOpening_=0;
         chairOffset_=0;
-        chairVisible_=true;
         floorTravel_=0;
+        floorSpeed_=0;
+        previousCamera_={};
         hasPreviousCamera_=false;
         doorOpening_=0;
         doorFrom_=0;
@@ -969,12 +992,15 @@ public:
 
     void onKey(int key) override {
         if(key=='o') doorHeldOpen_=!doorHeldOpen_;
+        if(key=='p') sculpture_.toggleGuide();
     }
 
     void draw(const Context& context) const override {
         if (scenery_) glCallList(scenery_);
         else drawSite(context.plot(), nullptr, images_);
-        if(chairVisible_) drawFallingChair(chairOffset_);
+        drawFallingChair(chairOffset_);
+        sculpture_.draw();
+        fountain_.draw();
 
         MatrixFrame sculpture;
         kHall.apply();
@@ -1003,54 +1029,31 @@ private:
         const float phase=static_cast<float>(std::fmod(time,kChairCycleSeconds));
         const float fall=phase-kChairWaitSeconds;
         const float u=std::clamp(fall/kChairDropSeconds,0.0f,1.0f);
-        chairOffset_=-kChairDropMetres*u*u;
-        chairVisible_=true;
-        if(fall<kChairDropSeconds) return;
-
-        struct Glitch {
-            float endTime;
-            float offset;
-            float downwardDrift;
-            bool visible;
-        };
-        // Let the eye catch a short piece of falling motion between the jumps.
-        static constexpr std::array<Glitch,8> frames{{
-            {0.15f,-kChairDropMetres,0.22f,true},
-            {0.23f,0,0,false},
-            {0.42f,-0.54f,0.16f,true},
-            {0.52f,0,0,false},
-            {0.65f,-1.34f,0.12f,true},
-            {0.77f,-0.84f,0.06f,true},
-            {0.82f,-1.18f,0.02f,true},
-            {1.21f,0,0,false},
-        }};
         const float elapsed=fall-kChairDropSeconds;
-        float startTime=0.0f;
-        for(const auto& frame : frames) {
-            if(elapsed<frame.endTime) {
-                const float progress=(elapsed-startTime)/(frame.endTime-startTime);
-                chairOffset_=frame.offset-frame.downwardDrift*progress;
-                chairVisible_=frame.visible;
-                return;
-            }
-            startTime=frame.endTime;
-        }
-        chairOffset_=0;
+        const float rebound=smoothstep(elapsed/kChairReboundHalfSeconds)-
+                            smoothstep((elapsed-kChairReboundHalfSeconds)/kChairReboundHalfSeconds);
+        constexpr float returnStart=2.0f*kChairReboundHalfSeconds+kChairSettleSeconds;
+        const float rise=smoothstep((elapsed-returnStart)/kChairReturnSeconds);
+        // The fall gathers speed, brakes before its rebound, then eases back to its mount.
+        chairOffset_=-kChairDropMetres*(u*u*u*(4.0f-3.0f*u)-rise)+kChairReboundMetres*rebound;
     }
 
     void updateFloor(const Frame& frame) {
         const Vec camera=frame.cameraPosition-kHall.position-kHallway.position;
         const bool inHall=inCheckerboardHall(camera);
         const float now=std::max(0.0f,-camera.z-kFloorRunThreshold);
-        if(hasPreviousCamera_ && inCheckerboardHall(previousCamera_) && inHall) {
+        float targetSpeed=0.0f;
+        if(frame.dt>0.0f && hasPreviousCamera_ && inCheckerboardHall(previousCamera_) && inHall) {
             const float before=std::max(0.0f,-previousCamera_.z-kFloorRunThreshold);
             // The camera is sampled after the host applies wheel speed and collision.
             const float advance=now-before;
-            if(advance>0.0f) {
-                const float extra=kFloorExtraSpeed*frame.dt;
-                floorTravel_=std::fmod(floorTravel_+advance+extra,kNarrowingGalleryDepth);
-            }
+            if(advance>0.0f) targetSpeed=advance/frame.dt+kFloorExtraSpeed;
         }
+        // Integrate an exponential response so starts and stops ease over time.
+        const float blend=-std::expm1(-frame.dt/kFloorResponseSeconds);
+        const float travel=targetSpeed*frame.dt+(floorSpeed_-targetSpeed)*kFloorResponseSeconds*blend;
+        floorTravel_=std::fmod(floorTravel_+std::max(travel,0.0f),kNarrowingGalleryDepth);
+        floorSpeed_+=(targetSpeed-floorSpeed_)*blend;
         previousCamera_=camera;
         hasPreviousCamera_=true;
     }
@@ -1071,11 +1074,11 @@ private:
     }
 
     float trunkDegrees_=0;
-    float crownDegrees_=38.0f*std::sin(-0.85f);
+    float crownDegrees_=kCrownSwingDegrees*std::sin(kCrownPhaseRadians);
     float curtainOpening_=0;
     float chairOffset_=0;
-    bool chairVisible_=true;
     float floorTravel_=0;
+    float floorSpeed_=0;
     Vec previousCamera_{};
     bool hasPreviousCamera_=false;
     float doorOpening_=0;
@@ -1087,6 +1090,8 @@ private:
     GLuint treeLists_ = 0;
     GLuint doorAndFloorLists_ = 0;
     InteriorImages images_;
+    CourtyardSculpture sculpture_;
+    CourtyardFountain fountain_;
 };
 
 }  // namespace team06
