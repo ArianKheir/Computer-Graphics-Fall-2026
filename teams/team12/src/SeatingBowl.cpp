@@ -84,34 +84,49 @@ glm::vec3 seatColor(const SeatPlacement& seat) {
 }
 
 void drawSeatRow(const SeatingRow& row, const SeatingBowl& bowl) {
-    constexpr std::array<glm::vec3, 6> corners{{
-        {-0.20f, -0.01f, 0.20f}, {0.20f, -0.01f, 0.20f},
-        {-0.22f, 0.0f, -0.15f}, {0.22f, 0.0f, -0.15f},
-        {-0.19f, 0.35f, -0.21f}, {0.19f, 0.35f, -0.21f},
-    }};
-    constexpr std::array<int, 12> triangles{{0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5}};
-    const auto emitVertex = [](const glm::vec3& vertex) { glVertex3f(vertex.x, vertex.y, vertex.z); };
-    const auto rotate = [](glm::vec3 point, float cosine, float sine) {
-        return glm::vec3{cosine * point.x + sine * point.z, point.y, -sine * point.x + cosine * point.z};
-    };
-
-    // Batch the seat surfaces in the row frame.
-    glBegin(GL_TRIANGLES);
-    for (const auto& seat : row.seats) {
-        if (static_cast<std::size_t>(seat.id) < bowl.detailedSeatCount) continue;
-        const auto color = seatColor(seat);
-        glColor3f(color.r, color.g, color.b);
-        const float yaw = glm::radians(seat.yawDegrees);
-        const float cosine = std::cos(yaw);
-        const float sine = std::sin(yaw);
-        for (const int index : triangles) {
-            const auto normal = index < 4 ? glm::vec3{0.0f, 1.0f, 0.03f} : glm::vec3{0.0f, 0.17f, 0.985f};
-            const auto turned = rotate(normal, cosine, sine);
-            glNormal3f(turned.x, turned.y, turned.z);
-            emitVertex(seat.position + rotate(corners[index], cosine, sine));
+    // Share planar surfaces over a short chord, never across an aisle or tunnel.
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
+    if (bowl.seatMask) {
+        glEnable(GL_ALPHA_TEST);
+        glAlphaFunc(GL_GREATER, .48f);
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, bowl.seatMask);
+    }
+    glBegin(GL_QUADS);
+    for (std::size_t i = 0; i < row.seats.size();) {
+        const auto& first = row.seats[i++];
+        if (static_cast<std::size_t>(first.id) < bowl.detailedSeatCount) continue;
+        int count = 1;
+        while (bowl.seatMask && count < 5 && i < row.seats.size() &&
+               glm::distance(row.seats[i].position,row.seats[i-1].position) < .65f) {
+            ++count;
+            ++i;
         }
+        const auto& last = row.seats[i-1];
+        const auto facing = [](const SeatPlacement& seat) {
+            const float a = glm::radians(seat.yawDegrees);
+            return glm::vec3{std::sin(a),0,std::cos(a)};
+        };
+        const auto forward = glm::normalize(facing(first)+facing(last));
+        const glm::vec3 right{forward.z,0,-forward.x};
+        const auto center = (first.position+last.position)*.5f;
+        const float half = .5f*(glm::distance(first.position,last.position)+(bowl.seatMask ? seatSpacing : .42f));
+        const auto edge = [&](float side, float depth, float height, float v) {
+            const auto p = center + right*(side*half) + forward*depth + glm::vec3{0,height,0};
+            glTexCoord2f(side < 0 ? 0.f : float(count),v);
+            glVertex3f(p.x,p.y,p.z);
+        };
+        const auto color = seatColor(first);
+        glColor3f(color.r,color.g,color.b);
+        glNormal3f(0,1,0);
+        edge(-1,.20f,-.01f,0); edge(1,.20f,-.01f,0);
+        edge(1,-.15f,0,.5f); edge(-1,-.15f,0,.5f);
+        glNormal3f(forward.x*.985f,.17f,forward.z*.985f);
+        edge(-1,-.15f,0,.5f); edge(1,-.15f,0,.5f);
+        edge(1,-.21f,.35f,1); edge(-1,-.21f,.35f,1);
     }
     glEnd();
+    glPopAttrib();
 
     if constexpr (useDetailedSeats) {
         for (const auto& seat : row.seats) {
@@ -227,6 +242,17 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
 
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx) {
     SeatingBowl bowl;
+    // One repeating seat silhouette with a narrow gap and rounded corners.
+    std::array<unsigned char,32*32*4> mask{};
+    for (int y = 0; y < 32; ++y) {
+        for (int x = 0; x < 32; ++x) {
+            const int inset = 3 + std::max(0, std::abs(y-16)-12);
+            const int p = (32*y+x)*4;
+            mask[p] = mask[p+1] = mask[p+2] = 255;
+            mask[p+3] = x >= inset && x < 32-inset ? 255 : 0;
+        }
+    }
+    bowl.seatMask = ctx.createTexture(32,32,mask.data(),{true,true,false});
 
     for (int tier = 0; tier < static_cast<int>(layout.tiers.size()); ++tier) {
         for (int sector = 0; sector < seatingSectors; ++sector) {

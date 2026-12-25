@@ -1,6 +1,7 @@
 #include "Plaza.h"
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <glm/gtc/constants.hpp>
 #include "Roof.h"
@@ -15,9 +16,9 @@ constexpr int atlasHeight = 1024;
 constexpr int signCount = static_cast<int>(Wayfinding::Count);
 static_assert(signCount * signHeight <= atlasHeight);
 constexpr std::array<std::string_view, signCount> signs{{
-    "ALLIANZ ARENA", "< STADIUM", "TICKETS >", "FAN SHOP >", "PARKING >",
+    "ALLIANZ ARENA", "STADIUM", "TICKETS", "FAN SHOP", "PARKING",
     "01  EUR 25", "02  EUR 25", "HOME / AWAY", "SCARVES", "FOOTBALLS",
-    "CHECKOUT", "ACCESSIBLE", "ENTRY >", "< EXIT", "TICKETS", "FC BAYERN FAN SHOP", "OPEN 10:00-20:00", "MATCHDAY COLLECTION",
+    "CHECKOUT", "ACCESSIBLE", "PARKING ENTRY", "PARKING EXIT", "TICKETS", "FC BAYERN FAN SHOP", "OPEN 10:00-20:00", "MATCHDAY COLLECTION",
     "EUR 89", "EUR 18", "EUR 24", "TICKET VALIDATION", "PAY HERE",
     "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"
 }};
@@ -27,7 +28,7 @@ glm::vec2 portalColumn(const StadiumLayout& layout, float side) {
 }
 
 glm::vec2 waitingBench(const StadiumLayout& layout, float index) {
-    return layout.ticketCourt.center + glm::vec2{2.8f * index, -3.2f};
+    return glm::vec2{-8.65f + 1.65f*index,48.65f}*(layout.outerSize.x/112.f);
 }
 
 void fixtureCollider(citylab::Context& ctx, glm::vec2 center, glm::vec2 half, float height) {
@@ -43,10 +44,10 @@ void drawPortal(const StadiumLayout& layout, GLuint texture) {
     const auto& portal = layout.entrancePortal;
     for (float side : {-1.0f, 1.0f}) {
         const auto p = portalColumn(layout, side);
-        drawBox({p.x,.28f,p.y}, {0.72f,.56f,1.9f}, graphite);
-        drawBox({p.x,4.35f,p.y}, {.42f,8.3f,1.28f}, metal);
-        drawBox({p.x + side*.24f,4.37f,p.y}, {.20f,8.34f,1.36f}, red);
-        drawBox({p.x,4.31f,p.y+.654f}, {.11f,7.44f,.042f}, white);
+        drawBox({p.x,.28f,p.y}, {0.72f,.56f,.98f}, graphite);
+        drawBox({p.x,4.35f,p.y}, {.42f,8.3f,.79f}, metal);
+        drawBox({p.x + side*.24f,4.37f,p.y}, {.20f,8.34f,.82f}, red);
+        drawBox({p.x,4.31f,p.y+.406f}, {.11f,7.44f,.042f}, white);
     }
     const ScopedMatrix frame;
     translateTo(portal.center);
@@ -72,26 +73,28 @@ void drawPortal(const StadiumLayout& layout, GLuint texture) {
     }
 }
 
-void drawDirectory(GLuint texture, glm::vec2 point) {
+void drawDirectory(GLuint texture, const StadiumLayout& layout) {
     const ScopedMatrix frame;
-    translateTo(point);
-    glRotatef(-18,0,1,0);
-    drawBox({0,1.28f,0}, {1.8f,2.25f,.16f}, graphite);
-    drawBox({0,.12f,0}, {1.92f,.24f,.47f}, metal);
+    translateTo(layout.directory);
+    drawBox({0,1.44f,0},{2.54f,2.24f,.16f},graphite);
+    drawBox({0,.22f,0},{2.64f,.20f,.54f},metal);
+    drawBox({0,2.60f,0},{2.54f,.08f,.17f},red);
+    const glm::vec2 entrance{layout.stadiumCenter.x,layout.stadiumCenter.z+layout.mainEntrance.y};
+    const glm::vec2 destinations[]{entrance,layout.ticketOffice.center,layout.fanShop.center,layout.parking.center};
     constexpr Wayfinding labels[]{Wayfinding::Stadium,Wayfinding::Tickets,Wayfinding::Shop,Wayfinding::Parking};
     for (int i = 0; i < 4; ++i) {
-        drawWayfinding(texture, labels[i], {0,2.18f-i*.29f,.088f}, 1.72f,.26f);
+        const float y = 2.26f-i*.52f;
+        drawWayfinding(texture,labels[i],{.22f,y,.089f},1.95f,.40f);
+        // Viewed from +Z, forward (-Z) is up on the directory.
+        const auto d = destinations[i]-layout.directory;
+        const ScopedMatrix arrow;
+        glTranslatef(-.94f,y,.094f);
+        glRotatef(glm::degrees(std::atan2(-d.y,d.x)),0,0,1);
+        Mesh head;
+        addTriangle(head,{.18f,0,0},{-.02f,.135f,0},{-.02f,-.135f,0});
+        addQuad(head,{-.16f,-.045f,0},{-.02f,-.045f,0},{-.02f,.045f,0},{-.16f,.045f,0});
+        drawMesh(head,white);
     }
-    // A compact plan of the oval and eastern public spine.
-    glColor3f(white.r,white.g,white.b);
-    glBegin(GL_LINE_LOOP);
-    for (int i = 0; i < 12; ++i) {
-        const auto p = ovalPoint({.47f,.23f}, glm::two_pi<float>()*i/12.0f);
-        glVertex3f(p.x-.18f,p.y+.61f,.09f);
-    }
-    glEnd();
-    drawBox({.46f,.62f,.09f}, {.09f,.48f,.012f}, red);
-    drawBox({.60f,.76f,.09f}, {.22f,.13f,.012f}, blue);
 }
 
 }  // namespace
@@ -109,17 +112,16 @@ GLuint makeWayfinding(citylab::Context& ctx) {
             }
         }
         const int letters = static_cast<int>(signs[i].size());
-        const int advance = std::min(10,(signWidth-8)/letters);
-        const int offset = (signWidth - advance*letters+advance-5)/2;
+        const bool directory = i >= int(Wayfinding::Stadium) && i <= int(Wayfinding::Parking);
+        const int advance = directory ? 13 : std::min(10,(signWidth-8)/letters);
+        const int offset = directory ? 9 : (signWidth - advance*letters+advance-5)/2;
         for (std::size_t c = 0; c < signs[i].size(); ++c) {
             const char ch = signs[i][c];
             auto glyph = stadiumGlyph(ch);
-            if (ch == '<') glyph = {2,4,8,16,8,4,2};
-            if (ch == '>') glyph = {8,4,2,1,2,4,8};
             if (ch == '/') glyph = {1,1,2,4,8,16,16};
             for (int r = 0; r < 7; ++r) {
-                for (int x = 0; x < 5; ++x) {
-                    if ((glyph[r] & (16u >> x)) == 0) continue;
+                for (int x = 0; x < (directory ? 10 : 5); ++x) {
+                    if ((glyph[r] & (16u >> (directory ? x/2 : x))) == 0) continue;
                     const auto p = 4*((i*signHeight+12-r)*signWidth+offset+advance*c+x);
                     pixels[p] = pixels[p+1] = pixels[p+2] = 248;
                 }
@@ -191,10 +193,10 @@ void drawPlazaBin() {
 
 void registerPlaza(const StadiumLayout& layout, citylab::Context& ctx) {
     for (float side : {-1.0f, 1.0f}) {
-        fixtureCollider(ctx, portalColumn(layout, side), {.37f,.96f}, 8.54f);
+        fixtureCollider(ctx, portalColumn(layout, side), {.37f,.49f}, 8.54f);
         fixtureCollider(ctx, waitingBench(layout, side), {.90f,.27f}, .98f);
     }
-    fixtureCollider(ctx, layout.directory, {.99f,.53f}, 2.41f);
+    fixtureCollider(ctx, layout.directory, {1.32f,.27f}, 2.64f);
 }
 
 void drawPlaza(const StadiumLayout& layout, GLuint texture) {
@@ -203,7 +205,7 @@ void drawPlaza(const StadiumLayout& layout, GLuint texture) {
     const float width = path.size.x;
     const float south = path.center.y - path.size.y*.5f;
     for (float side : {-1.0f,1.0f}) {
-        const float x = side*(width*.5f-.25f);
+        const float x = path.center.x + side*(width*.5f-.25f);
         drawPaving({{x,path.center.y},{.16f,path.size.y}}, .132f, metal);
         drawPaving({{x-side*.29f,path.center.y},{.12f,path.size.y}}, .133f, deepRed);
     }
@@ -222,8 +224,9 @@ void drawPlaza(const StadiumLayout& layout, GLuint texture) {
         const ScopedMatrix bench;
         translateTo(waitingBench(layout,side));
         glTranslatef(0,.122f,0);
+        glRotatef(180,0,1,0);
         drawPlazaBench();
-        glTranslatef(side*1.35f,0,0);
+        glTranslatef(-side*1.45f,0,0);
         drawPlazaPlanter();
     }
     {
@@ -232,7 +235,7 @@ void drawPlaza(const StadiumLayout& layout, GLuint texture) {
         glTranslatef(0,.122f,0);
         drawPlazaBin();
     }
-    drawDirectory(texture, layout.directory);
+    drawDirectory(texture, layout);
 }
 
 }  // namespace team12

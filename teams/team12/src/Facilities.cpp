@@ -76,13 +76,35 @@ void drawSignFace(glm::vec3 position, glm::vec2 size, float yawDegrees, GLuint t
     glPopAttrib();
 }
 
+void drawVerticalPanel(glm::vec3 center, float width, float height, glm::vec3 color);
+
+// Recessed-looking clerestory bands on the three secondary elevations.
+void drawClerestories(float halfWidth, float halfDepth, float height) {
+    for (int side : {-1,1,2}) {
+        const ScopedMatrix wall;
+        glRotatef(90.f*side,0,1,0);
+        const float span = side == 2 ? halfWidth : halfDepth;
+        const float z = side == 2 ? halfDepth : halfWidth;
+        const int bays = std::max(2,int(span));
+        const float pitch = (2*span-.64f)/bays;
+        drawVerticalPanel({0,height,z+.012f},pitch*bays,.96f,graphite);
+        drawVerticalPanel({0,height-.53f,z+.014f},pitch*bays,.10f,deepRed);
+        for (int i=0; i<bays; ++i) {
+            const float x = pitch*(i+.5f-.5f*bays);
+            drawVerticalPanel({x,height,z+.023f},pitch-.10f,.80f,windowGlass);
+            drawVerticalPanel({x,height+.31f,z+.031f},pitch-.10f,.08f,glassHighlight);
+        }
+    }
+}
+
 void drawTicketOffice(const Footprint& office, GLuint sign) {
     const ScopedMatrix booth;
     glTranslatef(office.center.x, 0.0f, office.center.y);
-    glRotatef(-90.0f, 0.0f, 1.0f, 0.0f);  // Windows face the gate path.
+    glRotatef(ticketOfficeYaw, 0.0f, 1.0f, 0.0f);
     const float scale = office.size.x / ticketOfficeSize.x;
     glScalef(scale, scale, scale);
 
+    drawClerestories(2.6f,1.70f,2.02f);
     drawBox({0,0.09f,0}, {5.2f,0.18f,3.4f}, palette::concrete);
     drawBox({0,1.58f,-1.59f}, {5.2f,2.80f,0.22f}, palette::facadeWhite);
     for (const float x : {-2.49f, 2.49f}) {
@@ -116,8 +138,8 @@ void drawTicketOffice(const Footprint& office, GLuint sign) {
     drawWayfinding(sign, Wayfinding::TicketOffice, {0,2.72f,1.717f}, 3.45f,.40f);
     {
         const ScopedMatrix streetSign;
-        glTranslatef(2.608f,2.70f,0);
-        glRotatef(90,0,1,0);
+        glTranslatef(-2.62f,2.76f,0);
+        glRotatef(-90,0,1,0);
         drawWayfinding(sign, Wayfinding::TicketOffice, {}, 2.95f,.40f);
     }
     for (float x : {-2.15f,0.0f,2.15f}) {
@@ -385,6 +407,7 @@ void drawFanShop(const Footprint& shop, GLuint signs) {
     const float scale = shop.size.x / fanShopSize.x;
     glScalef(scale, scale, scale);
 
+    drawClerestories(8,5,2.55f);
     drawBox({0, 0.06f, 0}, {16, 0.12f, 10}, palette::concrete);
     for (std::size_t i = 0; i < shopObstacles.size(); ++i) {
         const auto& box = shopObstacles[i];
@@ -460,8 +483,8 @@ constexpr ParkedCar parkedCars[]{
 };
 
 glm::vec2 parkingSpot(const Footprint& parking, int row, int stall) {
-    const float scale = parking.size.x / 24.0f;
-    return parking.center + glm::vec2{-1.1f+(stall-2.5f)*3.0f,row*6.0f}*scale;
+    const float scale = parking.size.x / 20.0f;
+    return parking.center + glm::vec2{.6f+(stall-2.5f)*3.0f,row*6.0f}*scale;
 }
 
 void drawWheel(float x, float z, float side) {
@@ -589,38 +612,91 @@ void drawParkingCurb(const std::array<glm::vec2,N>& edge) {
 
 void drawParkingPavement(const Footprint& parking) {
     const ScopedMatrix frame;
-    const float scale = parking.size.x/24.0f;
+    const float scale = parking.size.x/20.0f;
     glTranslatef(parking.center.x,0,parking.center.y);
     glScalef(scale,1,scale);
 
-    // Every joint shares an edge at the same elevation. The flared throat
-    // leads to the narrow drive and a chamfered turnaround behind the shop.
-    Mesh asphalt;
-    const auto section = [&](float leftNear, float rightNear, float nearZ,
-                             float leftFar, float rightFar, float farZ) {
-        addQuad(asphalt,{leftNear,asphaltHeight,nearZ},{leftFar,asphaltHeight,farZ},
-                {rightFar,asphaltHeight,farZ},{rightNear,asphaltHeight,nearZ});
-    };
-    section(-12,12,-9,-12,12,9);
-    section(7.9f,12,9,8.4f,12,12);
-    section(8.4f,12,12,8.4f,12,36.8f);
-    section(-2.2f,12,36.8f,-3.5f,12,38.1f);
-    section(-3.5f,12,38.1f,-3.5f,12,41.7f);
-    section(-3.5f,12,41.7f,-2.1f,10.65f,43.1f);
-    drawMesh(asphalt,parkingAsphalt);
-    // The west cut leads at grade to the existing crossing and public spine.
-    drawPaving({{-13.1f,0},{2.2f,3.2f}},asphaltHeight,palette::paving);
+    drawPaving({{0,0},{20,18}},asphaltHeight,parkingAsphalt);
+    drawPaving({{-11,0},{2,3.2f}},asphaltHeight,palette::paving);
+    drawParkingCurb(std::array<glm::vec2,4>{{{-10,-1.6f},{-10,-9},{10,-9},{10,-3}}});
+    drawParkingCurb(std::array<glm::vec2,4>{{{10,3},{10,9},{-10,9},{-10,1.6f}}});
+}
 
-    drawParkingCurb(std::array<glm::vec2,4>{{{-12,-1.6f},{-12,-9},{12,-9},{12,7.40f}}});
-    // Leave the payment apron and barrier access open on the east edge.
-    drawParkingCurb(std::array<glm::vec2,12>{{
-        {12,11.8f},{12,41.7f},{10.65f,43.1f},{-2.1f,43.1f},{-3.5f,41.7f},{-3.5f,38.1f},
-        {-2.2f,36.8f},{8.4f,36.8f},{8.4f,12},{7.9f,9},{-12,9},{-12,1.6f}
-    }});
+// The city hedge opens only at the front gate. Reserve its left four metres
+// for pedestrians and sweep two three-metre lanes around the shop.
+void drawAccessRoad(GLuint signs, float scale) {
+    const ScopedMatrix road;
+    glScalef(scale,1,scale);
+    const auto strip = [](float x,float z,float w,float d) {
+        drawPaving({{x,z},{w,d}},asphaltHeight,parkingAsphalt);
+    };
+    strip(2,49.5f,6,1);
+    strip(37.5f,43,59,6);
+    strip(74,10,6,52);
+    const auto bend = [](glm::vec2 center,float radius,float start) {
+        std::array<glm::vec2,13> outer{},inner{};
+        Mesh surface;
+        const auto at = [](glm::vec2 p) { return glm::vec3{p.x,asphaltHeight,p.y}; };
+        for (int i=0;i<=12;++i) {
+            const float a = glm::radians(start+7.5f*i);
+            outer[i] = center + ovalPoint(glm::vec2{radius+3},a);
+            inner[12-i] = center + ovalPoint(glm::vec2{radius-3},a);
+            if (i) addQuad(surface,at(outer[i-1]),at(inner[13-i]),at(inner[12-i]),at(outer[i]));
+        }
+        drawMesh(surface,parkingAsphalt);
+        drawParkingCurb(outer);
+        drawParkingCurb(inner);
+    };
+    bend({8,49},6,180);
+    bend({67,36},7,0);
+    bend({67,-16},7,-90);
+    for (float s : {-1.f,1.f}) {
+        drawBox({37.5f,.112f,43+s*3.1f},{59,.21f,.20f},metal);
+        drawBox({74+s*3.1f,.112f,-13.25f},{.20f,.21f,5.5f},metal);
+        drawBox({74+s*3.1f,.112f,13.75f},{.20f,.21f,44.5f},metal);
+    }
+    // Flush crossing from the public spine to the pay station.
+    drawPaving({{58,-9.5f},{26,2}},.126f,palette::paving);
+    drawPaving({{77.95f,-9.5f},{1.9f,2}},.143f,palette::paving);
+    drawPaving({{78.45f,-5.75f},{.9f,5.5f}},.143f,palette::paving);
+    for (int i=0;i<8;++i) drawPaving({{71.45f+.73f*i,-9.5f},{.36f,2}},.154f,white);
+    for (int i=0;i<14;++i) {
+        drawPaving({{11+4.f*i,43},{2,.10f}},.14f,white);
+        if (i != 1) drawPaving({{74,-14+3.7f*i},{.10f,1.8f}},.14f,white);
+    }
+    const auto arrow = [](float x,float z,float yaw) {
+        const ScopedMatrix frame;
+        glTranslatef(x,.146f,z);
+        glRotatef(yaw,0,1,0);
+        drawPaving({{-.5f,0},{1.6f,.25f}},0,white);
+        Mesh head;
+        addTriangle(head,{1.27f,0,0},{.3f,0,-.62f},{.3f,0,.62f});
+        drawMesh(head,white);
+    };
+    for (float x : {12.f,38.f,63.f}) {
+        arrow(x,44.5f,0);
+        arrow(x,41.5f,180);
+    }
+    for (float z : {-12.f,10.f,32.f}) {
+        arrow(75.5f,z,90);
+        arrow(72.5f,z,-90);
+    }
+    arrow(3.4f,48.5f,70);
+    arrow(.6f,48.3f,-110);
+    const auto marker = [&](float x,float z,float yaw,Wayfinding label) {
+        const ScopedMatrix face;
+        glTranslatef(x,0,z);
+        glRotatef(yaw,0,1,0);
+        drawBox({0,1.1f,0},{.12f,2.2f,.12f},graphite);
+        drawBox({0,2.27f,0},{3.6f,.65f,.16f},graphite);
+        drawWayfinding(signs,label,{0,2.27f,.088f},3.54f,.60f);
+    };
+    marker(8.5f,47.5f,-45,Wayfinding::Entry);
+    marker(69.25f,-16.f,-135,Wayfinding::Exit);
 }
 
 void drawParking(const Footprint& parking, GLuint signs) {
-    const float scale = parking.size.x / 24.0f;
+    const float scale = parking.size.x / 20.0f;
     const auto local = [&](float x, float z) { return parking.center+glm::vec2{x,z}*scale; };
     const auto mark = [&](float x, float z, float w, float d, glm::vec3 paint = white) {
         drawPaving({local(x,z),glm::vec2{w,d}*scale},.142f,paint);
@@ -628,8 +704,8 @@ void drawParking(const Footprint& parking, GLuint signs) {
 
     drawParkingPavement(parking);
     for (int row : {-1,1}) {
-        for (int i = 0; i <= 6; ++i) mark(-10.1f+3*i,6.0f*row,.105f,5.1f);
-        mark(-1.1f,8.52f*row,18.0f,.11f);
+        for (int i = 0; i <= 6; ++i) mark(-8.4f+3*i,6.0f*row,.105f,5.1f);
+        mark(.6f,8.52f*row,18.0f,.11f);
         for (int i = 0; i < 6; ++i) {
             const auto location = parkingSpot(parking,row,i);
             const ScopedMatrix number;
@@ -640,9 +716,9 @@ void drawParking(const Footprint& parking, GLuint signs) {
             drawWayfinding(signs,static_cast<Wayfinding>(index),{},.73f*scale,.37f*scale);
         }
     }
-    mark(-8.6f,-6.0f,2.7f,4.80f,blue);
+    mark(-6.9f,-6.0f,2.7f,4.80f,blue);
     {
-        const auto symbol = local(-8.6f,-5.58f);
+        const auto symbol = local(-6.9f,-5.58f);
         const ScopedMatrix wheelchair;
         glTranslatef(symbol.x,.148f,symbol.y);
         glScalef(scale,scale,scale);
@@ -660,17 +736,17 @@ void drawParking(const Footprint& parking, GLuint signs) {
         glEnd();
         drawPaving({{.03f,-.47f},{.13f,.13f}},.001f,white);
     }
-    for (int i = 0; i < 5; ++i) mark(-11.1f,-1.2f+.6f*i,1.2f,.27f);
-    for (float x : {-6.0f,-1.2f,3.6f}) mark(x,0,1.75f,.08f,metal);
+    for (int i = 0; i < 5; ++i) mark(-9.2f,-1.2f+.6f*i,1.5f,.27f);
+    for (float x : {-4.8f,0.f,4.8f}) mark(x,0,1.75f,.08f,metal);
     for (float side : {-1.0f,1.0f}) {
-        const auto p = local(side*4.8f,-side*1.35f);
+        const auto p = local(side*4.8f,side*1.35f);
         Mesh arrow;
         const auto tip = p+glm::vec2{side*.78f,0}*scale;
         addTriangle(arrow,{tip.x,.146f,tip.y},
                     {tip.x-side*.47f*scale,.146f,tip.y-.38f*scale},
                     {tip.x-side*.47f*scale,.146f,tip.y+.38f*scale});
         drawMesh(arrow,white);
-        mark(side*4.8f-.18f*side,-side*1.35f,1.06f,.18f);
+        mark(side*4.8f-.18f*side,side*1.35f,1.06f,.18f);
     }
     for (const auto& car : parkedCars) {
         const ScopedMatrix parked;
@@ -691,50 +767,20 @@ void drawParking(const Footprint& parking, GLuint signs) {
             drawVerticalPanel({},1.50f*scale,.07f,graphite);
         }
     }
-    const auto hump = local(10.2f,9.25f);
-    drawBox({hump.x,.144f,hump.y},{3.56f*scale,.045f,.43f*scale},graphite);
-    for (float x : {8.9f,9.75f,10.6f,11.45f}) {
-        drawPaving({local(x,9.25f),{.28f*scale,.39f*scale}},.168f,{.88f,.72f,.24f});
-    }
-    const auto kiosk = local(12.55f,8.6f);
-    drawPaving({local(12.64f,8.6f),{1.28f*scale,2.4f*scale}},.143f,palette::paving);
-    const auto planting = local(13.45f,8.2f);
-    drawPaving({planting,{.46f*scale,2.15f*scale}},.140f,metal);
-    drawPaving({planting,{.38f*scale,1.98f*scale}},.142f,{.28f,.42f,.22f});
+    drawAccessRoad(signs,scale);
+    const auto kiosk = local(20.75f,18);
+    drawPaving({local(20.625f,17),{.75f*scale,4.f*scale}},.143f,palette::paving);
     drawBox({kiosk.x,.73f,kiosk.y},{.44f,1.18f,.31f},graphite);
     drawWayfinding(signs,Wayfinding::Pay,{kiosk.x,1.13f,kiosk.y+.159f},.415f,.24f);
     drawVerticalPanel({kiosk.x,.91f,kiosk.y+.159f},.28f,.10f,glassHighlight);
     drawVerticalPanel({kiosk.x,.71f,kiosk.y+.159f},.22f,.035f,metal);
-    for (float z : {7.49f,9.71f}) {
-        const auto bollard = local(12.45f,z);
-        drawBox({bollard.x,.52f,bollard.y},{.13f,.76f,.13f},metal);
-        drawVerticalPanel({bollard.x,.76f,bollard.y+.068f},.13f,.10f,deepRed);
-    }
-    const auto barrier = local(12.26f,10.02f);
-    drawBox({barrier.x,.62f,barrier.y},{.27f,.97f,.32f},deepRed);
-    {
-        const ScopedMatrix openGate;
-        glTranslatef(barrier.x,1.06f,barrier.y);
-        glRotatef(-68,0,0,1);
-        drawBox({-1.42f,0,0},{2.84f,.10f,.10f},white);
-        for (float x : {-.5f,-1.30f,-2.10f,-2.60f}) {
-            drawVerticalPanel({x,0,.052f},.24f,.10f,deepRed);
-        }
-    }
-    for (const glm::vec2 offset : {glm::vec2{-11.55f,7.66f},{11.68f,-7.65f}}) {
+    for (const glm::vec2 offset : {glm::vec2{-9.55f,7.66f},{10.65f,-8.25f}}) {
         const auto lamp = local(offset.x,offset.y);
         drawBox({lamp.x,1.71f,lamp.y},{.105f,3.15f,.105f},metal);
         drawBox({lamp.x,3.31f,lamp.y},{.47f,.13f,.28f},graphite);
         drawPaving({lamp,{.42f,.24f}},3.243f,white);
     }
-    for (float side : {-1.0f,1.0f}) {
-        const auto p = local(10.2f+side*2.15f,8.2f);
-        drawBox({p.x,.81f,p.y},{.09f,1.6f,.09f},metal);
-        drawBox({p.x,1.51f,p.y},{1.37f,.37f,.10f},graphite);
-        drawWayfinding(signs,side < 0 ? Wayfinding::Entry : Wayfinding::Exit,
-                       {p.x,1.51f,p.y+.052f},1.34f,.34f);
-    }
-    const auto accessible = local(-8.6f,-8.77f);
+    const auto accessible = local(-6.9f,-8.77f);
     drawBox({accessible.x,.75f,accessible.y},{.08f,1.45f,.08f},metal);
     drawWayfinding(signs,Wayfinding::Accessible,{accessible.x,1.47f,accessible.y+.045f},1.48f,.32f);
 }
@@ -745,6 +791,7 @@ void drawOperationsCenter(const Footprint& operations) {
     glTranslatef(operations.center.x, 0.0f, operations.center.y);
     glScalef(scale, scale, scale);
 
+    drawClerestories(6,4,2.55f);
     drawBox({0, 0.06f, 0}, {12.0f, 0.12f, 8.0f}, palette::concrete);
     for (const auto& box : operationsObstacles) drawBox(box.center, box.size, box.color);
     drawBox({0, 3.88f, 0.06f}, {12.38f, 0.23f, 8.30f}, palette::steel);
@@ -789,8 +836,8 @@ StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& 
     ctx.addCollider({office.center.x - half.x, 0.0f, office.center.y - half.y},
                     {office.center.x + half.x, officeHeight * scale, office.center.y + half.y});
     for (float z : {-2.15f,0.0f,2.15f}) {
-        ctx.addCollider({office.center.x-3.40f*scale,0,office.center.y+(z-.09f)*scale},
-                        {office.center.x-1.95f*scale,.9f*scale,office.center.y+(z+.09f)*scale});
+        ctx.addCollider({office.center.x+1.95f*scale,0,office.center.y+(z-.09f)*scale},
+                        {office.center.x+3.40f*scale,.9f*scale,office.center.y+(z+.09f)*scale});
     }
     const auto& billboard = layout.entranceBillboard;
     const float billboardScale = billboard.size.x / entranceBillboardSize.x;
@@ -807,10 +854,11 @@ StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& 
     for (const auto& box : shopObstacles) {
         addBoxCollider(ctx, shopOrigin, shopScale, box);
     }
-    const float parkingScale = layout.parking.size.x / 24.0f;
+    const float parkingScale = layout.parking.size.x / 20.0f;
     const auto parkingCenter = layout.parking.center;
-    const auto meter = parkingCenter + glm::vec2{12.55f,8.6f}*parkingScale;
+    const auto meter = parkingCenter + glm::vec2{20.75f,18}*parkingScale;
     ctx.addCollider({meter.x-.23f,0,meter.y-.17f},{meter.x+.23f,1.34f,meter.y+.17f});
+    addBoxCollider(ctx,{0,0,0},parkingScale,{{8.5f,1.1f,47.5f},{.15f,2.2f,.15f},graphite});
     for (const auto& car : parkedCars) {
         const auto spot = parkingSpot(layout.parking,car.row,car.stall);
         const auto model = carModels[car.model];

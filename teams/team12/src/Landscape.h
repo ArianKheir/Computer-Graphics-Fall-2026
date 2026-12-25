@@ -27,7 +27,6 @@ struct StadiumGrounds {
     std::vector<LandscapeTree> trees;
     std::vector<LandscapeObject> lamps;
     std::vector<LandscapeObject> benches;
-    std::vector<LandscapeObject> bollards;
     Mesh whiteBallPanels;
     Mesh blackBallPanels;
 };

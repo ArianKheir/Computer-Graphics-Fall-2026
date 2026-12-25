@@ -11,6 +11,7 @@
 #include "framework/PlatformWindow.h"
 #include "Celebration.h"
 #include "BroadcastCamera.h"
+#include "AnimatedFacilities.h"
 #include "Roof.h"
 #include "Spidercam.h"
 
@@ -55,7 +56,7 @@ private:
     std::vector<GLuint> textures;
 };
 
-void walk(const TestContext& ctx, std::initializer_list<glm::vec2> points) {
+void walk(const TestContext& ctx, const std::vector<glm::vec2>& points) {
     auto point = points.begin();
     glm::vec3 feet{point->x,0,point->y};
     for (++point; point != points.end(); ++point) {
@@ -289,17 +290,45 @@ int main() try {
     auto zone = factory();
     zone->init(ctx);
     require(ctx.world.size() <= 400,"collider budget");
-    walk(ctx,{{0,54},{0,37.55f},{-18,37.55f},{-18,23}});
-    walk(ctx,{{0,42},{0,36},{59,36},{59,28},{57.5f,28}});
-    walk(ctx,{{0,42},{0,36},{43,36},{43,-23},{48.7f,-23}});
+    walk(ctx,{{-3,54},{-3,37.55f},{-18,37.55f},{-18,23}});
+    walk(ctx,{{-3,42},{-3,36},{59,36},{59,28},{57.5f,28}});
+    walk(ctx,{{-3,42},{-3,36},{43,36},{43,-23},{48.7f,-23}});
     walk(ctx,{{43,-23},{43,-37},{54.9f,-37},{54.9f,-39}});
     walk(ctx,{{43,-23},{18.5f,-23}});
-    walk(ctx,{{0,46},{6.8f,47.13f},{7.8f,47.13f}});
-    for (float x : {68.25f,70.15f}) {
-        walk(ctx,{{x,-23},{x,16.9f},{58.0f,16.9f}});
+    for (float z : {44.285f,46.715f}) walk(ctx,{{-3,z},{-11.7f,z}});
+    for (int fps : {24,60,144}) {
+        for (int i=0; i<=32*fps; ++i) {
+            const auto gate = team12::sampleEntryGate(double(i)/fps);
+            const double t = double(i%(16*fps))/fps;
+            require(gate.green == (t>=9.5 && t<14.5),"entry signal");
+            require(gate.degrees>=0 && gate.degrees<=90,"entry arm range");
+            if (t<=8) require(gate.degrees==0,"closed duration");
+            if (gate.green) require(gate.degrees==90,"open duration");
+            const double progress = std::clamp(t<14.5 ? (t-8)/1.5 : (16-t)/1.5,0.,1.);
+            const double expected = 90*progress*progress*(3-2*progress);
+            require(std::abs(gate.degrees-expected)<.001,"entry easing or repeat");
+        }
     }
-    std::cout << "Approach routes pass for stadium, shop, parking, operations, tunnel, tickets and parking turnaround\n";
-
+    walk(ctx,{{3.5f,51},{3.5f,49},{4.8f,45.8f},{8,44.5f},{67,44.5f},{73,42},
+              {75.5f,36},{75.5f,-16},{73,-22},{67,-24.5f},{50,-24.5f}});
+    walk(ctx,{{50,-21.5f},{67,-21.5f},{71,-20},{72.5f,-16},{72.5f,36},{71,40},
+              {67,41.5f},{8,41.5f},{2.7f,43.7f},{.5f,49},{.5f,51}});
+    walk(ctx,{{43,-9.5f},{78.45f,-9.5f},{78.45f,-4.3f},{77.75f,-4.3f}});
+    walk(ctx,{{43,2},{69,2},{69,36},{59,36}});
+    walk(ctx,{{24,36},{24,33},{20,33},{20,25.5f},{29,25.5f},{29,33},{24,33}});
+    walk(ctx,{{43,-5},{36,-5}});
+    const auto concourse = [&](int i) {
+        const float angle = glm::radians(i*.5f);
+        const auto p = team12::ovalPoint(layout.outerSize*.5f+glm::vec2{3.2f},angle);
+        auto point = p + glm::vec2{layout.stadiumCenter.x,layout.stadiumCenter.z};
+        // Join the main promenade past the turnstiles and the directory.
+        if (point.y > 30 && point.x > -21 && point.x < 1) point.y = 37.55f;
+        return point;
+    };
+    std::vector<glm::vec2> circuit;
+    for (int i=0; i<=720; ++i) circuit.push_back(concourse(i));
+    walk(ctx,circuit);
+    std::cout << "Stadium, shop, parking entry and exit, operations, tunnel, tickets and monument pass\n";
     const auto roof = team12::makeStadiumRoof(layout,ctx);
     for (const auto scorer : {Scorer::Bayern,Scorer::Barcelona}) {
         team12::StadiumCelebration celebration;
@@ -334,7 +363,7 @@ int main() try {
             zone->update(ctx.now);
             if (i%2 != 0) continue;
             const auto measure = citylab::measureDrawing([&] { zone->draw(ctx); });
-            if (measure.overflow || measure.vertices > 100000) {
+            if (measure.overflow || measure.vertices > team12::vertexBudget::target) {
                 std::cerr << "Vertex budget exceeded: " << measure.vertices << '\n';
                 throw std::runtime_error("draw exceeds vertex budget");
             }

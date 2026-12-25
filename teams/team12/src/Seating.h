@@ -40,6 +40,7 @@ struct SeatingBowl {
     std::vector<SeatingSection> sections;
     Mesh stairs;
     Mesh rails;
+    GLuint seatMask = 0;
     Mesh detailedSeat;
     std::size_t detailedSeatCount = 0;
 };

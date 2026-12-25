@@ -32,15 +32,10 @@ void color(const glm::vec3& rgb) {
 void AnimatedFlags::init(const StadiumLayout& layout) {
     scale_ = layout.pitch.size.x / 70.0f;
     const float front = layout.plot.depth * 0.5f;
-    const float gate = layout.plot.gateWidth * 0.5f;
-    const float innerX = gate + 6.8f * scale_;
-    const float outerX = innerX + 4.8f * scale_;
-    const float innerZ = front - 6.4f * scale_;
-    const float outerZ = front - 4.0f * scale_;
-    flags_[0].origin = {-outerX, outerZ};
-    flags_[1].origin = {-innerX, innerZ};
-    flags_[2].origin = {innerX, innerZ};
-    flags_[3].origin = {outerX, outerZ};
+    flags_[0].origin = {-28*scale_,front-2*scale_};
+    flags_[1].origin = {-21*scale_,front-2*scale_};
+    flags_[2].origin = {14*scale_,front-2*scale_};
+    flags_[3].origin = {22*scale_,front-2*scale_};
     for (auto& flag : flags_) {
         flag.outward = std::copysign(1.0f, flag.origin.x);
     }
