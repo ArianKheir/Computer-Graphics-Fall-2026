@@ -160,7 +160,7 @@ public:
         haveEye_ = true;
         const bool atBarrier = barrierZone().sees(eye, velocity, kSensorLead);
         const bool atDoor = dockDoorZone().sees(eye, velocity, kSensorLead);
-        const bool inTruckPath = docking_.truckMoving() && truckPathZone().sees(eye, velocity, kSensorLead);
+        const bool inTruckPath = (docking_.truckMoving() || docking_.trailerDoorsMoving()) && truckPathZone().sees(eye, velocity, kSensorLead);
 
         float remaining = frame.dt;
         while (remaining > 0.0f) {  // split a long frame so the Euler steps stay small
@@ -198,6 +198,8 @@ public:
         const float x = w.position.x + bayCenterX(w, layout_.animatedBay);
         const float dock = w.position.z + 0.5f * w.depth + w.platformDepth + kDockGap;
         const float rear = dock + docking_.truckOffset(), half = 0.5f * kTruckWidth + 0.6f;
+        if (docking_.trailerDoorsMoving())  // the leaves sweep 1.4 m behind and beside the trailer
+            return {x - half - 1.0f, x + half + 1.0f, rear - 2.0f, rear + 2.0f, -1.0f, 2.6f};
         const float z0 = docking_.reversing() ? std::max(dock, rear - 3.0f) : rear;
         const float z1 = rear + kTruckLength + (docking_.reversing() ? 0.0f : 3.0f);
         return {x - half, x + half, z0, z1, -1.0f, 2.6f};
@@ -292,7 +294,8 @@ private:
             glPushMatrix();
             glTranslatef(t.x, 0.0f, t.z);
             glRotatef(t.yawDegrees, 0.0f, 1.0f, 0.0f);
-            drawTruck(palette::containers[t.colour], 0.0f, t.atDock);
+            const float doors = t.atDock ? kTrailerDoorOpenDegrees : 0.0f;
+            drawTruck(palette::containers[t.colour], 0.0f, doors, doors);
             glPopMatrix();
         }
         for (const VehicleSlot& c : layout_.cars) {
@@ -368,8 +371,9 @@ private:
         glPushMatrix();  // the truck that docks there
         glTranslatef(w.position.x + bayCenterX(w, bay), 0.0f,
                      w.position.z + 0.5f * w.depth + w.platformDepth + kDockGap + docking_.truckOffset());
-        // Rear doors open while the leveller is down (loading).
-        drawTruck(palette::containers[3], docking_.wheelDegrees(), docking_.lipDegrees() < 30.0f);
+        // The driver opens the rear doors before reversing and shuts them after pulling away.
+        drawTruck(palette::containers[3], docking_.wheelDegrees(), docking_.leftDoorDegrees(),
+                  docking_.rightDoorDegrees());
         glPopMatrix();
 
         drawBarrierBoom(layout_.gatehouse, barrier_.angleDegrees());

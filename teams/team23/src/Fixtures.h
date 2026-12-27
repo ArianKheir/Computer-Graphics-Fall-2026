@@ -31,9 +31,12 @@ void drawContainer(float length, const Rgb& colour);
 // A semi-trailer truck. The origin is under the trailer's rear doors and the
 // cab points to +z, so a truck backed into a dock needs only a translation.
 // wheelDegrees turns every wheel about its axle (it rolls when the truck moves).
-// rearOpen: the rear doors are swung round against the sides and the dark
-// load space shows, as at a dock while it is loaded.
-void drawTruck(const Rgb& cab, float wheelDegrees = 0.0f, bool rearOpen = false);
+// The two rear doors turn about their hinges at the trailer's rear corners:
+// 0 = shut, kTrailerDoorOpenDegrees = swung right round, flat along the side,
+// as at a dock while the trailer is loaded.
+constexpr float kTrailerDoorOpenDegrees = 270.0f;
+void drawTruck(const Rgb& cab, float wheelDegrees = 0.0f, float leftDoorDegrees = 0.0f,
+               float rightDoorDegrees = 0.0f);
 
 // A car, 4.4 m long, nose towards +z.
 void drawCar(const Rgb& body);

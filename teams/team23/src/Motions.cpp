@@ -246,15 +246,21 @@ void CraneMotion::placeLoad(float x) {
 // ================================================================ docking
 
 namespace {
-// The docking cycle, in seconds from its start.
-constexpr float kReverseEnd = 8.0f;     // reversing onto the dock
-constexpr float kDoorUpEnd = 10.0f;     // roller door opens
-constexpr float kLipDownEnd = 11.5f;    // lip swings onto the trailer
-constexpr float kLoadingEnd = 23.5f;    // forklifts load the trailer
-constexpr float kLipUpEnd = 25.0f;      // lip back to hanging
-constexpr float kDoorDownEnd = 27.0f;   // door closes
-constexpr float kDriveOffEnd = 34.0f;   // truck pulls away
-constexpr float kDockingCycle = 40.0f;  // then waits for the next one
+// The docking cycle, in seconds from its start. It starts out in the yard,
+// where there is room behind the trailer: the driver opens the rear doors.
+constexpr float kDoorsOpenStart = 0.0f;
+constexpr float kLeafSeconds = 2.6f;    // one leaf, 270 degrees
+constexpr float kLeafDelay = 0.4f;      // the second leaf follows the first
+constexpr float kReverseStart = 3.6f;   // doors flat along the sides, now reverse
+constexpr float kReverseEnd = 11.6f;    // on the dock
+constexpr float kDoorUpEnd = 13.6f;     // roller door opens
+constexpr float kLipDownEnd = 15.1f;    // lip swings onto the trailer
+constexpr float kLoadingEnd = 27.1f;    // forklifts load the trailer
+constexpr float kLipUpEnd = 28.6f;      // lip back to hanging
+constexpr float kDoorDownEnd = 30.6f;   // roller door closes
+constexpr float kDriveOffEnd = 37.6f;   // truck pulls away
+constexpr float kDoorsShutStart = 37.9f;  // and the rear doors are shut (until 40.9 s)
+constexpr float kDockingCycle = 44.0f;  // a pause with shut doors, then the next load
 constexpr float kLipHanging = 70.0f, kLipOnTrailer = kLipOnTrailerDegrees;
 constexpr float kWheelRadius = 0.5f;
 
@@ -269,15 +275,16 @@ void DockingMotion::reset() {
 }
 
 bool DockingMotion::truckMoving() const {
-    return time_ < kReverseEnd || (time_ >= kDoorDownEnd && time_ < kDriveOffEnd) ||
-           time_ > kDockingCycle - 0.5f;  // about to reverse again
+    return reversing() || (time_ >= kDoorDownEnd && time_ < kDriveOffEnd);
 }
 
-bool DockingMotion::reversing() const { return time_ < kReverseEnd || time_ > kDockingCycle - 0.5f; }
+bool DockingMotion::reversing() const {
+    return time_ > kReverseStart - 0.5f && time_ < kReverseEnd;  // or just about to
+}
 
 void DockingMotion::update(float dt, bool pathBlocked, bool atDoor) {
     // The truck waits while someone is in its way; loading goes on as usual.
-    if (!(pathBlocked && truckMoving())) time_ = std::fmod(time_ + dt, kDockingCycle);
+    if (!(pathBlocked && (truckMoving() || trailerDoorsMoving()))) time_ = std::fmod(time_ + dt, kDockingCycle);
 
     // Door sensor: roll up fast, stay up a moment after the visitor has gone.
     sensorHold_ = atDoor ? kSensorHoldSeconds : std::max(0.0f, sensorHold_ - dt);
@@ -292,12 +299,31 @@ void DockingMotion::update(float dt, bool pathBlocked, bool atDoor) {
 }
 
 float DockingMotion::truckOffset() const {
-    if (time_ < kReverseEnd) return lerp(kApproachDistance, 0.0f, phase(time_, 0.0f, kReverseEnd));
+    if (time_ < kReverseEnd) return lerp(kApproachDistance, 0.0f, phase(time_, kReverseStart, kReverseEnd));
     if (time_ < kDoorDownEnd) return 0.0f;
     return lerp(0.0f, kApproachDistance, phase(time_, kDoorDownEnd, kDriveOffEnd));
 }
 
 float DockingMotion::wheelDegrees() const { return truckOffset() / kWheelRadius * kRadToDeg; }
+
+// The right leaf overlaps the left one: it opens first and shuts last.
+float DockingMotion::rightDoorDegrees() const {
+    const float shut = phase(time_, kDoorsShutStart + kLeafDelay, kDoorsShutStart + kLeafDelay + kLeafSeconds);
+    const float open = phase(time_, kDoorsOpenStart, kDoorsOpenStart + kLeafSeconds);
+    return kTrailerDoorOpenDegrees * (open - shut);
+}
+
+float DockingMotion::leftDoorDegrees() const {
+    const float shut = phase(time_, kDoorsShutStart, kDoorsShutStart + kLeafSeconds);
+    const float open = phase(time_, kDoorsOpenStart + kLeafDelay, kDoorsOpenStart + kLeafDelay + kLeafSeconds);
+    return kTrailerDoorOpenDegrees * (open - shut);
+}
+
+bool DockingMotion::trailerDoorsMoving() const {
+    constexpr float both = kLeafSeconds + kLeafDelay;
+    return (time_ > kDoorsShutStart && time_ < kDoorsShutStart + both) ||
+           (time_ > kDoorsOpenStart && time_ < kDoorsOpenStart + both);
+}
 
 float DockingMotion::doorOpen() const { return std::max(cycleDoorOpen(), sensorDoor_.value()); }
 

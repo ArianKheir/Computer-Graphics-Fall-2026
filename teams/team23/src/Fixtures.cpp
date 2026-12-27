@@ -62,15 +62,80 @@ void drawContainer(float length, const Rgb& colour) {
     endBatch();
 }
 
-void drawTruck(const Rgb& cab, float wheelDegrees, bool rearOpen) {
-    constexpr float trailerLength = 13.6f, trailerHeight = 2.7f;
+namespace {
 
-    beginBatch();  // the six body boxes go out as one batch
-    paint(palette::white);  // trailer box
-    boxAt({0.0f, kTrailerFloor + trailerHeight * 0.5f, trailerLength * 0.5f}, {kTruckWidth, trailerHeight, trailerLength});
+constexpr float kTrailerLength = 13.6f, kTrailerHeight = 2.7f;
+constexpr float kTrailerWall = 0.06f;
+
+// The inside of the trailer: plywood floor, grey lining and the load at the
+// front end. Only drawn when the doors are not shut. Goes into an open batch.
+void trailerInside() {
+    constexpr float hw = 0.5f * kTruckWidth - kTrailerWall, top = kTrailerFloor + kTrailerHeight - kTrailerWall;
+    constexpr float front = kTrailerLength - kTrailerWall, lining = 0.01f;
+    paint(palette::woodTop);
+    boxBetween({-hw, kTrailerFloor - 0.005f, 0.02f}, {hw, kTrailerFloor + 0.005f, front});
+    paint(palette::steel);
+    boxBetween({-hw, kTrailerFloor + 0.005f, 0.02f}, {-hw + lining, top, front});
+    boxBetween({hw - lining, kTrailerFloor + 0.005f, 0.02f}, {hw, top, front});
+    boxBetween({-hw + lining, top - lining, 0.02f}, {hw - lining, top, front});
+    paint(palette::darkSteel);
+    boxBetween({-hw + lining, kTrailerFloor + 0.005f, front - lining}, {hw - lining, top - lining, front});
+    for (int row = 0; row < 3; ++row) {  // stacks of boxes, two side by side
+        const float z = 5.0f + 1.5f * static_cast<float>(row);
+        for (int sx = -1; sx <= 1; sx += 2) {
+            const float h = 1.5f + 0.25f * static_cast<float>((row + (sx > 0 ? 1 : 0)) % 3);
+            paint((row + (sx > 0 ? 1 : 0)) % 2 == 0 ? palette::cardboard : palette::white);
+            boxAt({sx * 0.6f, kTrailerFloor + 0.005f + 0.5f * h, z}, {1.05f, h, 1.2f});
+        }
+    }
+}
+
+// One leaf of the trailer's rear doors (side -1 or +1), turned openDegrees
+// about its hinge: 0 = shut across the opening, 270 = flat along the side.
+void trailerDoor(int side, float openDegrees) {
+    constexpr float thickness = 0.04f, sideGap = 0.05f;  // the gap leaves room for the lock rods
+    const float s = static_cast<float>(side);
+    const float y0 = kTrailerFloor - 0.05f, y1 = kTrailerFloor + kTrailerHeight - 0.02f;
+    // p: the hinge pin, outside the rear corner of the trailer.
+    const glm::vec3 p(s * (0.5f * kTruckWidth + sideGap + thickness), 0.0f, -0.01f);
+    auto across = [s](float xa, float xb, float ya, float yb, float za, float zb) {  // xa, xb: distance from the middle
+        boxBetween({std::min(s * xa, s * xb), ya, za}, {std::max(s * xa, s * xb), yb, zb});
+    };
+    glPushMatrix();
+    glTranslatef(p.x, p.y, p.z);                      // T(p)
+    glRotatef(-s * openDegrees, 0.0f, 1.0f, 0.0f);    // R = Ry: out and round to the side
+    glTranslatef(-p.x, -p.y, -p.z);                   // T(-p)
+    beginBatch();
+    paint(palette::white);  // the leaf, from the rear corner to the middle
+    across(0.005f, 0.5f * kTruckWidth, y0, y1, p.z - thickness, p.z);
+    paint(palette::darkSteel);  // two lock rods with a handle, three hinge straps
+    across(0.18f, 0.22f, y0 + 0.05f, y1 - 0.05f, p.z - thickness - 0.03f, p.z - thickness);
+    across(0.78f, 0.82f, y0 + 0.05f, y1 - 0.05f, p.z - thickness - 0.03f, p.z - thickness);
+    across(0.22f, 0.5f, y0 + 0.9f, y0 + 0.95f, p.z - thickness - 0.025f, p.z - thickness);
+    for (float y : {0.3f, 1.35f, 2.4f})
+        across(0.5f * kTruckWidth, 0.5f * kTruckWidth + sideGap + thickness, y0 + y - 0.05f, y0 + y + 0.05f,
+               p.z - thickness + 0.005f, p.z - 0.005f);
+    endBatch();
+    glPopMatrix();
+}
+
+}  // namespace
+
+void drawTruck(const Rgb& cab, float wheelDegrees, float leftDoorDegrees, float rightDoorDegrees) {
+    constexpr float hw = 0.5f * kTruckWidth, roof = kTrailerFloor + kTrailerHeight, wall = kTrailerWall;
+
+    beginBatch();  // the body boxes go out as one batch
+    paint(palette::white);  // trailer: a hollow box, open at the rear
+    boxBetween({-hw, kTrailerFloor - 0.1f, 0.0f}, {hw, kTrailerFloor - 0.005f, kTrailerLength});
+    boxBetween({-hw, kTrailerFloor - 0.005f, 0.0f}, {-hw + wall, roof - wall, kTrailerLength});
+    boxBetween({hw - wall, kTrailerFloor - 0.005f, 0.0f}, {hw, roof - wall, kTrailerLength});
+    boxBetween({-hw, roof - wall, 0.0f}, {hw, roof, kTrailerLength});
+    boxBetween({-hw + wall, kTrailerFloor - 0.005f, kTrailerLength - wall}, {hw - wall, roof - wall, kTrailerLength});
+    if (leftDoorDegrees > 0.0f || rightDoorDegrees > 0.0f) trailerInside();
 
     paint(palette::brandBlue);  // company stripe along both sides
-    boxAt({0.0f, kTrailerFloor + 1.0f, trailerLength * 0.5f}, {kTruckWidth + 0.02f, 0.45f, trailerLength - 0.6f});
+    for (int sx = -1; sx <= 1; sx += 2)
+        boxAt({sx * hw, kTrailerFloor + 1.0f, kTrailerLength * 0.5f}, {0.02f, 0.45f, kTrailerLength - 0.6f});
 
     paint(palette::darkSteel);  // chassis under trailer and tractor
     boxAt({0.0f, 0.95f, 8.2f}, {1.1f, 0.3f, 15.6f});
@@ -84,18 +149,10 @@ void drawTruck(const Rgb& cab, float wheelDegrees, bool rearOpen) {
     paint(palette::darkSteel);  // front bumper
     boxAt({0.0f, 0.85f, 16.5f}, {2.45f, 0.4f, 0.2f});
 
-    if (rearOpen) {
-        paint(palette::darkSteel);  // the open load space, just behind the rear frame
-        boxBetween({-0.5f * kTruckWidth + 0.08f, kTrailerFloor, -0.012f},
-                   {0.5f * kTruckWidth - 0.08f, kTrailerFloor + trailerHeight - 0.1f, -0.004f});
-        paint(palette::white);  // both doors swung round flat against the sides
-        for (int sx = -1; sx <= 1; sx += 2) {
-            const float x0 = sx * (0.5f * kTruckWidth + 0.005f), x1 = sx * (0.5f * kTruckWidth + 0.045f);
-            boxBetween({std::min(x0, x1), kTrailerFloor + 0.05f, 0.01f},
-                       {std::max(x0, x1), kTrailerFloor + trailerHeight - 0.05f, 0.5f * kTruckWidth - 0.05f});
-        }
-    }
     endBatch();
+
+    trailerDoor(-1, leftDoorDegrees);
+    trailerDoor(1, rightDoorDegrees);
 
     paint(palette::rubber);  // wheels: three trailer axles, drive axle, steer axle
     const float axles[] = {1.6f, 2.9f, 4.2f, 12.6f, 15.4f};

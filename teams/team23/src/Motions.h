@@ -79,7 +79,10 @@ public:
     float truckOffset() const;     // 0 = docked, kApproachDistance = away
     float wheelDegrees() const;    // rolling without slipping
     float doorOpen() const;        // 0 closed .. 1 rolled up
-    float lipDegrees() const;      // about the hinge: 70 hanging, -5 on the trailer
+    float lipDegrees() const;      // about the hinge: 70 hanging, -19 on the trailer
+    float leftDoorDegrees() const;   // trailer's rear doors: 0 shut .. 270 flat along the side
+    float rightDoorDegrees() const;  // opens first, shuts last
+    bool trailerDoorsMoving() const;
     bool truckMoving() const;      // reversing or driving off (or about to)
     bool reversing() const;        // moving towards the dock (else away from it)
 
