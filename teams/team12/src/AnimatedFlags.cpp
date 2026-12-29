@@ -23,10 +23,6 @@ void drawPole() {
     drawBox({0.0f, 5.83f, 0.0f}, {0.14f, 0.14f, 0.14f}, {0.82f, 0.67f, 0.34f});
 }
 
-void color(const glm::vec3& rgb) {
-    glColor3f(rgb.r, rgb.g, rgb.b);
-}
-
 }  // namespace
 
 void AnimatedFlags::init(const StadiumLayout& layout) {
@@ -72,31 +68,44 @@ void AnimatedFlags::draw() const {
         glScalef(scale_, scale_, scale_);
         poleList_.draw(drawPole);
 
-        const auto vertex = [&](int c, int r) {
+        const auto vertex = [&](int c, int r, float side) {
             const auto& column = flag.wave[c];
             const float x = flag.outward * width * c / columns;
             const float y = top - height * r / rows;
-            glNormal3f(column.normal.x, column.normal.y, column.normal.z);
-            glVertex3f(x, y, column.offset);
+            return SurfaceVertex{{x, y, column.offset}, side * column.normal};
         };
-        // Reverse the winding for poles whose cloth extends to the left.
         const int right = flag.outward > 0.0f ? 1 : 0;
         const int left = 1 - right;
-        glBegin(GL_TRIANGLES);
+        Mesh primary, secondary;
+        primary.reserve(4 * columns * rows);
+        secondary.reserve(2 * columns * rows);
         for (int row = 0; row < rows; ++row) {
             for (int col = 0; col < columns; ++col) {
-                const bool diagonalPattern = i == 1 || i == 2;
-                color(diagonalPattern ? (i == 1 ? blue : red) : (row == 1 ? white : red));
-                vertex(col + left, row);
-                vertex(col + left, row + 1);
-                vertex(col + right, row + 1);
-                if (diagonalPattern) color(white);
-                vertex(col + left, row);
-                vertex(col + right, row + 1);
-                vertex(col + right, row);
+                for (float side : {1.0f, -1.0f}) {
+                    const auto a = vertex(col + left, row, side);
+                    const auto b = vertex(col + left, row + 1, side);
+                    const auto c = vertex(col + right, row + 1, side);
+                    const auto d = vertex(col + right, row, side);
+                    const bool diagonal = i == 1 || i == 2;
+                    auto& first = (!diagonal && row == 1) ? secondary : primary;
+                    auto& second = (diagonal || row == 1) ? secondary : primary;
+                    if (side > 0.0f) {
+                        addSmoothTriangle(first, a, b, c);
+                        addSmoothTriangle(second, a, c, d);
+                    } else {
+                        addSmoothTriangle(first, a, c, b);
+                        addSmoothTriangle(second, a, d, c);
+                    }
+                }
             }
         }
-        glEnd();
+        // Exactly coincident layers require culling to select the observer-facing side.
+        glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        drawMesh(primary, i == 1 ? blue : red);
+        drawMesh(secondary, white);
+        glPopAttrib();
     }
 }
 
