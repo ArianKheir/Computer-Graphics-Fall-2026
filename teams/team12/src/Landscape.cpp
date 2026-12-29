@@ -1,3 +1,6 @@
+#include "Textures.h"
+#include "Materials.h"
+#include "Lighting.h"
 #include "Landscape.h"
 #include "Plaza.h"
 
@@ -89,6 +92,7 @@ void drawMonument(const StadiumLayout& layout, const StadiumGrounds& grounds) {
     glTranslatef(0.0f, 4.19f, 0.0f);
     glRotatef(18.0f, 0.0f, 0.0f, 1.0f);
     glScalef(0.75f, 0.75f, 0.75f);
+    const ScopedMaterial finish{polished};
     drawMesh(grounds.whiteBallPanels, ivory);
     drawMesh(grounds.blackBallPanels, {0.08f, 0.09f, 0.10f});
 }
@@ -238,26 +242,41 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
     return grounds;
 }
 
-void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds) {
+void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint pavingTexture) {
     drawPad({{0.0f,0.0f}, {layout.plot.width, layout.plot.depth}}, 0.010f, palette::ground);
     for (const auto& garden : grounds.gardens) {
         drawPaving({garden.center,garden.size+glm::vec2{.34f}}, .092f, plazaPalette::metal);
         drawPaving(garden, .10f, lawn);
     }
     for (std::size_t i = 0; i < layout.paths.size(); ++i) {
-        drawPaving(layout.paths[i], .12f + .0006f * static_cast<float>(i),
-                   i == 5 ? glm::vec3{.53f,.55f,.58f} : glm::vec3{.68f,.70f,.71f});
+        const auto& path = layout.paths[i];
+        const auto height = .12f + .0006f * static_cast<float>(i);
+        if (i == 0 || i == 1 || i == 2 || i == 4 || i == 5 || i == 8) {
+            const auto corner = path.center + path.size * glm::vec2{-0.5f, 0.5f};
+            Mesh paving;
+            addGrid(paving, {corner.x, height, corner.y}, {path.size.x, 0, 0}, {0, 0, -path.size.y},
+                    i == 1 ? 1.5f : 1.0f, {corner.x * 0.5f, -corner.y * 0.5f}, path.size * 0.5f);
+            drawTexturedMesh(paving, i == 5 ? glm::vec3{.53f, .55f, .58f} : glm::vec3{.68f, .70f, .71f},
+                             i == 5 ? 0 : pavingTexture);
+        } else {
+            drawPaving(path, height, {.68f, .70f, .71f});
+        }
     }
     drawPad(layout.playerRoute, 0.12f, palette::concrete);
     drawPad(grounds.plazaApron, 0.09f, {0.53f,0.51f,0.48f});
     drawPaving(grounds.entranceBenchBay, .121f, {.68f,.70f,.71f});
+    const float scale = layout.outerSize.x/112.0f;
+    const auto bikeCourt = layout.fanShop.center + glm::vec2{-4.8f,10.8f}*scale;
+    drawPaving({bikeCourt,glm::vec2{6.5f,1.9f}*scale},.12f,palette::paving);
+}
+
+void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds) {
     for (const auto& tree : grounds.trees) drawTree(tree);
     drawObjects(grounds.lamps, drawLamp);
     drawObjects(grounds.benches, drawPlazaBench);
     drawObjects(grounds.bollards, drawBollard);
-    const float scale = layout.outerSize.x/112.0f;
-    const auto bikeCourt = layout.fanShop.center + glm::vec2{-4.8f,10.8f}*scale;
-    drawPaving({bikeCourt,glm::vec2{6.5f,1.9f}*scale},.12f,palette::paving);
+    const float scale = layout.outerSize.x / 112.0f;
+    const auto bikeCourt = layout.fanShop.center + glm::vec2{-4.8f, 10.8f} * scale;
     for (float x : {-2.25f,-.75f,.75f,2.25f}) {
         const ScopedMatrix hoop;
         glTranslatef(bikeCourt.x+x*scale,.12f,bikeCourt.y);
