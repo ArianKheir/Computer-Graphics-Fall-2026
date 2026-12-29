@@ -1,3 +1,4 @@
+#include "Textures.h"
 #include "Pitch.h"
 
 #include <algorithm>
@@ -194,8 +195,9 @@ PitchScene makePitch(const StadiumLayout& layout) {
 
     constexpr int stripes = 10;
     for (int i = 0; i < stripes; ++i) {
-        rectangle(scene.grass[i % 2], -x + 2.0f * x * i / stripes, -x + 2.0f * x * (i + 1) / stripes,
-                  -z, z, 0.0f);
+        const float left = -x + 2.0f * x * i / stripes;
+        addGrid(scene.grass[i % 2], {left, 0, z}, {2.0f * x / stripes, 0, 0}, {0, 0, -2.0f * z},
+                2.5f, {left / 4.0f, -z / 4.0f}, {2.0f * x / stripes / 4.0f, z / 2.0f});
     }
     // Continue the turf under the goal stays, inside the shared clearance envelope.
     const float endRunoff = layout.goalClearance.x * 0.88f;
@@ -252,12 +254,12 @@ void applyPitchTransform(const StadiumLayout& layout) {
     glRotatef(layout.pitchYawDegrees, 0.0f, 1.0f, 0.0f);
 }
 
-void drawPitch(const StadiumLayout& layout, const PitchScene& scene) {
+void drawPitch(const StadiumLayout& layout, const PitchScene& scene, GLuint turf) {
     const ScopedMatrix pitchFrame;
     applyPitchTransform(layout);
     drawMesh(scene.runoff, {0.13f, 0.34f, 0.16f});
-    drawMesh(scene.grass[0], {0.15f, 0.44f, 0.19f});
-    drawMesh(scene.grass[1], {0.11f, 0.37f, 0.15f});
+    drawTexturedMesh(scene.grass[0], {0.15f, 0.44f, 0.19f}, turf);
+    drawTexturedMesh(scene.grass[1], {0.11f, 0.37f, 0.15f}, turf);
     drawMesh(scene.markings, white);
     const float scale = std::min(scene.halfLength / 35.0f, layout.pitch.size.y / 36.0f);
     const float dugoutZ = -layout.pitch.size.y * 0.5f - layout.sidelineClearance - 1.1f * scale;
