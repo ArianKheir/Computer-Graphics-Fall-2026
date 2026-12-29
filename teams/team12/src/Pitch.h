@@ -23,7 +23,7 @@ struct PitchScene {
 PitchScene makePitch(const StadiumLayout& layout);
 glm::vec3 pitchPointInStadium(const StadiumLayout& layout, glm::vec3 point);
 void applyPitchTransform(const StadiumLayout& layout);
-void drawPitch(const StadiumLayout& layout, const PitchScene& scene);
+void drawPitch(const StadiumLayout& layout, const PitchScene& scene, GLuint turf);
 void drawResponsiveGoalNet(const PitchScene& scene, float side, float deflection);
 
 }  // namespace team12
