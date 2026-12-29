@@ -1,3 +1,4 @@
+#include "Materials.h"
 #include "Roof.h"
 
 #include <algorithm>
@@ -230,18 +231,6 @@ void addRoofLamps(StadiumRoof& roof, glm::vec3 mount, glm::vec3 target) {
     }
 }
 
-void enableBannerLight(GLenum light, glm::vec3 position, float intensity) {
-    const GLfloat location[]{position.x, position.y, position.z, 1.0f};
-    const GLfloat aim[]{0.0f, -0.75f, std::copysign(0.66f, position.z)};
-    const GLfloat color[]{intensity, intensity * 0.74f, intensity * 0.67f, 1.0f};
-    glLightfv(light, GL_POSITION, location);
-    glLightfv(light, GL_SPOT_DIRECTION, aim);
-    glLightfv(light, GL_DIFFUSE, color);
-    glLightf(light, GL_SPOT_CUTOFF, 80.0f);
-    glLightf(light, GL_SPOT_EXPONENT, 1.0f);
-    glEnable(light);
-}
-
 void drawBannerFixtures(const StadiumRoof& roof) {
     for (const auto position : roof.bannerFixtures) {
         const float wallward = std::copysign(1.0f, position.z);
@@ -449,11 +438,9 @@ void RoofSignLists::draw(const StadiumRoof& roof, float nightLight,
     glPushAttrib(GL_LIGHTING_BIT);
     const GLfloat lamp[]{.84f*nightLight+strength*.66f, .68f*nightLight+strength*pulse*.46f,
                          .48f*nightLight+strength*pulse*.48f, 1};
-    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, lamp);
-    lampFaces_.draw([&] { drawBannerLampFaces(roof); });
-    if (nightLight > 0.0f) {
-        enableBannerLight(GL_LIGHT2, roof.bannerFixtures[1], nightLight * 0.93f);
-        enableBannerLight(GL_LIGHT3, roof.bannerFixtures[4], nightLight * 0.93f);
+    {
+        const ScopedMaterial glow{emissive, {lamp[0], lamp[1], lamp[2]}};
+        lampFaces_.draw([&] { drawBannerLampFaces(roof); });
     }
     const GLfloat bannerGlow[]{.18f*nightLight + .46f*strength, .018f*nightLight + .20f*strength*pulse,
                                .036f*nightLight + .21f*strength*pulse, 1};
