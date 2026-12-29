@@ -1,3 +1,5 @@
+#include "Textures.h"
+#include "Materials.h"
 #include "Plaza.h"
 
 #include <algorithm>
@@ -39,7 +41,7 @@ void translateTo(glm::vec2 point) {
     glTranslatef(point.x, 0, point.y);
 }
 
-void drawPortal(const StadiumLayout& layout, GLuint texture) {
+void drawPortal(const StadiumLayout& layout, GLuint texture, const Canopy& canopy, GLuint cloth) {
     const auto& portal = layout.entrancePortal;
     for (float side : {-1.0f, 1.0f}) {
         const auto p = portalColumn(layout, side);
@@ -51,12 +53,13 @@ void drawPortal(const StadiumLayout& layout, GLuint texture) {
     const ScopedMatrix frame;
     translateTo(portal.center);
     glTranslatef(0,4.35f,0);
-    Mesh canopy;
-    const float w = portal.size.x * .5f;
-    const float d = portal.size.y * .5f;
-    const std::array<glm::vec2, 4> footprint{{{-w+.48f,d}, {w-.48f,d}, {w,-d}, {-w,-d}}};
-    addWedge(canopy, footprint, 3.78f, 4.12f);
-    drawMesh(canopy, deepRed);
+    const float d = portal.size.y * 0.5f;
+    glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    drawTexturedMesh(canopy.cloth, deepRed, cloth);
+    glPopAttrib();
+    if (showingNormals()) drawSurfaceMarker(canopy.midpoint);
     drawBox({0,4.14f,-.2f}, {portal.size.x-.92f,.075f,portal.size.y-.52f}, metal);
     drawBox({0,4.31f,d-.14f}, {8.20f,1.03f,.36f}, graphite);
     drawWayfinding(texture, Wayfinding::Arena, {0,4.31f,d+.046f}, 7.7f,.91f);
@@ -150,6 +153,10 @@ void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float wi
 }
 
 void drawPaving(Footprint area, float height, glm::vec3 paint) {
+    if (showingNormals()) {
+        drawFaceNormal({area.center.x, height, area.center.y}, {0, 1, 0});
+        return;
+    }
     const auto lo = area.center-area.size*.5f, hi = area.center+area.size*.5f;
     glColor3f(paint.r,paint.g,paint.b);
     glNormal3f(0,1,0);
@@ -160,6 +167,7 @@ void drawPaving(Footprint area, float height, glm::vec3 paint) {
 }
 
 void drawPlazaBench() {
+    const ScopedMaterial finish{semiGloss};
     drawBox({0,.47f,0}, {1.78f,.085f,.47f}, {.25f,.17f,.12f});
     drawBox({0,.82f,-.23f}, {1.76f,.26f,.075f}, {.30f,.20f,.13f});
     drawBox({0,.94f,-.23f}, {1.75f,.045f,.084f}, deepRed);
@@ -197,8 +205,8 @@ void registerPlaza(const StadiumLayout& layout, citylab::Context& ctx) {
     fixtureCollider(ctx, layout.directory, {.99f,.53f}, 2.41f);
 }
 
-void drawPlaza(const StadiumLayout& layout, GLuint texture) {
-    drawPortal(layout, texture);
+void drawPlaza(const StadiumLayout& layout, GLuint texture, const Canopy& canopy, GLuint cloth) {
+    drawPortal(layout, texture, canopy, cloth);
     const auto path = layout.paths[0];
     const float width = path.size.x;
     const float south = path.center.y - path.size.y*.5f;
