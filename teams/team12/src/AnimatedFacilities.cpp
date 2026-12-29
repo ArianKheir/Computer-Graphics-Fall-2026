@@ -223,6 +223,24 @@ void AnimatedFacilities::update(const citylab::Frame& frame, bool toggleShutter,
     }
 }
 
+void AnimatedFacilities::drawGround(const StadiumLayout& layout) const {
+    drawPad(layout.serviceLane, laneHeight, asphalt);
+
+    const ScopedMatrix lane;
+    const float laneScale = layout.serviceLane.size.x / serviceLaneSize.x;
+    glTranslatef(layout.serviceLane.center.x, laneHeight, layout.serviceLane.center.y);
+    glScalef(laneScale,laneScale,laneScale);
+    for (float z : {-1.51f, 1.51f}) {
+        drawPad({{0.0f, z}, {18.9f, 0.075f}}, 0.01f, laneYellow);
+    }
+}
+
+glm::vec3 AnimatedFacilities::cartPosition(const StadiumLayout& layout) const {
+    const auto center = layout.serviceLane.center;
+    const float scale = layout.serviceLane.size.x / serviceLaneSize.x;
+    return {center.x + scale * (cartDistance_ - 0.5f * cartTravel), laneHeight, center.y};
+}
+
 void AnimatedFacilities::draw(const StadiumLayout& layout) const {
     drawShutter(layout.ticketOffice, shutter_.value());
     const float scale = layout.outerSize.x / 112.0f;
@@ -237,15 +255,10 @@ void AnimatedFacilities::draw(const StadiumLayout& layout) const {
         glRotatef(angle,0,1,0);
         turnstileRotor_.draw(drawTurnstileRotor);
     }
-    drawPad(layout.serviceLane, laneHeight, asphalt);
-
     const ScopedMatrix lane;
     const float laneScale = layout.serviceLane.size.x / serviceLaneSize.x;
     glTranslatef(layout.serviceLane.center.x, laneHeight, layout.serviceLane.center.y);
-    glScalef(laneScale,laneScale,laneScale);
-    for (float z : {-1.51f, 1.51f}) {
-        drawPad({{0.0f, z}, {18.9f, 0.075f}}, 0.01f, laneYellow);
-    }
+    glScalef(laneScale, laneScale, laneScale);
     drawBarrier(barrierAngle_);
     drawLaneRails();
 
