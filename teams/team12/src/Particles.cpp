@@ -1,4 +1,6 @@
+#include "Textures.h"
 #include "Particles.h"
+#include "Surfaces.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,37 +17,19 @@ constexpr float nozzleHeight = 0.86f;
 constexpr float waterHeight = 0.48f;
 constexpr float basinRadius = 2.45f;
 constexpr float insideRadius = 2.21f;
-constexpr int basinSlices = 12;
 constexpr float minLifetime = 0.98f;
 constexpr float maxLifetime = 1.24f;
 constexpr float celebrationDuration = 2.2f;
 constexpr glm::vec3 acceleration{0.65f, -9.81f, -0.25f}; // Wind and gravity, m/s².
 
-glm::vec3 ringPoint(float radius, float height, float angle) {
-    const glm::vec2 p = ovalPoint({radius, radius}, angle);
-    return {p.x, height, p.y};
-}
-
 }  // namespace
 
-void ParticleFountain::init(const StadiumLayout& layout, citylab::Context& ctx) {
+void ParticleFountain::init(const StadiumLayout& layout, citylab::Context& ctx, GLuint stone) {
+    stone_ = stone;
     scale_ = layout.outerSize.x / 112.0f;
     center_ = {27.0f * scale_, 0.0f, layout.plot.depth * 0.5f - 6.0f * scale_};
 
-    for (int i = 0; i < basinSlices; ++i) {
-        const float a = -glm::two_pi<float>() * i / basinSlices;
-        const float b = -glm::two_pi<float>() * (i + 1) / basinSlices;
-        const auto outerLowA = ringPoint(2.27f, 0.09f, a);
-        const auto outerLowB = ringPoint(2.27f, 0.09f, b);
-        const auto outerHighA = ringPoint(basinRadius, 0.60f, a);
-        const auto outerHighB = ringPoint(basinRadius, 0.60f, b);
-        const auto innerHighA = ringPoint(insideRadius, 0.60f, a);
-        const auto innerHighB = ringPoint(insideRadius, 0.60f, b);
-        addQuad(bowl_, outerLowB, outerHighB, outerHighA, outerLowA);
-        addQuad(rim_, innerHighA, outerHighA, outerHighB, innerHighB);
-        addQuad(bowl_, innerHighA, innerHighB, ringPoint(insideRadius, waterHeight, b),
-                ringPoint(insideRadius, waterHeight, a));
-    }
+    bowl_ = makeFountainBasin();
 
     // Approximate the circular basin with static rectangles inside its stone wall.
     constexpr int bands = 6;
@@ -117,8 +101,7 @@ void ParticleFountain::update(float dt, bool goal) {
 }
 
 void ParticleFountain::drawBasin() const {
-    drawMesh(bowl_, palette::concrete);
-    drawMesh(rim_, palette::facadeRed);
+    drawTexturedMesh(bowl_, {0.66f, 0.61f, 0.54f}, stone_);
     {
         const ScopedMatrix poolFrame;
         glTranslatef(0.0f, waterHeight, 0.0f);
@@ -133,12 +116,18 @@ void ParticleFountain::drawBasin() const {
     drawBox({0.0f, nozzleHeight - 0.075f, 0.0f}, {0.28f, 0.10f, 0.28f}, palette::steel);
 }
 
-void ParticleFountain::draw(glm::vec3 observer) const {
+void ParticleFountain::draw() const {
     const ScopedMatrix fountainFrame;
     glTranslatef(center_.x, center_.y, center_.z);
     glScalef(scale_, scale_, scale_);
     basinList_.draw([&] { drawBasin(); });
+}
 
+void ParticleFountain::drawSpray(glm::vec3 observer) const {
+    if (showingNormals()) return;
+    const ScopedMatrix fountainFrame;
+    glTranslatef(center_.x, center_.y, center_.z);
+    glScalef(scale_, scale_, scale_);
     const glm::vec3 offset = observer - center_;
     const float horizontalDistance = std::hypot(offset.x, offset.z);
     const glm::vec3 right = horizontalDistance > 0.01f
