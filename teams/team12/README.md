@@ -23,18 +23,18 @@ This section records the Phase 1 submission. The Phase 2 section below records t
 
 The [Phase 1 handout](../../docs/phases/phase1-build-the-plot.pdf) defines the requirements below. The [architecture note](ARCHITECTURE.md) records dimensions, paths and implementation checkpoints. The latest CityLab check passed with 90,545 of 100,000 vertices, an open 10 m gate, and zero failures or warnings. The lint check also passed.
 
-![Labeled plot plan showing the stadium, gate, ticket booth, billboard, monument, fan shop, and 12-space parking lot](report/plot-plan.png)
+![Labeled plot plan showing the stadium, gate, ticket booth, billboard, monument, fan shop, and 12-space parking lot](report/plot-plan.jpg)
 
 | Phase 1 minimum | Current scene | Implementation |
 | --- | --- | --- |
-| Ground and paths | Ground covers 160 × 100 m. Paved routes reach the stadium, booth, fan shop and parking lot. The 20 × 20 m empty-area limit still needs verification. | [`drawLandscape`](src/Landscape.cpp), [`makeStadiumLayout`](src/StadiumLayout.cpp) |
+| Ground and paths | Ground covers 160 × 100 m. Paved routes reach the stadium, booth, fan shop and parking lot. A Phase 3 footprint sweep verified the 20 × 20 m empty-area limit. | [`drawLandscape`](src/Landscape.cpp), [`makeStadiumLayout`](src/StadiumLayout.cpp) |
 | Four main structures with at least eight components each, one taller than 8 m or with two storeys | Three buildings are modeled. The 24 m stadium has more than eight components. The booth has 26 pieces, and the fan shop includes walls, roof, fascia, display bays, merchandise and an interior counter. A fourth main structure remains outstanding. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawTicketOffice` and `drawFanShop`](src/Facilities.cpp) |
 | Street-visible landmark at least 4 m tall, with at least five components | The football sits at a center height of 4.21 m above the plot on a five-piece plinth. | [`drawMonument`](src/Landscape.cpp) |
 | Translation, rotation and scaling, including at least three nonuniformly scaled parts and a non-Y rotation | Roof supports use separate width, height and length scale factors on every beam. The entrance canopy rotates about X and the football rotates about Z. | [`drawStadiumRoof`](src/Roof.cpp), [`drawMonument`](src/Landscape.cpp) |
 | Two rotations about off-center pivots | One implemented. The entrance canopy tilts 12° about its hinge at stadium-local (0, 4.8, 37.6) m. | [`drawStadiumRoof`](src/Roof.cpp) |
 | Three reusable models with at least five placements each | 24 trees, 11 lamps, five benches and eight bollards share their respective models. `drawObjects` applies placement, yaw and scale from the layout data. | [`makeGrounds` and `drawObjects`](src/Landscape.cpp) |
 | Two closed hand-built meshes, one with at least ten faces | The football has 32 polygon panels, and each façade cushion has 12 polygon faces. Both are triangulated for drawing. | [`buildFootball`](src/Landscape.cpp), [`addCushion`](src/Architecture.cpp) |
-| Three nested frames and at least 12 leaf components | Stadium → section → row → seat. The eight sections share 3,116 seat leaves. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawSeatingBowl`](src/SeatingBowl.cpp) |
+| Three nested frames and at least 12 leaf components | Stadium → section → row → seat. The eight sections share 2,763 seat leaves at 0.62 m spacing in Phase 3. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawSeatingBowl`](src/SeatingBowl.cpp) |
 
 ### Math in code
 
@@ -60,7 +60,7 @@ The experiment draws a pink sphere of radius 0.075 m at that plot coordinate in 
 
 | Original order, T · R | Swapped order, R · T |
 | --- | --- |
-| ![Pink sphere on the computed football panel corner](report/transform-original.png) | ![Football shifted left of its original plot-local marker](report/transform-swapped.png) |
+| ![Pink sphere on the computed football panel corner](report/transform-original.jpg) | ![Football shifted left of its original plot-local marker](report/transform-swapped.jpg) |
 
 ### Coordinate frames
 
@@ -78,13 +78,13 @@ Each seat inherits the stadium, section and row transforms. The stadium transfor
 
 | Gate at visitor eye height | Aerial overview | Football monument |
 | --- | --- | --- |
-| ![View from the street into the gate, with the billboard on the left and the ticket booth on the right](report/gate.png) | ![Aerial view of the stadium, plaza and paved approaches](report/aerial.png) | ![Close view of the football and its plinth](report/landmark.png) |
+| ![View from the street into the gate, with the billboard on the left and the ticket booth on the right](report/gate.jpg) | ![Aerial view of the stadium, plaza and paved approaches](report/aerial.jpg) | ![Close view of the football and its plinth](report/landmark.jpg) |
 
-![Street-facing شهر فرش billboard on two steel posts](report/billboard.png)
+![Street-facing شهر فرش billboard on two steel posts](report/billboard.jpg)
 
 | Fan shop | Parking lot |
 | --- | --- |
-| ![Fan shop with an open entry between jersey and merchandise displays](report/fan-shop.png) | ![Overhead view of the 12 marked stalls and central aisle](report/parking.png) |
+| ![Fan shop with an open entry between jersey and merchandise displays](report/fan-shop.jpg) | ![Overhead view of the 12 marked stalls and central aisle](report/parking.jpg) |
 
 The scene and experiment images use CityLab's screenshot command with fixed camera poses. In the interactive viewer, **F12** saves the current view.
 
@@ -216,17 +216,17 @@ The entrance canopy rotates a fixed 12° about its X hinge. The Operations Cente
 
 | Crane at 0.2 s after reset | Crane at 5.1 s after reset |
 | --- | --- |
-| ![Broadcast crane with raised boom](report/phase2-crane-a.png) | ![Broadcast crane with a lowered boom and panned head](report/phase2-crane-b.png) |
+| ![Broadcast crane with raised boom](report/phase2-crane-a.jpg) | ![Broadcast crane with a lowered boom and panned head](report/phase2-crane-b.jpg) |
 
 | Bézier curve and controls | de Casteljau verification |
 | --- | --- |
-| ![Cyan closed curve and orange control polygons above the pitch](report/phase2-spidercam-curve.png) | ![Pink sphere on the cyan curve at the independently calculated midpoint](report/phase2-spidercam-midpoint.png) |
+| ![Cyan closed curve and orange control polygons above the pitch](report/phase2-spidercam-curve.jpg) | ![Pink sphere on the cyan curve at the independently calculated midpoint](report/phase2-spidercam-midpoint.jpg) |
 
 | Fountain | Gate at 1.7 m eye height |
 | --- | --- |
-| ![Droplets over the plaza fountain basin](report/phase2-fountain.png) | ![View from the street into the gate with flags, turnstile and ticket office](report/phase2-gate.png) |
+| ![Droplets over the plaza fountain basin](report/phase2-fountain.jpg) | ![View from the street into the gate with flags, turnstile and ticket office](report/phase2-gate.jpg) |
 
-[Operations Center and parking service lane](report/phase2-operations.png) · [Gate at 21:30](report/phase2-night.png)
+[Operations Center and parking service lane](report/phase2-operations.jpg) · [Gate at 21:30](report/phase2-night.jpg)
 
 These images use the CityLab F12 capture handler, with scripted viewer input and fixed camera poses for reproducibility.
 
@@ -242,7 +242,7 @@ The local Release runs used Mesa Intel Iris Xe Graphics on Linux. Draw times are
 | Both camera rigs tracking the ball, normal display | 99,409 | 1.32 ms |
 | Both camera rigs tracking the ball, peak with curve overlay and celebration | 99,955 | — |
 
-The current scene uses three textures and 392 colliders. CityLab detected moving geometry and passed the gate, plot bounds and OpenGL checks. The [regression check](extras/redesign-check.cpp) exercised both goals, the passes, both camera rigs and reset at 0.1 s and 0.008 s. It sampled the peak vertex count with the curve overlay and celebration active. The CityLab collision engine confirmed pedestrian access to the stadium, fan shop, Operations Center and player tunnel. A 22,001-pose service-lane sweep measured at least 0.502 m between the barrier arm and the cart. The fountain maintained 160 live droplets over 120 simulated seconds.
+The Phase 2 build used three textures and 392 colliders. CityLab detected moving geometry and passed the gate, plot bounds and OpenGL checks. The [regression check](extras/redesign-check.cpp) exercised both goals, the passes, both camera rigs and reset at 0.1 s and 0.008 s. It sampled the peak vertex count with the curve overlay and celebration active. The CityLab collision engine confirmed pedestrian access to the stadium, fan shop, Operations Center and player tunnel. A 22,001-pose service-lane sweep measured at least 0.502 m between the barrier arm and the cart. The fountain maintained 160 live droplets over 120 simulated seconds.
 
 ### Contributions and tools
 
@@ -265,3 +265,104 @@ Amirabbas built the stadium shell, roof, seating and grounds. Mahan implemented 
 The project uses CityLab's template and SDK. Allianz Arena, Munich is the architectural reference. The ticket office sign uses Vazirmatn, and the billboard uses the supplied شهر فرش artwork. [Allianz Arena interior reference](https://allianz-arena.com/de/galleries/2018/bauarbeiten-sommer-2018_3) · [Bundled font licence](../../tools/staff/fonts/README.md) · [Billboard artwork](assets/shahr-farsh-billboard.png)
 
 Codex assisted with bootstrapping, selected geometry, the ticket booth, entrance billboard, fan shop and parking lot, CityLab validation, and the Phase 1 report and transform captures.
+
+## Phase 3 — Light the Plot
+
+At night the entrance plaza and football monument share a warm light, the fan shop has a separate amber pool, and the floodlight and Spidercam light the pitch in cool white. Use **H** for the surface normals and the two pink calculation markers, **U** to compare projected shadows, **I** to cycle the floodlight study, and **F7** to advance the city clock. **F8** restores the default view and animation state.
+
+| Phase 3 item | What to inspect | Implementation |
+| --- | --- | --- |
+| Normals | Flat outward face normals, smooth normals on curved surfaces and flags, reversed backs on thin cloth. **H** shows flat normals at face centers and smooth normals at the vertices. | [`drawMesh`, `addTriangle` and `addGrid`](src/Geometry.cpp), [`drawSeatRow`](src/SeatingBowl.cpp), [`AnimatedFlags::draw`](src/AnimatedFlags.cpp) |
+| Revolution | Eight profile points and 24 angular slices. The seam repeats the first position and normal exactly. | [`makeFountainBasin`](src/Surfaces.cpp) |
+| Bicubic Bézier | Two joined patches, each sampled on a 12 × 12 grid. Both faces are drawn with back-face culling and opposite normals. | [`makeEntranceCanopy` and `samplePatch`](src/Surfaces.cpp) |
+| Lights | Four at night, zero by day. Separate specular and ambient terms, distance attenuation, two spotlights and a moving parent. | [`applyStadiumLights`](src/Lighting.cpp) |
+| Materials | Matte, semi-gloss, polished and emissive finishes. Scoped lighting state keeps a finish local to its component. | [`ScopedMaterial`](src/Materials.cpp), [seats](src/SeatingBowl.cpp), [benches](src/Plaza.cpp), [cars and fixtures](src/Facilities.cpp) |
+| Shadows | Sun projects the stadium, buildings, monument and cart. The entrance lamp projects the monument and ticket office. Stencil limits blending to one application per light and pixel. | [`drawStadiumShadows` and `composite`](src/Shadows.cpp) |
+| Textures | Six generated surface images on the double plot, nine texture handles total. | [`makeStadiumTextures`](src/Textures.cpp) |
+
+The seat redesign reduced the count from 3,116 to 2,763 and uses two triangles per seat. Adjacent tread collider spans share boxes while the stairs keep their individual risers. The first budget check after these changes and JPEG conversion reported 78,379 vertices, 316 colliders and 7.3 MB. A footprint sweep covered the 160 × 100 m plot with paths, gardens, buildings and an inset approximation of the stadium ellipse. It tested the full range of origins for axis-aligned 20 × 20 m squares and found that each square touches at least one designed footprint, excluding the base ground plane from the calculation.
+
+### Lights and materials
+
+All four lights fade in as `daylight` falls from 0.26 to 0.04. Each has ambient RGB at 7.5% of its diffuse RGB and specular at 80%. At distance $d$, attenuation is $A(d)=1/(1+d^2/D^2)$, where $D$ is the half-intensity distance. Spotlight cutoff and exponent further modulate the two spotlights.
+
+| Light | Role | Half-distance | Quadratic coefficient | Mount |
+| --- | --- | ---: | ---: | --- |
+| `GL_LIGHT1` | Cool pitch floodlight, 65° cutoff and exponent 2 by default | 30 m | 1/900 | Stadium-local roof fixture aimed at midfield |
+| `GL_LIGHT2` | Warm plaza light and night shadow caster | 10 m | 1/100 | Plot-local fixture at (9, 6.2, 43.2) m |
+| `GL_LIGHT3` | White Spidercam follow-spot, 32° cutoff and exponent 5 | 15 m | 1/225 | Lens-frame position and forward axis. A minimum downward component keeps its pool on the pitch. |
+| `GL_LIGHT4` | Amber fan shop entrance pool | 7 m | 1/49 | Plot-local, 2 m in front of the shop |
+
+| Finish | Specular | Shininess | Examples |
+| --- | ---: | ---: | --- |
+| Matte | 0 | 0 | Paving, concrete panels, turf and cloth |
+| Semi-gloss | 0.35 | 12 | Seats and benches |
+| Polished | 0.85 | 80 | Car paint and the monument football |
+| Emissive | 0 | 0 | Entrance fixture, shop strips and roof lamp faces. Emission increases with night strength. |
+
+A seat pan triangle has $A=(-0.21,-0.01,0.22)$, $B=(0.21,-0.01,0.22)$ and $C=(0,0,-0.15)$. Its cross product $(B-A)\times(C-A)$ is $(0,0.1554,0.0042)$. The unit normal is approximately $(0,0.9996,0.0270)$. The row draw rotates it with the seat.
+
+For a nominal 0.70 paving sample at the entrance grid vertex $P=(5,0.12,45.125)$, the lamp offset is $(4,6.08,-1.925)$ and the distance is 7.528 m. The unit upward normal gives $N\cdot L=6.08/7.528=0.808$, and attenuation is $1/(1+7.528^2/100)=0.638$. With lamp diffuse RGB $(1.55,1.10,0.69)$, the diffuse contribution is $0.70\cdot0.638\cdot0.808\cdot(1.55,1.10,0.69)\approx(0.559,0.397,0.249)$. The attenuated ambient contribution from this lamp is $0.70\cdot0.638\cdot0.075\cdot(1.55,1.10,0.69)\approx(0.052,0.037,0.023)$.
+
+### Curved surfaces and textures
+
+The fountain profile lists $(r,y)$ in metres from the outside bottom, over the lip and down toward the water.
+
+```text
+(2.26, 0.08)  (2.26, 0.16)  (2.35, 0.22)  (2.44, 0.50)
+(2.45, 0.59)  (2.39, 0.65)  (2.22, 0.63)  (2.20, 0.46)
+```
+
+The position and normal grid has 25 × 8 samples including the closing column. Seven profile spans × 24 slices × two triangles give 336 triangles and 1,008 submitted vertices. The normal comes from the profile tangent and the circular tangent. The seam closes with 10 whole texture repeats.
+
+The left canopy patch uses the 16 control points below, in its portal-local frame. Each row increases $u$ and each column increases $v$.
+
+| $u$ row | $v_0$ | $v_1$ | $v_2$ | $v_3$ |
+| --- | --- | --- | --- | --- |
+| $P_0$ | (−6.400, 3.95, 1.400) | (−6.400, 4.15, 0.467) | (−6.400, 4.09, −0.467) | (−6.400, 3.83, −1.400) |
+| $P_1$ | (−4.267, 4.68, 1.400) | (−4.267, 4.88, 0.467) | (−4.267, 4.82, −0.467) | (−4.267, 4.56, −1.400) |
+| $P_2$ | (−2.133, 5.18, 1.400) | (−2.133, 5.38, 0.467) | (−2.133, 5.32, −0.467) | (−2.133, 5.06, −1.400) |
+| $P_3$ | (0, 5.18, 1.400) | (0, 5.38, 0.467) | (0, 5.32, −0.467) | (0, 5.06, −1.400) |
+
+At $u=v=0.5$ both sets of Bernstein weights are $(1,3,3,1)/8$. The weighted sum is $S(0.5,0.5)=(-3.2,4.95125,0)$, or $(-3.2,9.30125,42.2)$ in plot coordinates. The normal uses the analytic $\partial S/\partial u\times\partial S/\partial v$. Each patch has 169 samples, 288 triangles per side and 1,728 submitted vertices across both sides.
+
+For the joined patch, $Q_0=P_3$ and $Q_1=2P_3-P_2$ at all four columns. For example, the first column gives $Q_0=(0,5.18,1.4)$ and $Q_1=(2.133,5.18,1.4)$. The derivative across the join is $3(P_3-P_2)=3(Q_1-Q_0)$, so the join preserves the tangent. The two patches share one fabric image across the full width. [Canopy and midpoint marker](report/phase3/canopy-normals.jpg)
+
+All six images are generated by Team 12 code in `init()` as 256 × 256 RGBA images. They use linear magnification and trilinear minification. Mipmaps reduce shimmer on the pitch and paving at a distance. The fabric clamps at its outer seam and the other five repeat.
+
+| Generated image | Surface | Mapping |
+| --- | --- | --- |
+| Staggered paving slabs | Gate approach, entrance spine, promenade and shop approach | 2 × 2 m per image. The gate approach alone is 11.7 m long. |
+| Mown turf | Pitch | 4 × 4 m per image |
+| Concrete panels | Fan shop and Operations Center walls | 3 × 3 m per image |
+| Ribbed metal | Shop and Operations Center roofs | 2 × 2 m per image |
+| Stone | Fountain basin | About 1.47 m around the seam × 1 m along the profile per image |
+| Woven fabric | Joined entrance canopy | $u,v\in[0,1]$ across the complete canopy |
+
+### Shadows and bonus demonstrations
+
+The receiver is the horizontal plane $y=0.154$ m. For $p=(0,1,0,-0.154)$, the code uses $M=(p\cdot L)I-Lp^T$ and divides by the resulting homogeneous $w$. The sun uses its plot-local direction with $w=0$. The lamp uses its position with $w=1$. Each projected convex silhouette is clipped to the plot. The night silhouette also clips to the entrance light pool. The draw order is ground, shadow, then upright geometry. During the first pass, the stencil marks covered samples and blocks overlapping silhouettes from darkening them twice. The second pass redraws the same silhouettes with color writes off and sets the stencil bit back to zero. The plane and simplified casters approximate contact edges on steps, curbs and other raised surfaces.
+
+At 14:00 the plot-local sun direction is approximately $(0.4339,0.8166,-0.3808)$. The monument proxy’s upper corner is $(13.675,3.08,38.675)$. Moving away from the sun by $t=(3.08-0.154)/0.8166=3.583$ along the unit direction yields $(12.120,0.154,40.039)$. **H** shows the projected endpoint as a sphere. [Projected vertex](report/phase3/shadow-marker.jpg)
+
+- **Joined canopy.** The shared edge and matching derivatives appear above. [Canopy](report/phase3/canopy.jpg)
+- **Transparent glass.** The two storefront panes and cabinet glass draw after scene geometry. The panes sort by distance from the eye, blend with depth testing on, and disable depth writes during their pass. [Shop glazing](report/phase3/shop-glass.jpg)
+- **Spotlight.** At night, **I** cycles from the standard pitch beam to a target 16 m right, then to a 26° cutoff, then to exponent 22. Direction moves the beam, cutoff narrows its footprint, and exponent concentrates intensity around its axis. [Standard](report/phase3/spotlight-standard.jpg) · [Direction](report/phase3/spotlight-direction.jpg) · [Cutoff](report/phase3/spotlight-cutoff.jpg) · [Exponent](report/phase3/spotlight-exponent.jpg)
+
+### Screenshots, checks and credits
+
+The first four pairs use CityLab's automatic checker cameras, comparing the headroom build to the completed scene. The fifth uses the same fixed F12 camera on the monument with **U** between shots.
+
+| Comparison | Before or off | After or on |
+| --- | --- | --- |
+| Front | [Headroom build](report/phase3/before-front.jpg) | [Phase 3](report/phase3/after-front.jpg) |
+| Aerial | [Headroom build](report/phase3/before-aerial.jpg) | [Phase 3](report/phase3/after-aerial.jpg) |
+| Street | [Headroom build](report/phase3/before-street.jpg) | [Phase 3](report/phase3/after-street.jpg) |
+| Night | [Headroom build](report/phase3/before-night.jpg) | [Phase 3](report/phase3/after-night.jpg) |
+| Monument at night | [Shadow off](report/phase3/monument-shadow-off.jpg) | [Shadow on](report/phase3/monument-shadow-on.jpg) |
+
+More F12 captures show the [night approach](report/phase3/gate-night.jpg), [stadium entrance](report/phase3/gate-west-night.jpg), [plaza and east path](report/phase3/gate-east-night.jpg), [wide street view](report/phase3/street-overview-night.jpg), [fountain profile](report/phase3/fountain.jpg), [parking finishes](report/phase3/parking-materials.jpg), and the [cart shadow](report/phase3/cart-shadow.jpg) after [one city hour and further cart motion](report/phase3/cart-shadow-hour-later.jpg).
+
+The final Release checker passed with zero warnings. It reported 90,709 vertices, 1.07 ms average draw time, 316 colliders, nine textures, and an 11.8 MB folder. The 10 m gate remained open. The existing regression program sampled a peak of 91,231 vertices with the Spidercam curve and goal celebration enabled, and passed the pedestrian routes, match outcomes, camera tracking and scoreboard checks.
+
+Existing team credits and visual references appear in the earlier report. Phase 3 uses the CityLab SDK, the course constraints in the Phase 3 plan supplied by Mahan, and procedural texture pixels. OpenAI Codex assisted with C++ implementation, image conversion and capture, verification, and the report. Phase 3 member contributions, instructor feedback on the first two phases, and the submission date await team confirmation.
