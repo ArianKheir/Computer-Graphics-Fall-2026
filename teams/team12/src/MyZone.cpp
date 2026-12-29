@@ -1,3 +1,5 @@
+#include "Textures.h"
+#include "Materials.h"
 #include <citylab/CityLab.h>
 #include "AnimatedFacilities.h"
 #include "AnimatedFlags.h"
@@ -7,39 +9,21 @@
 #include "Geometry.h"
 #include "Interior.h"
 #include "Landscape.h"
+#include "Lighting.h"
 #include "MatchAnimation.h"
 #include "Particles.h"
 #include "Pitch.h"
 #include "Roof.h"
 #include "Seating.h"
+#include "Shadows.h"
 #include "Spidercam.h"
 
 namespace team12 {
-namespace {
-
-void enablePitchSpotlight(glm::vec3 position, float nightLight, float celebration, float pulse) {
-    const GLfloat location[] = {position.x, position.y, position.z, 1.0f};
-    const auto aim = glm::normalize(-position);
-    const GLfloat direction[] = {aim.x, aim.y, aim.z};
-    const GLfloat color[] = {1.55f*nightLight + .82f*celebration,
-                             1.55f*nightLight + (.11f+.56f*pulse)*celebration,
-                             1.48f*nightLight + (.18f+.53f*pulse)*celebration, 1};
-    const GLfloat ambient[] = {0.09f * nightLight, 0.09f * nightLight, 0.09f * nightLight, 1.0f};
-    glLightfv(GL_LIGHT1, GL_POSITION, location);
-    glLightfv(GL_LIGHT1, GL_SPOT_DIRECTION, direction);
-    glLightfv(GL_LIGHT1, GL_DIFFUSE, color);
-    glLightfv(GL_LIGHT1, GL_AMBIENT, ambient);
-    glLightf(GL_LIGHT1, GL_SPOT_CUTOFF, 70.0f);
-    glLightf(GL_LIGHT1, GL_SPOT_EXPONENT, 0.65f);
-    glEnable(GL_LIGHT1);
-}
-
-}  // namespace
-
 class StadiumZone final : public citylab::Zone {
 public:
     void init(citylab::Context& ctx) override {
         layout_ = makeStadiumLayout(ctx.plot());
+        textures_ = makeStadiumTextures(ctx);
         pitch_ = makePitch(layout_);
         shell_ = makeStadiumShell(layout_, ctx);
         roof_ = makeStadiumRoof(layout_, ctx);
@@ -53,9 +37,12 @@ public:
         const auto ball = pitchPointInStadium(layout_, match_.ballPosition());
         crane_.init(layout_, ball);
         spidercam_.init(layout_, ball);
-        fountain_.init(layout_, ctx);
-        floodlight_ = {0.0f, layout_.roofHeight - 3.0f, layout_.innerSize.y * 0.45f};
+        fountain_.init(layout_, ctx, textures_.stone);
 
+        GLint stencilBits = 0;
+        glGetIntegerv(GL_STENCIL_BITS, &stencilBits);
+        hasStencil_ = stencilBits > 0;
+        pavementList_.compile([&] { drawPavement(); });
         groundsList_.compile([&] { drawGrounds(); });
         facadeLists_.compile(shell_);
         roofList_.compile([&] { drawStadiumRoof(roof_); });
@@ -63,7 +50,7 @@ public:
         bowlList_.compile([&] { drawSeatingBowl(bowl_); });
         interiorList_.compile([&] { drawInterior(); });
         ledList_.compile([&] { drawInteriorLeds(interior_, StadiumCelebration{}); });
-        pitchList_.compile([&] { drawPitch(layout_, pitch_); });
+        pitchList_.compile([&] { drawPitch(layout_, pitch_, textures_.turf); });
         reset();
     }
 
@@ -85,6 +72,9 @@ public:
     void reset() override {
         commands_ = {};
         showCurve_ = false;
+        showNormals_ = false;
+        spotlightStudy_ = 0;
+        showShadows_ = true;
         animatedFacilities_.reset();
         flags_.reset();
         match_.reset();
@@ -99,6 +89,9 @@ public:
     void onKey(int key) override {
         switch (key) {
             case 't': commands_.shutter = !commands_.shutter; break;
+            case 'u': showShadows_ = !showShadows_; break;
+            case 'i': spotlightStudy_ = (spotlightStudy_ + 1) % 4; break;
+            case 'h': showNormals_ = !showNormals_; break;
             case 'p': commands_.curve = !commands_.curve; break;
             case 'v': commands_.cruise = !commands_.cruise; break;
             case 'g': commands_.admit = true; break;
@@ -112,35 +105,27 @@ public:
     }
 
     void draw(const citylab::Context& ctx) const override {
+        const float nightLight = stadiumNightStrength(ctx.frame().daylight);
+        const float strength = celebration_.strength();
+        applyStadiumLights(layout_, nightLight, spidercam_.lensFrame(), strength,
+                          celebration_.pulse(), spotlightStudy_);
+        const ScopedMaterial base{matte};
+        setShowingNormals(showNormals_);
+        pavementList_.draw([&] { drawPavement(); });
+        if (showShadows_) {
+            drawStadiumShadows(layout_, ctx.frame(), animatedFacilities_.cartPosition(layout_),
+                               nightLight, hasStencil_);
+        }
         groundsList_.draw([&] { drawGrounds(); });
         animatedFacilities_.draw(layout_);
         flags_.draw();
-        fountain_.draw(ctx.frame().cameraPosition);
+        fountain_.draw();
+        drawFacilityLights(layout_, nightLight);
 
-        const ScopedMatrix stadiumFrame;
-        const auto& center = layout_.stadiumCenter;
-        glTranslatef(center.x, center.y, center.z);
-        glRotatef(layout_.stadiumYawDegrees, 0.0f, 1.0f, 0.0f);
-        const float nightLight = 1.0f - glm::smoothstep(0.04f, 0.26f, ctx.frame().daylight);
-        const float strength = celebration_.strength();
-        facadeLists_.draw(shell_, nightLight, strength, celebration_.pulse());
-        roofList_.draw([&] { drawStadiumRoof(roof_); });
-        roofSignLists_.draw(roof_, nightLight, celebration_);
-        drawScoreboardContent(roof_, score_, announcement_, celebration_.active());
-        bowlList_.draw([&] { drawSeatingBowl(bowl_); });
-        interiorList_.draw([&] { drawInterior(); });
-        if (strength > 0) drawInteriorLeds(interior_, celebration_);
-        else ledList_.draw([&] { drawInteriorLeds(interior_, celebration_); });
-        crane_.draw();
-        spidercam_.draw(showCurve_);
-        // The pitch and match demonstration share the field spotlight.
-        glPushAttrib(GL_LIGHTING_BIT);
-        if (nightLight > 0.0f || strength > 0.0f) {
-            enablePitchSpotlight(floodlight_, nightLight, strength, celebration_.pulse());
-        }
-        pitchList_.draw([&] { drawPitch(layout_, pitch_); });
-        match_.draw(layout_, pitch_);
-        glPopAttrib();
+        drawStadium(nightLight, strength);
+        fountain_.drawSpray(ctx.frame().cameraPosition);
+        drawFacilityGlass(layout_, ctx.frame().cameraPosition);
+        setShowingNormals(false);
     }
 
 private:
@@ -153,9 +138,34 @@ private:
         bool vehicle = false;
     };
 
+    void drawPavement() const {
+        drawLandscapeGround(layout_, grounds_, textures_.paving);
+        drawFacilitiesGround(layout_, facilities_);
+        animatedFacilities_.drawGround(layout_);
+    }
+
     void drawGrounds() const {
         drawLandscape(layout_, grounds_);
-        drawFacilities(layout_, facilities_);
+        drawFacilities(layout_, facilities_, textures_);
+    }
+
+    void drawStadium(float nightLight, float strength) const {
+        const ScopedMatrix stadiumFrame;
+        const auto& center = layout_.stadiumCenter;
+        glTranslatef(center.x, center.y, center.z);
+        glRotatef(layout_.stadiumYawDegrees, 0.0f, 1.0f, 0.0f);
+        facadeLists_.draw(shell_, nightLight, strength, celebration_.pulse());
+        roofList_.draw([&] { drawStadiumRoof(roof_); });
+        roofSignLists_.draw(roof_, nightLight, celebration_);
+        drawScoreboardContent(roof_, score_, announcement_, celebration_.active());
+        bowlList_.draw([&] { drawSeatingBowl(bowl_); });
+        interiorList_.draw([&] { drawInterior(); });
+        if (strength > 0) drawInteriorLeds(interior_, celebration_);
+        else ledList_.draw([&] { drawInteriorLeds(interior_, StadiumCelebration{}); });
+        crane_.draw();
+        spidercam_.draw(showCurve_);
+        pitchList_.draw([&] { drawPitch(layout_, pitch_, textures_.turf); });
+        match_.draw(layout_, pitch_);
     }
 
     void drawInterior() const {
@@ -164,6 +174,7 @@ private:
     }
 
     StadiumLayout layout_{};
+    StadiumTextures textures_;
     PitchScene pitch_;
     StadiumShell shell_;
     StadiumRoof roof_;
@@ -182,7 +193,11 @@ private:
     ParticleFountain fountain_;
     Commands commands_;
     bool showCurve_ = false;
-    glm::vec3 floodlight_{};
+    bool showNormals_ = false;
+    int spotlightStudy_ = 0;
+    bool showShadows_ = true;
+    bool hasStencil_ = false;
+    DisplayList pavementList_;
     DisplayList groundsList_;
     ArchitectureLists facadeLists_;
     DisplayList roofList_;
