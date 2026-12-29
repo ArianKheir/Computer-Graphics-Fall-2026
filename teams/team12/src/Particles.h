@@ -9,10 +9,11 @@ namespace team12 {
 
 class ParticleFountain {
 public:
-    void init(const StadiumLayout& layout, citylab::Context& ctx);
+    void init(const StadiumLayout& layout, citylab::Context& ctx, GLuint stone);
     void reset();
     void update(float dt, bool goal);
-    void draw(glm::vec3 observer) const;
+    void draw() const;
+    void drawSpray(glm::vec3 observer) const;
 
 private:
     struct Droplet {
@@ -35,7 +36,7 @@ private:
     float celebrationSeconds_ = 0.0f;
     DisplayList basinList_;
     Mesh bowl_;
-    Mesh rim_;
+    GLuint stone_ = 0;
 };
 
 }  // namespace team12
