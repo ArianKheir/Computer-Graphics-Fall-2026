@@ -6,9 +6,9 @@
 namespace team07 {
 
 struct Finishes {
-    GLuint signs{}, moon{}, district{}, wallpaper{}, panels{}, lights{}, concrete{};
+    GLuint directory{}, signs{}, moon{}, district{}, wallpaper{}, panels{}, lights{}, concrete{};
     GLuint carpet{}, wood{}, ceiling{}, marble{}, code{};
-    void init(citylab::Context& ctx, const ScrantonOffice& office);
+    void init(citylab::Context& ctx);
 };
 
 inline constexpr float kPodium = 2.94f;
@@ -19,6 +19,7 @@ inline constexpr bool themed(int level) {
 
 void drawLevel(const Finishes& f, int level, double time, const glm::vec3& eye);
 void addLevelColliders(citylab::Context& ctx, int level, const glm::vec3& origin);
+void drawName(const Finishes& f, int row, glm::vec3 center, float width);
 void drawSign(GLuint atlas, int index, glm::vec3 center, float width, float angle = 0.0f);
 void drawPodium(const citylab::Context& ctx, const Finishes& f);
 void addPodiumColliders(citylab::Context& ctx);

@@ -106,7 +106,7 @@ void drawConcourse(const Finishes& f, float time) {
     for (int i = 0; i < 8; i++) {
         const float z = -6.66f + i * 1.9f;
         block({aisle, 3.087f, z}, {2.78f, .09f, 1.47f}, bronze * .71f);
-        horizontal(f.lights, aisle, 3.037f, z, 2.63f, 1.34f, pale, 1.32f);
+        horizontal(f.lights, aisle, 3.037f, z, 2.63f, 1.34f, pale, 1.32f, true);
         glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT);
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_ONE);

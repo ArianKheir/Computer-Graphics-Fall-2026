@@ -28,12 +28,13 @@ void pool(V p, float rx, float rz, V color, float alpha) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
+    glNormal3f(0, 1, 0);
     glBegin(GL_TRIANGLE_FAN);
     glColor4f(color.x, color.y, color.z, alpha);
     glVertex3fv(&p.x);
     glColor4f(color.x, color.y, color.z, 0);
     for (int i = 0; i <= 48; i++) {
-        const float a = i * tau / 48;
+        const float a = -i * tau / 48;
         glVertex3f(p.x + rx * std::cos(a), p.y, p.z + rz * std::sin(a));
     }
     glEnd();
@@ -45,16 +46,19 @@ void roundPart(V p, float r, float h, V c, float base = 1) {
     for (int i = 0; i <= 32; i++) {
         const float a = i * tau / 32, x = std::cos(a) * r, z = std::sin(a) * r;
         const V tint = c * (.71f + .22f * std::cos(a + 1.35f));
+        const V n = glm::normalize(V{h * std::cos(a), r * (base - 1), h * std::sin(a)});
+        glNormal3fv(&n.x);
         glColor3fv(&tint.x);
         glVertex3f(p.x + x * base, p.y, p.z + z * base);
         glVertex3f(p.x + x, p.y + h, p.z + z);
     }
     glEnd();
     glColor3fv(&c.x);
+    glNormal3f(0, 1, 0);
     glBegin(GL_TRIANGLE_FAN);
     glVertex3f(p.x, p.y + h, p.z);
     for (int i = 0; i <= 32; i++)
-        glVertex3f(p.x + r * std::cos(tau * i / 32), p.y + h, p.z + r * std::sin(tau * i / 32));
+        glVertex3f(p.x + r * std::cos(tau * i / 32), p.y + h, p.z - r * std::sin(tau * i / 32));
     glEnd();
 }
 
@@ -98,8 +102,8 @@ void vista(const Finishes& f, V eye, float time, bool side) {
 // Rounded soft furnishings with varying seam height. The bedspread drops
 // over both sides of the mattress and rolls up towards the pillows.
 void cushion(V p, V size, V c, bool duvet = false) {
-    const int steps = duvet ? 32 : 12;
-    const auto vertex = [&](int i, int j) {
+    const int steps = duvet ? 28 : 12;
+    const auto sample = [&](int i, int j) {
         const float x = 2.f * i / steps - 1, z = 2.f * j / steps - 1;
         const float edge = std::max(std::abs(x), std::abs(z));
         float y = .5f - .39f * std::pow(edge, 8.f);
@@ -111,10 +115,20 @@ void cushion(V p, V size, V c, bool duvet = false) {
             light += fold * .084f;
             if (z > .69f) light *= .77f;
         }
-        const V color = c * light;
+        return glm::vec4{p.x + size.x * .5f * x * (1 - .067f * std::pow(z, 8.f)), p.y + y * size.y,
+                         p.z + size.z * .5f * z * (1 - .067f * std::pow(x, 8.f)), light};
+    };
+    const auto vertex = [&](int i, int j, V normal = {}) {
+        const auto data = sample(i, j);
+        const V color = c * data.w;
+        if (normal == V{}) {
+            const V dx = sample(std::min(i + 1, steps), j) - sample(std::max(i - 1, 0), j);
+            const V dz = sample(i, std::min(j + 1, steps)) - sample(i, std::max(j - 1, 0));
+            normal = glm::normalize(glm::cross(dz, dx));
+        }
+        glNormal3fv(&normal.x);
         glColor3fv(&color.x);
-        glVertex3f(p.x + size.x * .5f * x * (1 - .067f * std::pow(z, 8.f)), p.y + y * size.y,
-                   p.z + size.z * .5f * z * (1 - .067f * std::pow(x, 8.f)));
+        glVertex3fv(&data.x);
     };
     for (int j = 0; j < steps; j++) {
         glBegin(GL_QUAD_STRIP);
@@ -127,8 +141,10 @@ void cushion(V p, V size, V c, bool duvet = false) {
     for (int side = 0; side < 4; side++) {
         glBegin(GL_QUAD_STRIP);
         for (int i = 0; i <= steps; i++) {
-            const int a = side < 2 ? i : (side - 2) * steps, b = side < 2 ? side * steps : i;
-            vertex(a, b);
+            const int along = (side == 0 || side == 3) ? steps - i : i;
+            const int a = side < 2 ? along : (side - 2) * steps, b = side < 2 ? side * steps : along;
+            constexpr V outward[] = {{0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+            vertex(a, b, outward[side]);
             const float x = 2.f * a / steps - 1, z = 2.f * b / steps - 1;
             const V shaded = c * .49f;
             glColor3fv(&shaded.x);
@@ -176,6 +192,9 @@ void plant() {
             const V mid = p + V{0, .56f + h * u - .54f * r * u * u, 0} + out * (r * u * u + .06f);
             const V spread = across * (.008f + .097f * std::sin(u * 3.14159f));
             const V a = mid - spread, b = mid + spread;
+            const V tangent = V{0, h - 1.08f * r * u, 0} + out * (2 * r * u);
+            const V n = glm::normalize(glm::cross(across, tangent));
+            glNormal3fv(&n.x);
             glColor3f(.046f, .20f + .26f * u, .18f + .13f * u);
             glVertex3fv(&a.x);
             glColor3f(.13f, .29f + .25f * u, .34f + .29f * u);

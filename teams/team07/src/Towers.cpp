@@ -3,14 +3,13 @@
 #include <array>
 #include <cmath>
 
-#include "Geometry.h"
+#include "Plaza.h"
 
 namespace team07 {
 namespace {
 
+using V = glm::vec3;
 constexpr float kHalf = kTowerHalfWidth;
-constexpr float kNorthRoof = 35.81f - kPodium;
-constexpr float kSouthRoof = 35.64f - kPodium;
 constexpr float kWall = 0.19f;
 constexpr float kInner = kHalf - kWall;
 constexpr float kEntryHalf = 1.58f;
@@ -155,6 +154,10 @@ void drawInterior(const Tower& tower, const glm::vec3& eye, const Finishes& fini
     // The lobby and first floor have open sightlines from the plaza.
     // Inside, keep the current floor and the levels at both stair landings.
     const bool indoors = std::fabs(eye.x) < kHalf && std::fabs(eye.z) < kHalf;
+    if (!indoors && glm::length(eye) > 32) {
+        drawBlock(slab(-kInner, kInner, -kInner, kInner, kLobbyTop), kStone);
+        return;
+    }
     const int eyeLevel = indoors ? static_cast<int>(eye.y / kLevelRise) : kScrantonLevel;
     drawBlock(slab(-kInner, kInner, -kInner, kInner, 0.0f), kStone);
     for (int level = 0; level < kLevels; ++level) {
@@ -185,7 +188,7 @@ void drawInterior(const Tower& tower, const glm::vec3& eye, const Finishes& fini
             if (indoors && (level == eyeLevel || (eye.x < -2.1f && std::fabs(eye.y - y - 1.6f) < 3.5f)))
                 drawLevel(finishes, level, time, eye - glm::vec3{0, y, 0});
         } else if (level == kScrantonLevel) {
-            if (!indoors || eyeLevel <= 1 || eye.x < -2.1f) drawScrantonOffice(tower.scranton);
+            if (!indoors || eyeLevel <= 1 || eye.x < -2.1f) drawScrantonOffice(finishes);
         } else {
             drawLobby();
             glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
@@ -238,17 +241,22 @@ void drawFirstFloorFacade(float top, int side) {
         glColor3fv(&sash.x);
         // Join each recessed window frame to the wall on all four edges.
         for (float edge : {left, right}) {
-            glVertex3f(edge, sill, 0.0f);
-            glVertex3f(edge, sill, -0.045f);
-            glVertex3f(edge, lintel, -0.045f);
-            glVertex3f(edge, lintel, 0.0f);
+            const float inside = edge == left ? 0.f : -.045f;
+            glNormal3f(edge == left ? 1.f : -1.f, 0, 0);
+            glVertex3f(edge, sill, inside);
+            glVertex3f(edge, sill, -.045f - inside);
+            glVertex3f(edge, lintel, -.045f - inside);
+            glVertex3f(edge, lintel, inside);
         }
         for (float edge : {sill, lintel}) {
-            glVertex3f(left, edge, 0.0f);
-            glVertex3f(right, edge, 0.0f);
-            glVertex3f(right, edge, -0.045f);
-            glVertex3f(left, edge, -0.045f);
+            const float inside = edge == sill ? 0.f : -.045f;
+            glNormal3f(0, edge == sill ? 1.f : -1.f, 0);
+            glVertex3f(left, edge, inside);
+            glVertex3f(right, edge, inside);
+            glVertex3f(right, edge, -.045f - inside);
+            glVertex3f(left, edge, -.045f - inside);
         }
+        glNormal3f(0, 0, 1);
         faceQuad(left, left + 0.08f, sill, lintel, -0.02f);
         faceQuad(right - 0.08f, right, sill, lintel, -0.02f);
         faceQuad(left + 0.08f, right - 0.08f, sill, sill + 0.08f, -0.02f);
@@ -279,7 +287,7 @@ void drawFirstFloorFacade(float top, int side) {
     glPopAttrib();
 }
 
-void drawTowerFace(float roof, int side, float eyeDepth) {
+void drawTowerFace(float roof, int side, float eyeDepth, bool close, float night, bool north) {
     const float height = roof - kLobbyTop;
     const float story = height / kSkinStories;
     const float pitch = kSkinWidth / kBays;
@@ -289,7 +297,16 @@ void drawTowerFace(float roof, int side, float eyeDepth) {
 
     constexpr int firstSkinStory = 1;
     const float skinBase = kLobbyTop + firstSkinStory * story;
-    drawFirstFloorFacade(skinBase, side);
+    if (close) drawFirstFloorFacade(skinBase, side);
+    else {
+        glBegin(GL_QUADS);
+        glNormal3f(0, 0, 1);
+        glColor3fv(&kStone.x);
+        faceQuad(-kHalf, kHalf, kLobbyTop, skinBase, 0);
+        glColor3fv(&kGraphite.x);
+        for (float x : {-5.9f, -1.97f, 1.97f, 5.9f}) faceQuad(x - 1.29f, x + 1.29f, 4.18f, 5.58f, .024f);
+        glEnd();
+    }
     glBegin(GL_QUADS);
     glNormal3f(0.0f, 0.0f, 1.0f);
     glColor3fv(&kGraphite.x);
@@ -302,23 +319,36 @@ void drawTowerFace(float roof, int side, float eyeDepth) {
 
     // Window panels and ribs lie on the outside of the opaque skin.
     if (eyeDepth < kHalf - 0.10f) return;
+    const V light = north ? V{.56f, .85f, 1} : V{1, .71f, .34f};
+    glPushAttrib(GL_LIGHTING_BIT | GL_CURRENT_BIT);
     for (int floor = firstSkinStory; floor < kSkinStories; ++floor) {
         const ModelMatrix facadeStory;
-        glTranslatef(0.0f, kLobbyTop + floor * story, 0.0f);
-        glBegin(GL_QUADS);
-        glNormal3f(0.0f, 0.0f, 1.0f);
-        for (int bay = 0; bay < kBays; ++bay) {
-            const float left = -kSkinWidth / 2.0f + bay * pitch + 0.086f;
-            const float right = left + pitch - 0.172f;
-            const float hue = 0.21f + 0.018f * ((floor * 3 + side + bay * 3) % 6);
-            glColor3f(hue, hue + 0.068f, hue + 0.105f);
-            glVertex3f(left, 0.27f, 0.016f);
-            glVertex3f(right, 0.27f, 0.016f);
-            glVertex3f(right, story - 0.16f, 0.016f);
-            glVertex3f(left, story - 0.16f, 0.016f);
+        glTranslatef(0, kLobbyTop + floor * story, 0);
+        for (int lit = 0; lit <= 1; ++lit) {
+            material(satin, light * (lit * night * (.59f + .094f * (floor % 4))));
+            glBegin(GL_QUADS);
+            glNormal3f(0, 0, 1);
+            for (int bay = 0; bay < kBays; ++bay) {
+                const int group = bay / 2;
+                const int row = floor + (north ? 0 : 13) + 23 * side;
+                const bool occupied = (row * row * 3 + group * 13 + group * group * 5 + row * group) % 31 < 12;
+                if (occupied != bool(lit)) continue;
+                const float left = -kSkinWidth / 2 + bay * pitch + .086f;
+                const float hue = .13f + .012f * ((floor * 3 + side + bay * 5) % 6);
+                const float right = left + pitch - .172f;
+                glColor3f(hue * .57f, hue + .04f, hue + .11f);
+                glVertex3f(left, .27f, .016f);
+                glVertex3f(right, .27f, .016f);
+                glColor3f(hue + .08f, hue + .23f, hue + .29f);
+                glVertex3f(right, story - .16f, .016f);
+                glVertex3f(left, story - .16f, .016f);
+            }
+            glEnd();
         }
-        glEnd();
     }
+    material(satin, night * light);
+    drawBlock({{0, roof - .23f, .10f}, {15.68f, .15f, .09f}}, light);
+    glPopAttrib();
 
     for (int i = 0; i <= kBays; ++i) {
         const float x = -kSkinWidth / 2.0f + i * pitch;
@@ -333,6 +363,10 @@ void drawTowerFace(float roof, int side, float eyeDepth) {
         glVertex3f(x + ribHalf, bottom, ribTip);
         glVertex3f(x + ribHalf, roof, ribTip);
         glVertex3f(x - ribHalf, roof, ribTip);
+        if (!close) {
+            glEnd();
+            continue;
+        }
         for (float outward : {-1.0f, 1.0f}) {
             const float edge = x + outward * ribHalf;
             const float first = outward > 0.0f ? ribTip : ribBack;
@@ -361,34 +395,99 @@ void drawRoof(float roof, bool north) {
     }
 }
 
+void shades(float angle, const Views& views) {
+    for (float x : {-5.9f, -1.97f, 1.97f, 5.9f}) {
+        const ModelMatrix shade;
+        glTranslatef(x, 4.95f, kHalf + .16f);
+        if (!views.swapped) glTranslatef(0, .65f, 0);  // T(p), hinge above the window
+        glRotatef(-angle, 1, 0, 0);                   // R
+        if (views.swapped) glTranslatef(0, .65f, 0);
+        glTranslatef(0, -.65f, 0);                    // T(-p)
+        for (int i = 0; i < 5; ++i)
+            drawBlock({{0, -.52f + i * .26f, 0}, {2.79f, .19f, .055f}}, kLightMetal);
+        for (float side : {-1.f, 1.f})
+            drawBlock({{1.36f * side, 0, 0}, {.064f, 1.3f, .082f}}, kGraphite);
+    }
+}
+
+void maintenanceLift(float height, float roof, float night) {
+    const ModelMatrix carriage;
+    glTranslatef(-5.1f, height, kHalf + .84f);
+    const float cable = roof + .28f - height;
+    glPushAttrib(GL_LIGHTING_BIT | GL_CURRENT_BIT);
+    material(polished);
+    for (float x : {-1.43f, 1.43f}) {
+        drawBlock({{x, cable / 2, 0}, {.033f, cable, .033f}}, kGraphite);
+        drawBlock({{x, cable, -.76f}, {.14f, .14f, 1.73f}}, kLightMetal);
+        drawBlock({{x, cable - .18f, -1.43f}, {.19f, .3f, .19f}}, kGraphite);
+        drawBlock({{x, .56f, 0}, {.11f, 1.17f, 1.01f}}, kGraphite);
+    }
+    drawBlock({{0, 0, 0}, {3.2f, .18f, 1.14f}}, kGraphite);
+    for (float z : {-.49f, .49f})
+        for (float y : {.52f, 1.06f}) drawBlock({{0, y, z}, {3.02f, .073f, .062f}}, kLightMetal);
+    material(satin, kAmber * (.55f * night));
+    drawBlock({{0, .26f, .54f}, {3.2f, .43f, .12f}}, kAmber);
+    glPopAttrib();
+}
 }  // namespace
 
-void drawTower(const Tower& tower, const citylab::Frame& frame, const Finishes& finishes) {
+void drawTower(const Tower& tower, const citylab::Frame& frame, const Finishes& finishes, const Motion& m,
+               const Views& views, float night) {
     const ModelMatrix towerFrame;
     glTranslatef(tower.position.x, tower.position.y, tower.position.z);
-    const float roof = tower.north ? kNorthRoof : kSouthRoof;
-    constexpr glm::vec3 lobbyFinish{0.60f, 0.59f, 0.56f};
+    const float roof = roofHeight(tower.north);
+    const V eye = frame.cameraPosition - tower.position;
+    const bool outside = std::max(std::abs(eye.x), std::abs(eye.z)) > kHalf;
+    const bool close = glm::length(eye) <= 32;
+    constexpr V lobbyFinish{.60f, .59f, .56f};
     for (const Block& wall : kLobbyWalls) drawBlock(wall, lobbyFinish);
     drawEntrance();
-    const glm::vec3 eye = frame.cameraPosition - tower.position;
     drawInterior(tower, eye, finishes, frame.time);
     const std::array<float, 4> eyeDepth{eye.z, eye.x, -eye.z, -eye.x};
     for (int side = 0; side < 4; ++side) {
-        drawTowerFace(roof, side, eyeDepth[side]);
+        if (outside && !close && eyeDepth[side] < kHalf - .1f) continue;
+        drawTowerFace(roof, side, eyeDepth[side], close, night, tower.north);
     }
-    if (!tower.north) drawScrantonEntrance(tower.scranton, kHalf);
+    if (outside || eye.z > kHalf - 2) {
+        const ModelMatrix entrance;
+        glTranslatef(0, 0, kHalf);
+        drawCanopy(finishes, views, night);
+        drawBlock({{0, 4.33f, 3.55f}, {4.22f, 1.01f, .12f}}, kGraphite);
+        drawName(finishes, tower.north ? 0 : 1, {0, 4.33f, 3.617f}, 4.16f);
+        if (!tower.north) {
+            drawName(finishes, 2, {4.8f, 1.85f, .05f}, 3.91f);
+            drawName(finishes, 3, {4.8f, 1.33f, .05f}, 3.24f);
+        }
+        glPushAttrib(GL_LIGHTING_BIT | GL_CURRENT_BIT);
+        material(satin, (tower.north ? kAqua : kAmber) * night);
+        drawBlock({{0, 2.7f, .98f}, {4.38f, .16f, .16f}}, kLightMetal);
+        for (float x : {-1.56f, 1.56f}) drawBlock({{x, 1.34f, .21f}, {.096f, 2.67f, .06f}}, kLightMetal);
+        glPopAttrib();
+    }
+    if (!tower.north) {
+        shades(m.shutter, views);
+        maintenanceLift(m.lift, roof, night);
+    }
     drawRoof(roof, tower.north);
+    if (tower.north) {
+        glPushAttrib(GL_LIGHTING_BIT | GL_CURRENT_BIT);
+        material(matte, V{1, .06f, .01f} * night);
+        drawBlock({{0, roof + 3.97f, 0}, {.27f, .22f, .27f}}, {1, .16f, .08f});
+        glPopAttrib();
+    }
 }
 
 void addTowerColliders(citylab::Context& ctx, const Tower& tower) {
     const glm::vec3 origin = tower.position;
+    for (float side : {-1.f, 1.f})
+        addBlockCollider(ctx, origin, {{side * 3.75f, 1.7f, kHalf + 3}, {.13f, 3.4f, .13f}});
     // Continue the three solid lobby walls up through the tower skin.
     for (size_t i = 3; i < kLobbyWalls.size(); ++i) addBlockCollider(ctx, origin, kLobbyWalls[i]);
     for (int side = 0; side < 4; ++side) {
         const bool alongX = side % 2 == 0;
         const float edge = (side < 2 ? 1.0f : -1.0f) * (kHalf - kWall / 2.0f);
         const float bottom = side == 0 ? kLobbyTop : 0.0f;
-        const float top = kLevels * kLevelRise;
+        const float top = roofHeight(tower.north);
         addBlockCollider(ctx, origin,
                          {{alongX ? 0.0f : edge, (top + bottom) / 2, alongX ? edge : 0.0f},
                           {alongX ? 2.0f * kHalf : kWall, top - bottom, alongX ? kWall : 2.0f * kHalf}});
@@ -423,7 +522,7 @@ void addTowerColliders(citylab::Context& ctx, const Tower& tower) {
         if (tower.north) continue;
         const glm::vec3 floorOrigin = origin + glm::vec3{0.0f, y, 0.0f};
         if (level == kScrantonLevel)
-            addScrantonColliders(ctx, tower.scranton, floorOrigin);
+            addScrantonColliders(ctx, floorOrigin);
         else if (themed(level))
             addLevelColliders(ctx, level, floorOrigin);
         else

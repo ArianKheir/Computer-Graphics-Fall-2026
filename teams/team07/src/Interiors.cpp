@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <vector>
 
 #include "CellConcrete.h"
 #include "Concourse.h"
@@ -13,7 +14,39 @@ namespace team07 {
 namespace {
 using namespace surface;
 
-enum class Pattern { Paper, Panel, Ceiling };
+// Five columns per letter, with one bit per row. Keep the signs readable at the gate.
+GLuint directoryAtlas(citylab::Context& ctx) {
+    constexpr unsigned char letters[][5] = {
+        {126, 9, 9, 9, 126}, {}, {62, 65, 65, 65, 34}, {127, 65, 65, 34, 28}, {127, 73, 73, 73, 65},
+        {127, 9, 9, 9, 1}, {}, {127, 8, 8, 8, 127}, {65, 65, 127, 65, 65}, {}, {},
+        {127, 64, 64, 64, 64}, {127, 2, 12, 2, 127}, {127, 4, 8, 16, 127}, {62, 65, 65, 65, 62},
+        {127, 9, 9, 9, 6}, {}, {127, 9, 25, 41, 70}, {38, 73, 73, 73, 50}, {1, 1, 127, 1, 1},
+        {63, 64, 64, 64, 63}, {}, {63, 64, 56, 64, 63}};
+    constexpr int width = 512, height = 256;
+    const std::string labels[] = {"NORTH", "SOUTH", "DUNDER MIFFLIN", "PAPER CO"};
+    std::vector<unsigned char> pixels(width * height * 4, 255);
+    for (int row = 0; row < 4; ++row) {
+        const auto& word = labels[row];
+        const int scale = row == 2 ? 5 : 7;
+        for (int y = 0; y < 64; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const int u = x - (width - int(word.size()) * 6 * scale) / 2;
+                const int v = y - (64 - 7 * scale) / 2;
+                const unsigned k = u / (6 * scale);
+                const int column = u / scale % 6;
+                const bool on = u >= 0 && k < word.size() && word[k] != ' ' && column < 5 && v >= 0 &&
+                                v < 7 * scale && (letters[word[k] - 'A'][column] & (1 << (v / scale)));
+                const int i = ((height - 1 - row * 64 - y) * width + x) * 4;
+                pixels[i] = on ? 255 : 15;
+                pixels[i + 1] = on ? 240 : 33;
+                pixels[i + 2] = on ? 205 : 49;
+            }
+        }
+    }
+    return ctx.createTexture(width, height, pixels.data(), {false, true, false});
+}
+
+enum class Pattern { Paper, Panel, Ceiling, Wood, Carpet };
 GLuint pattern(citylab::Context& ctx, Pattern kind) {
     constexpr int side = 512;
     std::vector<unsigned char> data(side * side * 4, 255);
@@ -36,6 +69,10 @@ GLuint pattern(citylab::Context& ctx, Pattern kind) {
                     value = 254;
                 else if (std::abs(i - 129) > 111 && std::abs(j - 129) > 111)
                     value -= 26;
+            } else if (kind == Pattern::Wood) {
+                value = 198 + grain + int(25 * std::sin(.54f * y + 3 * std::sin(.026f * x + .03f * y)));
+            } else if (kind == Pattern::Carpet) {
+                value = 172 + 4 * grain + (x % 4 < 2 ? 12 : 0);
             } else {
                 const float dx = (x - 256) / 256.f, dy = (y - 256) / 256.f;
                 value = 126 + grain + static_cast<int>(82 * std::exp(-3 * (dx * dx + dy * dy)));
@@ -157,12 +194,13 @@ void glowPool(V p, V light, float radius) {
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glNormal3f(0, 1, 0);
     glBegin(GL_TRIANGLE_FAN);
     glColor4f(light.x, light.y, light.z, .54f);
     glVertex3fv(&p.x);
     glColor4f(light.x, light.y, light.z, 0);
     for (int i = 0; i <= 40; ++i) {
-        const float a = i * .15707963f;
+        const float a = -i * .15707963f;
         glVertex3f(p.x + std::cos(a) * radius, p.y, p.z + std::sin(a) * radius);
     }
     glEnd();
@@ -173,11 +211,12 @@ void aperture(float x, float y, float z, V hue, float time) {
     const ModelMatrix portal;
     glTranslatef(x, y, z);
     glScalef(.94f, 1.27f, 1);
+    glNormal3f(0, 0, 1);
     for (int ring = 0; ring < 10; ++ring) {
         const float r = 1.15f - .12f * ring;
         glBegin(GL_QUAD_STRIP);
         for (int i = 0; i <= 64; i++) {
-            const float a = i * .09817477f;
+            const float a = -i * .09817477f;
             const float shimmer = .7f + .27f * std::cos(5 * a + time * 2 + ring * .6f);
             const V c = hue * (ring == 0 ? .31f : ring == 1 ? 1.1f : .14f + shimmer * .36f);
             const V d = ring == 1 ? white : hue * (ring == 0 ? .8f : .27f + shimmer * .1f);
@@ -271,9 +310,12 @@ void bureau(const Finishes& f, float time) {
         glBegin(GL_TRIANGLES);
         for (int i = 0; i < 4; i++) {
             glColor3f(i % 2 ? .18f : .038f, .03f, .052f);
+            constexpr V sides[] = {{1.76f, -1, 0}, {0, -1, -1.76f}, {-1.76f, -1, 0}, {0, -1, 1.76f}};
+            const V n = glm::normalize(sides[i]);
+            glNormal3fv(&n.x);
             glVertex3f(0, -.96f, 0);
-            glVertex3f(i < 2 ? 1.f : -1.f, .8f, (i == 0 || i == 3) ? 1.f : -1.f);
             glVertex3f((i == 0 || i == 3) ? 1.f : -1.f, .8f, i < 2 ? -1.f : 1.f);
+            glVertex3f(i < 2 ? 1.f : -1.f, .8f, (i == 0 || i == 3) ? 1.f : -1.f);
         }
         glEnd();
         block({0, .81f, 0}, {2, .025f, 2}, dark);
@@ -281,7 +323,7 @@ void bureau(const Finishes& f, float time) {
     for (int i = 0; i < 37; i++) {
         const ModelMatrix page;
         const float a = 2.4f * i + time * .24f;
-        glTranslatef(2.8f + 2.33f * std::cos(a), .38f + std::fmod(i * .73f + time * .18f, 2.46f),
+        glTranslatef(2.8f + 2.33f * std::cos(a), 1.61f + 1.22f * std::sin(i * .73f + time * .18f),
                      -1.8f + 2.21f * std::sin(a));
         glRotatef(a * 57.3f, 0, 1, 0);
         glRotatef(23 + 40 * std::sin(time + i), 1, 0, 0);
@@ -298,19 +340,30 @@ void bureau(const Finishes& f, float time) {
 
 }  // namespace
 
-void Finishes::init(citylab::Context& ctx, const ScrantonOffice& office) {
+void Finishes::init(citylab::Context& ctx) {
+    directory = directoryAtlas(ctx);
     marble = ctx.loadTexture("assets/onyx.png");
     code = ctx.loadTexture("assets/stream.png");
-    signs = ctx.loadTexture("assets/levels.png");
-    moon = ctx.loadTexture("assets/moonrise.png");
+    signs = ctx.loadTexture("assets/levels.png", {false, true, false});
+    moon = ctx.loadTexture("assets/moonrise.png", {false, true, false});
     district = ctx.loadTexture("assets/neon-district.png");
     wallpaper = pattern(ctx, Pattern::Paper);
     panels = pattern(ctx, Pattern::Panel);
     lights = pattern(ctx, Pattern::Ceiling);
     concrete = createCellConcrete(ctx);
-    carpet = office.carpet;
-    wood = office.wood;
-    ceiling = office.ceiling;
+    carpet = pattern(ctx, Pattern::Carpet);
+    wood = pattern(ctx, Pattern::Wood);
+    ceiling = lights;
+}
+
+void drawName(const Finishes& f, int row, V center, float width) {
+    glPushAttrib(GL_CURRENT_BIT | GL_TEXTURE_BIT | GL_ENABLE_BIT);
+    glDisable(GL_LIGHTING);
+    const float crop = row < 2 ? .54f : .94f;
+    const float height = width * .12f / crop;
+    quad(f.directory, center - V{width / 2, height / 2, 0}, {width, 0, 0}, {0, height, 0}, white, white, crop,
+         .24f, (1 - crop) / 2, .755f - row * .25f);
+    glPopAttrib();
 }
 
 void drawSign(GLuint atlas, int index, V center, float width, float angle) {
@@ -349,7 +402,7 @@ void drawLevel(const Finishes& f, int level, double time, const V& eye) {
     const int id = matrix ? 28 : office ? 0 : lab ? 1 : archive ? 2 : 3;
     const auto deck = [&](float x, float z, float w, float d) {
         horizontal(ground, x, .014f, z, w, d, floor, 2.4f);
-        horizontal(office ? f.ceiling : material, x, height, z, w, d, office ? white : wall * .74f, 2.4f);
+        horizontal(office ? f.ceiling : material, x, height, z, w, d, office ? white : wall * .74f, 2.4f, true);
     };
     deck(0, 5.04f, 15.7f, 5.60f);
     deck(0, -5.26f, 15.7f, 5.16f);
