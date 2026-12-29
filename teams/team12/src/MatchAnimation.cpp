@@ -44,7 +44,7 @@ void MatchAnimation::init(const StadiumLayout& layout, const PitchScene& pitch) 
              - radius_ * std::hypot(1.0f, slope);
 
     buildFootball(whitePanels_, darkPanels_);
-    meshScale_ = radius_ / glm::length(whitePanels_.front().a);
+    meshScale_ = radius_ / glm::length(whitePanels_.front().vertices.front().position);
     ballList_.compile([&] { drawBall(); });
     reset();
 }
