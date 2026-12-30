@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <vector>
 
 #include <citylab/Context.h>
 
@@ -18,16 +17,6 @@ inline constexpr glm::vec2 entranceBillboardSize{5.6f, 0.62f};
 inline constexpr glm::vec2 fanShopSize{16.0f, 10.0f};
 inline constexpr glm::vec2 operationsCenterSize{12.0f, 8.0f};
 inline constexpr glm::vec2 serviceLaneSize{19.0f, 3.2f};
-
-struct SeatPlacement {
-    int id;  // Deterministic index in the generated bowl layout.
-    glm::vec3 position;  // Stadium-local center of the seat surface, in metres.
-    float yawDegrees;  // Local +Z faces the pitch after a rotation about +Y.
-    int tier;
-    int row;
-    int sector;  // Increasing ellipse angle from +X toward +Z.
-    bool occupancyEligible;
-};
 
 struct SeatingTier {
     int rows;
@@ -87,7 +76,6 @@ struct StadiumLayout {
     std::array<SeatingTier, 2> tiers;
     glm::vec2 mainEntrance;  // Stadium-local (x, z), on the street-facing shell.
     std::array<Footprint, 4> spectatorCorridors;
-    std::vector<SeatPlacement> seats;
 
     // Buildings and pedestrian routes are plot-local.
     Footprint parking;

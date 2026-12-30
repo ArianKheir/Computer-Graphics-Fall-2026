@@ -10,7 +10,9 @@
 namespace team12 {
 namespace {
 
-constexpr int compactSeatVertices = 6;
+constexpr float seatSegmentLength = 3.0f;
+constexpr float panBackOffset = 0.15f;
+constexpr glm::vec3 panNormal{0.0f, 1.0f, 0.0f};
 constexpr float maxTreadSliceAngle = 0.22f;
 
 void registerTread(citylab::Context& ctx, const StadiumLayout& layout,
@@ -62,61 +64,81 @@ void registerTread(citylab::Context& ctx, const StadiumLayout& layout,
     }
 }
 
-glm::vec3 seatColor(const SeatPlacement& seat) {
+glm::vec3 seatColor(int tier, int row) {
     constexpr glm::vec3 red{0.70f, 0.035f, 0.09f};
     constexpr glm::vec3 darkRed{0.48f, 0.025f, 0.07f};
-    const bool whiteBand = seatPattern == SeatPattern::WhiteBands && seat.tier == 1 && seat.row == 1;
-    return whiteBand ? palette::facadeWhite : (seat.row == 0 ? darkRed : red);
+    const bool whiteBand = seatPattern == SeatPattern::WhiteBands && tier == 1 && row == 1;
+    return whiteBand ? palette::facadeWhite : (row == 0 ? darkRed : red);
 }
 
-void drawSeatRow(const SeatingRow& row) {
-    constexpr glm::vec3 frontLeft{-0.21f, -0.01f, 0.22f};
-    constexpr glm::vec3 frontRight{0.21f, -0.01f, 0.22f};
-    constexpr glm::vec3 hinge{0.0f, 0.0f, -0.15f};
-    constexpr glm::vec3 backLeft{-0.21f, 0.35f, -0.22f};
-    constexpr glm::vec3 backRight{0.21f, 0.35f, -0.22f};
-    const std::array<std::array<glm::vec3, 3>, 2> faces{{
-        {frontLeft, frontRight, hinge}, {hinge, backRight, backLeft},
-    }};
-    const auto normal = [&](int i) {
-        const auto& f = faces[i];
-        return glm::normalize(glm::cross(f[1] - f[0], f[2] - f[0]));
-    };
-    const std::array<glm::vec3, 2> normals{normal(0), normal(1)};
+void buildSeatStrip(SeatStrip& strip, RowSpan span, glm::vec2 radii, glm::vec3 origin) {
+    constexpr float frontOffset = -0.22f;
+    constexpr float topOffset = 0.22f;
+    constexpr float backrestHeight = 0.35f;
+    const auto backRadii = radii + glm::vec2{topOffset};
+    // The highest ellipse speed bounds the arc length of each segment.
+    const float sweep = span.end - span.start;
+    const int segments = static_cast<int>(std::ceil(sweep * std::max(backRadii.x, backRadii.y)
+                                                    / seatSegmentLength));
+    strip.reserve(segments + 1);
+    for (int i = 0; i <= segments; ++i) {
+        const float angle = i == segments ? span.end : span.start + sweep * i / segments;
+        const auto axis = ovalPoint({1.0f, 1.0f}, angle);
+        const auto vertex = [&](float offset, float y) {
+            const auto p = (radii + glm::vec2{offset}) * axis;
+            return glm::vec3{p.x - origin.x, y, p.y - origin.z};
+        };
+        const glm::vec3 rise{(topOffset - panBackOffset) * axis.x, backrestHeight,
+                             (topOffset - panBackOffset) * axis.y};
+        const auto backNormal = [&](float offset) {
+            const auto edgeRadii = radii + glm::vec2{offset};
+            const glm::vec3 tangent{-edgeRadii.x * axis.y, 0.0f, edgeRadii.y * axis.x};
+            return glm::normalize(glm::cross(tangent, rise));
+        };
+        strip.push_back({vertex(frontOffset, 0.0f), vertex(panBackOffset, 0.0f),
+                         vertex(topOffset, backrestHeight), backNormal(panBackOffset),
+                         backNormal(topOffset)});
+    }
+}
 
-    const bool normalsOnly = showingNormals();
-    if (normalsOnly) {
+void drawSeatStrips(const SeatingRow& row) {
+    if (showingNormals()) {
         glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
         glDisable(GL_LIGHTING);
         glColor3f(0.30f, 0.95f, 1.0f);
-    }
-    glBegin(normalsOnly ? GL_LINES : GL_TRIANGLES);
-    for (const auto& seat : row.seats) {
-        const auto color = seatColor(seat);
-        if (!normalsOnly) glColor3fv(&color.x);
-        const float yaw = glm::radians(seat.yawDegrees);
-        const float cosine = std::cos(yaw);
-        const float sine = std::sin(yaw);
-        const auto rotate = [&](glm::vec3 point) {
-            return glm::vec3{cosine * point.x + sine * point.z, point.y,
-                             -sine * point.x + cosine * point.z};
-        };
-        for (int i = 0; i < 2; ++i) {
-            const auto turned = rotate(normals[i]);
-            if (normalsOnly) {
-                const auto& [a, b, c] = faces[i];
-                drawNormal(seat.position + rotate((a + b + c) / 3.0f), turned);
-                continue;
-            }
-            glNormal3fv(&turned.x);
-            for (const auto corner : faces[i]) {
-                const auto vertex = seat.position + rotate(corner);
-                glVertex3f(vertex.x, vertex.y, vertex.z);
+        glBegin(GL_LINES);
+        for (const auto& strip : row.strips) {
+            for (const auto& sample : strip) {
+                drawNormal(sample.front, panNormal);
+                drawNormal(sample.hinge, panNormal);
+                drawNormal(sample.hinge, sample.hingeNormal);
+                drawNormal(sample.top, sample.topNormal);
             }
         }
+        glEnd();
+        glPopAttrib();
+        return;
     }
-    glEnd();
-    if (normalsOnly) glPopAttrib();
+
+    glColor3fv(&row.seatColor.x);
+    for (const auto& strip : row.strips) {
+        if (strip.empty()) continue;
+        glBegin(GL_QUAD_STRIP);
+        glNormal3fv(&panNormal.x);
+        for (const auto& sample : strip) {
+            glVertex3fv(&sample.hinge.x);
+            glVertex3fv(&sample.front.x);
+        }
+        glEnd();
+        glBegin(GL_QUAD_STRIP);
+        for (const auto& sample : strip) {
+            glNormal3fv(&sample.topNormal.x);
+            glVertex3fv(&sample.top.x);
+            glNormal3fv(&sample.hingeNormal.x);
+            glVertex3fv(&sample.hinge.x);
+        }
+        glEnd();
+    }
 }
 
 void buildRow(SeatingRow& row, const StadiumLayout& layout, const SeatingSection& section,
@@ -128,18 +150,15 @@ void buildRow(SeatingRow& row, const StadiumLayout& layout, const SeatingSection
     const auto center = ovalPoint(radii, (sector + 0.5f) * glm::half_pi<float>());
     const glm::vec3 origin{center.x, height, center.y};
     row.origin = origin - section.origin;
-    for (const auto& seat : layout.seats) {
-        if (seat.tier == section.tier && seat.sector == sector && seat.row == rowIndex) {
-            auto local = seat;
-            local.position -= origin;
-            row.seats.push_back(local);
-        }
-    }
+    row.seatColor = seatColor(section.tier, rowIndex);
 
     const auto inner = radii - glm::vec2{tier.rowDepth * 0.5f};
     const auto outer = radii + glm::vec2{tier.rowDepth * 0.5f};
-    for (const auto& span : seatingSpans(layout, sector, radii, tier.rowDepth)) {
+    const auto spans = seatingSpans(layout, sector, radii, tier.rowDepth);
+    for (std::size_t spanIndex = 0; spanIndex < spans.size(); ++spanIndex) {
+        const auto span = spans[spanIndex];
         if (span.end <= span.start) continue;
+        buildSeatStrip(row.strips[spanIndex], span, radii, origin);
         const int segments = static_cast<int>(std::ceil((span.end - span.start) / maxTreadSliceAngle));
         for (int i = 0; i < segments; ++i) {
             const float a = span.start + (span.end - span.start) * i / segments;
@@ -239,12 +258,17 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx) 
         }
     }
     buildStairs(bowl, layout, ctx);
-    std::size_t triangles = bowl.stairs.size() + bowl.rails.size();
+    [[maybe_unused]] std::size_t vertices = 3 * (bowl.stairs.size() + bowl.rails.size());
     for (const auto& section : bowl.sections) {
-        for (const auto& row : section.rows) triangles += row.tread.size();
+        for (const auto& row : section.rows) {
+            vertices += 3 * row.tread.size();
+            for (const auto& strip : row.strips) {
+                // Feedback counts each of the two quads as two triangles.
+                if (!strip.empty()) vertices += 12 * (strip.size() - 1);
+            }
+        }
     }
-    [[maybe_unused]] const std::size_t compactCost = 3 * triangles + compactSeatVertices * layout.seats.size();
-    assert(compactCost <= vertexBudget::seating);
+    assert(vertices <= vertexBudget::seating);
     return bowl;
 }
 
@@ -262,7 +286,7 @@ void drawSeatingBowl(const SeatingBowl& bowl) {
             glTranslatef(row.origin.x, row.origin.y, row.origin.z);
             drawMesh(row.tread, treadColor);
             const ScopedMaterial seatMaterial{semiGloss};
-            drawSeatRow(row);
+            drawSeatStrips(row);
         }
     }
     glPopAttrib();

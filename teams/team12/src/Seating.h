@@ -5,7 +5,6 @@
 namespace team12 {
 
 inline constexpr int seatingSectors = 4;
-inline constexpr float seatSpacing = 0.62f;
 inline constexpr float seatHeight = 0.42f;
 inline constexpr float stairOverlap = 0.05f;
 
@@ -20,13 +19,21 @@ RowSpans seatingSpans(const StadiumLayout& layout, int sector, glm::vec2 radii, 
 enum class SeatPattern { WhiteBands, SolidRed };
 inline constexpr SeatPattern seatPattern = SeatPattern::WhiteBands;
 
-// Build once in init(). Seating and Crowd both consume layout.seats.
-std::vector<SeatPlacement> makeSeatPlacements(const StadiumLayout& layout);
+struct SeatStripSample {
+    glm::vec3 front;
+    glm::vec3 hinge;
+    glm::vec3 top;
+    glm::vec3 hingeNormal;
+    glm::vec3 topNormal;
+};
+
+using SeatStrip = std::vector<SeatStripSample>;
 
 struct SeatingRow {
     glm::vec3 origin;
     Mesh tread;
-    std::vector<SeatPlacement> seats;
+    glm::vec3 seatColor;
+    std::array<SeatStrip, std::tuple_size_v<RowSpans>> strips;
 };
 
 struct SeatingSection {

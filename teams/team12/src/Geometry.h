@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include "StadiumLayout.h"
 #include <citylab/OpenGL.h>
 

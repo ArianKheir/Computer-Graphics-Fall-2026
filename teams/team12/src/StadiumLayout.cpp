@@ -4,8 +4,6 @@
 #include <cmath>
 #include <glm/gtc/constants.hpp>
 
-#include "Seating.h"
-
 namespace team12 {
 
 StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
@@ -115,7 +113,6 @@ StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
         rectangle(entranceX - 2.65f * scale, entranceX + 2.65f * scale,
                   plazaBack, validationZ + 1.13f * scale),
     }};
-    layout.seats = makeSeatPlacements(layout);
     return layout;
 }
 
