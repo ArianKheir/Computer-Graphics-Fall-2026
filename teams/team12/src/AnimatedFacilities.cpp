@@ -362,6 +362,7 @@ void AnimatedFacilities::draw(const StadiumLayout& layout, float night, double t
 
     const ScopedMatrix cart;
     glTranslatef(cartDistance_ - 0.5f * cartTravel, 0, 0);
+    drawUnderbodyShade(.004f/laneScale,{2.56f,1.14f});
     cartBody_.draw(drawCartBody);
     const bool moving = parkingActive_;
     const float pulse = moving ? .20f + .80f*std::pow(std::sin(float(time)*6.f),2.f) : 0.f;

@@ -10,6 +10,7 @@ struct StadiumShell {
     Mesh plinth;
     Mesh walls;
     Mesh portalFrames;
+    std::vector<glm::vec3> mullions;
     Mesh redPanels;
     Mesh whitePanels;
     Mesh lightPanels;

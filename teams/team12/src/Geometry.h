@@ -69,6 +69,8 @@ void addGrid(Mesh& mesh, glm::vec3 start, glm::vec3 u, glm::vec3 v, float maxSpa
              glm::vec2 uvOrigin = {}, glm::vec2 uvSpan = {1, 1});
 void drawMesh(const Mesh& mesh, const glm::vec3& color);
 void drawBox(glm::vec3 center, glm::vec3 size, glm::vec3 color);
+void drawSteelLines(const std::vector<glm::vec3>& ends, glm::vec3 color);
+void drawUnderbodyShade(float y, glm::vec2 size);
 void drawPad(const Footprint& footprint, float height, const glm::vec3& color, float yawDegrees = 0.0f);
 
 }  // namespace team12

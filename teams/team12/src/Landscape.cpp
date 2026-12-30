@@ -191,6 +191,59 @@ void drawTree(const LandscapeTree& tree) {
 
 }
 
+void drawBicycle(glm::vec3 paint) {
+    if (showingNormals()) return;
+    constexpr float radius = .31f;
+    constexpr float wheelbase = 1.08f;
+    constexpr int sides = 10;
+    const glm::vec3 rear{0,radius,-wheelbase*.5f}, front{0,radius,wheelbase*.5f};
+    constexpr glm::vec3 crank{0,.32f,-.09f}, seat{0,.79f,-.24f}, fork{0,.73f,.34f};
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glColor3f(.11f,.13f,.16f);
+    glLineWidth(2.f);
+    for (const auto hub : {rear,front}) {
+        glBegin(GL_LINE_LOOP);
+        for (int i = 0; i < sides; ++i) {
+            const auto rim = ovalPoint(glm::vec2{radius},glm::two_pi<float>()*i/sides);
+            glVertex3f(hub.x,hub.y-rim.x,hub.z+rim.y);
+        }
+        glEnd();
+    }
+    glColor3fv(&paint.x);
+    glBegin(GL_LINES);
+    for (const auto p : {rear,seat, seat,fork, fork,crank, crank,seat, rear,crank, fork,front})
+        glVertex3fv(&p.x);
+    glEnd();
+    glColor3f(.49f,.54f,.58f);
+    glLineWidth(1.f);
+    glBegin(GL_LINES);
+    for (const auto hub : {rear,front}) {
+        for (int i = 0; i < sides; i += 2) {
+            const auto rim = ovalPoint(glm::vec2{radius},glm::two_pi<float>()*i/sides);
+            glVertex3fv(&hub.x);
+            glVertex3f(hub.x,hub.y-rim.x,hub.z+rim.y);
+        }
+    }
+    glVertex3fv(&fork.x);
+    glVertex3f(0,.91f,.37f);
+    glVertex3f(-.23f,.91f,.42f);
+    glVertex3f(.23f,.91f,.42f);
+    glVertex3f(0,.91f,.37f);
+    glVertex3f(0,.91f,.42f);
+    glVertex3f(0,seat.y-.03f,seat.z);
+    glVertex3f(0,seat.y+.08f,seat.z-.03f);
+    glEnd();
+    glColor3f(.12f,.14f,.16f);
+    glLineWidth(3.f);
+    glBegin(GL_LINES);
+    glVertex3f(0,seat.y+.08f,seat.z-.16f);
+    glVertex3f(0,seat.y+.08f,seat.z+.04f);
+    glEnd();
+    glPopAttrib();
+}
+
 void drawLamp() {
     drawBox({0,0.11f,0}, {0.42f,0.22f,0.42f}, palette::steel);
     {
@@ -436,6 +489,12 @@ void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, G
         glTranslatef(bikeCourt.x+x*scale,.12f,bikeCourt.y);
         for (float z : {-.31f,.31f}) drawBox({0,.31f,z},{.06f,.62f,.06f},plazaPalette::metal);
         drawBox({0,.62f,0},{.065f,.07f,.67f},plazaPalette::metal);
+        if (x == -2.25f || x == .75f) {
+            glTranslatef(.16f,0,0);
+            glScalef(scale,scale,scale);
+            glRotatef(12.f,0,0,1);
+            drawBicycle(x < 0 ? glm::vec3{.85f,.085f,.11f} : glm::vec3{.07f,.48f,.67f});
+        }
     }
     for (float run : {.18f,.43f,.68f,.90f}) {
         const auto gatePath = layout.paths[0];

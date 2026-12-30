@@ -44,6 +44,7 @@ struct StadiumRoof {
     Mesh roofRing;
     Mesh lampHousings;
     Mesh floodlightMasts;
+    std::vector<glm::vec3> mastStays;
     Mesh floodlightLenses;
     Mesh lampFaces;
     std::array<glm::vec3, 6> bannerFixtures;

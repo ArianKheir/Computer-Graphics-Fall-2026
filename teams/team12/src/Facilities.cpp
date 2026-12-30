@@ -172,6 +172,8 @@ void drawTicketOffice(const Footprint& office, GLuint sign, GLuint wood, GLuint 
         drawWayfinding(sign, x < 0 ? Wayfinding::TicketOne : Wayfinding::TicketTwo,
                        {x,2.24f,1.72f}, 1.44f,.24f);
         drawTexturedBox({x,0.99f,1.69f}, {2.13f,0.12f,0.42f}, palette::facadeWhite, wood, 1.6f);
+        const ScopedMaterial finish{polished};
+        drawBox({x,1.066f,1.76f},{.42f,.032f,.24f},{.43f,.49f,.54f});
     }
     drawBox({0,1.29f,-1.72f}, {1.17f,2.22f,0.10f}, palette::steel);
     drawBox({0,1.26f,-1.78f}, {1.00f,2.10f,0.04f}, palette::facadeRed);
@@ -557,7 +559,8 @@ void drawWheel(float x, float z, float side) {
     drawMesh(rim, {.60f,.64f,.69f});
 }
 
-void drawCar(const CarModel& model, glm::vec3 paint) {
+void drawCar(int modelIndex, glm::vec3 paint) {
+    const auto& model = carModels[modelIndex];
     const float w = model.width*.5f, l = model.length*.5f;
     Mesh body, cabin, glazing, bumper, mirrors, plates;
     auto ring = [](float width, float y, float rear, float front) -> std::array<glm::vec3,4> {
@@ -645,6 +648,15 @@ void drawCar(const CarModel& model, glm::vec3 paint) {
         drawMesh(body, paint);
         drawMesh(cabin, paint);
         drawMesh(mirrors, paint);
+        if (modelIndex == 3) {
+            drawBox({0,belt[0].y+.12f,-l*.85f},{w*1.76f,.26f,.064f},graphite);
+            drawBox({0,belt[0].y+.264f,-l*.85f},{w*1.84f,.051f,.22f},paint);
+        } else if (modelIndex == 2) {
+            for (float side : {-1.f,1.f}) {
+                drawBox({side*w*.55f,roof[0].y+.034f,(roof[0].z+roof[2].z)*.5f},
+                        {.063f,.068f,(roof[2].z-roof[0].z)*.89f},{.62f,.67f,.71f});
+            }
+        }
     }
     { const ScopedMaterial finish{polished}; drawMesh(glazing, {.11f, .18f, .23f}); }
     drawMesh(bumper, graphite);
@@ -830,7 +842,9 @@ void drawParking(const Footprint& parking, GLuint signs) {
         glTranslatef(p.x,.143f,p.y);
         glRotatef(car.row > 0 ? 0.0f : 180.0f,0,1,0);
         glScalef(scale,scale,scale);
-        drawCar(carModels[car.model],car.color);
+        const auto& model = carModels[car.model];
+        drawUnderbodyShade(.0015f/scale,{model.width*.91f,model.length*.91f});
+        drawCar(car.model,car.color);
     }
     for (int row : {-1,1}) {
         for (int stall = 0; stall < 6; ++stall) {

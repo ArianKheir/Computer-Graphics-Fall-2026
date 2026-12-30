@@ -156,6 +156,38 @@ void drawBox(glm::vec3 center, glm::vec3 size, glm::vec3 color) {
     }
 }
 
+void drawSteelLines(const std::vector<glm::vec3>& ends, glm::vec3 color) {
+    if (showingNormals()) return;
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glLineWidth(1.f);
+    glColor3fv(&color.x);
+    glBegin(GL_LINES);
+    for (const auto& end : ends) glVertex3fv(&end.x);
+    glEnd();
+    glPopAttrib();
+}
+
+void drawUnderbodyShade(float y, glm::vec2 size) {
+    if (showingNormals()) return;
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    const auto half = size*.5f;
+    glColor4f(.022f,.025f,.033f,.42f);
+    glBegin(GL_QUADS);
+    glVertex3f(-half.x,y,half.y);
+    glVertex3f(half.x,y,half.y);
+    glVertex3f(half.x,y,-half.y);
+    glVertex3f(-half.x,y,-half.y);
+    glEnd();
+    glPopAttrib();
+}
+
 void drawPad(const Footprint& footprint, float height, const glm::vec3& color, float yawDegrees) {
     if (showingNormals()) {
         drawFaceNormal({footprint.center.x, height, footprint.center.y}, {0, 1, 0});

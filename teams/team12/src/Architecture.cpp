@@ -119,6 +119,12 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
         addQuad(shell.walls, ob, ib, ia, oa);
     }
 
+    for (int section = 0; section < facadeBays; section += 2) {
+        const auto p = ovalPoint(facade+glm::vec2{.29f},(section+.5f)*bay);
+        shell.mullions.push_back({p.x,lowerWallHeight,p.y});
+        shell.mullions.push_back({p.x,layout.shellSpringHeight+.20f,p.y});
+    }
+
     const float rowHeight = (layout.shellSpringHeight - lowerWallHeight) / facadeRows;
     for (int row = 0; row < facadeRows; ++row) {
         for (int section = 0; section < facadeBays; ++section) {
@@ -144,6 +150,7 @@ void drawShellBase(const StadiumShell& shell) {
     drawMesh(shell.walls, palette::steel);
     drawTexturedMesh(shell.plinth, palette::concrete, shell.plinthTexture);
     drawMesh(shell.portalFrames, {0.74f, 0.74f, 0.75f});
+    drawSteelLines(shell.mullions,{.25f,.29f,.33f});
 }
 
 struct PanelMaterial {
