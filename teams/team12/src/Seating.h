@@ -51,6 +51,7 @@ struct SeatingBowl {
     std::vector<SeatingSection> sections;
     Mesh stairs;
     Mesh rails;
+    std::array<Mesh, 8> spectators;
 };
 
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx);
