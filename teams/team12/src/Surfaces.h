@@ -8,7 +8,7 @@ inline constexpr int basinSlices = 24;
 inline constexpr int canopySteps = 10;
 
 struct Canopy {
-    Mesh cloth;
+    Mesh clothFront, clothBack;
     glm::vec3 midpoint{};
 };
 

@@ -11,7 +11,9 @@ namespace team12 {
 namespace {
 
 constexpr float lawnY = 0.016f;
-constexpr float pavingY = 0.138f;
+constexpr float gardenY = .105f;
+constexpr float concourseY = .110f;
+constexpr float pavingY = .130f;
 constexpr GLuint shadowBit = 1u;
 using Polygon = std::vector<glm::vec2>;
 
@@ -167,24 +169,30 @@ Receiver receiver(Polygon boundary) {
     return {low, high, std::move(boundary)};
 }
 
-std::vector<Receiver> pavingReceivers(const StadiumLayout& layout) {
+std::vector<Receiver> pavingReceivers(const StadiumLayout& layout, const StadiumGrounds& grounds, bool raised) {
     const float scale = layout.outerSize.x / 112.0f;
     std::vector<Receiver> result;
     const auto add = [&](Footprint footprint) { result.push_back(receiver(corners(footprint))); };
-    for (const auto& path : layout.paths) add(path);
-    for (auto area : {layout.parking, layout.serviceLane, layout.playerRoute}) add(area);
-    // Flat road straights and the main courts. The far curb and painted lines
-    // keep their own elevations and can occlude these projections naturally.
-    for (Footprint area : std::array<Footprint, 10>{{
-        {{2,49.5f},{6,1}}, {{37.5f,43},{59,6}}, {{74,10},{6,52}},
-        {{-21.5f,36.15f},{3,4.3f}}, {{24.5f,29},{15,10}}, {{36.5f,28.5f},{9,11}},
-        {{56.1f,2},{22.2f,3.6f}}, {{69,19},{3.6f,37.6f}}, {{64.1f,35.9f},{6.2f,3.8f}},
-        {{56,-12.25f},{22,3.5f}},
-    }}) add({area.center*scale, area.size*scale});
+    if (raised) {
+        for (const auto& path : layout.paths) add(path);
+        for (auto area : {layout.parking, layout.serviceLane, layout.playerRoute, grounds.entranceBenchBay}) add(area);
+        add({layout.fanShop.center + glm::vec2{-4.8f,11.05f}*scale,
+             glm::vec2{6.5f,1.45f}*scale});
+        for (Footprint area : std::array<Footprint,3>{{{{2,49.5f},{6,1}},{{37.5f,43},{59,6}},{{74,10},{6,52}}}})
+            add({area.center*scale,area.size*scale});
+    } else {
+        for (Footprint area : std::array<Footprint,9>{{
+             {{-21.5f,36.15f},{3,4.3f}},{{40.5f,-5},{1,3.8f}},{{24.5f,29},{15,10}},{{36.5f,28.5f},{9,11}},
+             {{56.1f,2},{22.2f,3.6f}},{{69,19},{3.6f,37.6f}},{{64.1f,35.9f},{6.2f,3.8f}},
+             {{59.1f,33.5f},{16.2f,1}},{{56,-12.25f},{22,3.5f}}}})
+            add({area.center*scale,area.size*scale});
+        result.push_back(receiver({{-4*scale,32*scale},{17*scale,26*scale},
+                                   {17*scale,34*scale},{-4*scale,34*scale}}));
+    }
     const glm::vec2 center{layout.stadiumCenter.x, layout.stadiumCenter.z};
     const auto inner = ellipse(center, layout.outerSize*.5f, 40);
     const auto outer = ellipse(center, layout.outerSize*.5f + glm::vec2{4.22f*scale}, 40);
-    for (std::size_t i = 0; i < inner.size(); ++i) {
+    if (!raised) for (std::size_t i = 0; i < inner.size(); ++i) {
         const auto j = (i+1)%inner.size();
         result.push_back(receiver({inner[i], outer[i], outer[j], inner[j]}));
     }
@@ -197,9 +205,11 @@ std::vector<Receiver> pavingReceivers(const StadiumLayout& layout) {
             result.push_back(receiver({point(i,r-3), point(i,r+3), point(i+1,r+3), point(i+1,r-3)}));
         }
     };
-    bend({8,49},6,180);
-    bend({67,36},7,0);
-    bend({67,-16},7,-90);
+    if (raised) {
+        bend({8,49},6,180);
+        bend({67,36},7,0);
+        bend({67,-16},7,-90);
+    }
     return result;
 }
 
@@ -229,10 +239,13 @@ std::vector<Polygon> clipToPaving(const std::vector<Polygon>& shadows,
 
 }  // namespace
 
-void drawStadiumShadows(const StadiumLayout& layout, const citylab::Frame& frame,
+void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& grounds, const citylab::Frame& frame,
                         glm::vec3 cartPosition, float night, bool hasStencil) {
     const float scale = layout.outerSize.x / 112.0f;
-    const auto receivers = pavingReceivers(layout);
+    const auto pavement = pavingReceivers(layout, grounds, true);
+    const auto concourse = pavingReceivers(layout, grounds, false);
+    std::vector<Receiver> gardens;
+    for (const auto& garden : grounds.gardens) gardens.push_back(receiver(corners(garden)));
     const auto monument = layout.monument.center;
     const auto marker = glm::vec3{monument.x, 4.53f, monument.y};
     const auto cast = [&](glm::vec4 light, float height) {
@@ -292,7 +305,9 @@ void drawStadiumShadows(const StadiumLayout& layout, const citylab::Frame& frame
     const glm::vec2 plotSize{layout.plot.width,layout.plot.depth};
     const auto shadow = [&](glm::vec4 light, glm::vec3 tint, float opacity) {
         composite(cast(light, lawnY), tint, opacity, hasStencil, lawnY, plotSize);
-        composite(clipToPaving(cast(light, pavingY), receivers), tint, opacity, hasStencil, pavingY, plotSize);
+        composite(clipToPaving(cast(light, gardenY), gardens), tint, opacity, hasStencil, gardenY, plotSize);
+        composite(clipToPaving(cast(light, concourseY), concourse), tint, opacity, hasStencil, concourseY, plotSize);
+        composite(clipToPaving(cast(light, pavingY), pavement), tint, opacity, hasStencil, pavingY, plotSize);
     };
     if (frame.sunDirection.y > 0.0f) {
         const glm::vec4 sun{frame.sunDirection, 0.0f};

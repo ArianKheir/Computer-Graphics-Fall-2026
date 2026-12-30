@@ -184,12 +184,12 @@ void drawLaneRails() {
     }
 }
 
-void drawValidationPedestal() {
+void drawValidationPedestal(float railSide) {
     drawBox({0,.45f,0},{.31f,.90f,.48f},palette::steel);
     drawBox({0,.91f,0},{.34f,.09f,.48f},palette::facadeRed);
     drawBox({0,.962f,.09f},{.16f,.018f,.12f},{.28f,.82f,.48f});
-    drawBox({.88f,.43f,0},{.095f,.86f,.095f},palette::steel);
-    drawBox({.88f,.88f,0},{.10f,.08f,1.55f},palette::steel);
+    drawBox({railSide,.43f,0},{.095f,.86f,.095f},palette::steel);
+    drawBox({railSide,.88f,0},{.10f,.08f,1.55f},palette::steel);
 }
 
 void drawTurnstileRotor() {
@@ -231,7 +231,8 @@ void AnimatedFacilities::init(citylab::Context& ctx, const StadiumLayout& layout
     }
     ctx.addCollider({(reader.x-.21f)*scale,0,(reader.z-.625f)*scale},
                     {(reader.x+.23f)*scale,1.52f,(reader.z+.625f)*scale});
-    validationPedestal_.compile(drawValidationPedestal);
+    validationPedestalLeft_.compile([] { drawValidationPedestal(-.88f); });
+    validationPedestalRight_.compile([] { drawValidationPedestal(.88f); });
     turnstileRotor_.compile(drawTurnstileRotor);
     const float laneScale = layout.serviceLane.size.x / serviceLaneSize.x;
     const auto laneOrigin = glm::vec3{layout.serviceLane.center.x, laneHeight, layout.serviceLane.center.y};
@@ -327,10 +328,12 @@ void AnimatedFacilities::draw(const StadiumLayout& layout) const {
         const ScopedMatrix gate;
         const auto center = layout.turnstiles[i];
         glTranslatef(center.x,.123f,center.y);
-        glScalef(i == 0 ? -scale : scale,scale,scale);
-        validationPedestal_.draw(drawValidationPedestal);
+        glScalef(scale,scale,scale);
+        const bool left = i == 0;
+        const auto& pedestal = left ? validationPedestalLeft_ : validationPedestalRight_;
+        pedestal.draw([&] { drawValidationPedestal(left ? -.88f : .88f); });
         glTranslatef(0,.76f,-.265f);
-        glRotatef(angle,0,1,0);
+        glRotatef(left ? 180.0f-angle : angle,0,1,0);
         const ScopedMaterial finish{polished};
         turnstileRotor_.draw(drawTurnstileRotor);
     }

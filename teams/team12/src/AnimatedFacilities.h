@@ -34,7 +34,7 @@ private:
     bool parkingRequested_ = false;
     float cartDistance_ = 0.0f;
     float barrierAngle_ = 0.0f;
-    DisplayList validationPedestal_;
+    DisplayList validationPedestalLeft_, validationPedestalRight_;
     DisplayList turnstileRotor_;
     DisplayList cartBody_;
     DisplayList wheel_;

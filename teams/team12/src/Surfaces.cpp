@@ -7,9 +7,9 @@
 namespace team12 {
 namespace {
 
-constexpr std::array<glm::vec2, 8> basinProfile{{
+constexpr std::array<glm::vec2, 9> basinProfile{{
     {2.26f, 0.08f}, {2.26f, 0.16f}, {2.35f, 0.22f}, {2.44f, 0.50f},
-    {2.45f, 0.59f}, {2.39f, 0.65f}, {2.22f, 0.63f}, {2.20f, 0.46f},
+    {2.45f, 0.59f}, {2.39f, 0.65f}, {2.22f, 0.63f}, {2.20f, 0.46f}, {2.20f, 0.10f},
 }};
 
 using ControlNet = std::array<std::array<glm::vec3, 4>, 4>;
@@ -38,7 +38,7 @@ SurfaceVertex samplePatch(const ControlNet& net, float u, float v, float texture
     return {p, glm::normalize(glm::cross(su, sv)), {textureOffset + 0.5f * u, v}};
 }
 
-void appendPatch(Mesh& mesh, const ControlNet& net, float textureOffset) {
+void appendPatch(Canopy& canopy, const ControlNet& net, float textureOffset) {
     std::array<std::array<SurfaceVertex, canopySteps + 1>, canopySteps + 1> samples{};
     for (int i = 0; i <= canopySteps; ++i) {
         for (int j = 0; j <= canopySteps; ++j) {
@@ -50,11 +50,11 @@ void appendPatch(Mesh& mesh, const ControlNet& net, float textureOffset) {
         for (int j = 0; j < canopySteps; ++j) {
             auto a = samples[i][j], b = samples[i + 1][j];
             auto c = samples[i + 1][j + 1], d = samples[i][j + 1];
-            addSmoothTriangle(mesh, a, b, c);
-            addSmoothTriangle(mesh, a, c, d);
+            addSmoothTriangle(canopy.clothFront, a, b, c);
+            addSmoothTriangle(canopy.clothFront, a, c, d);
             for (auto* vertex : {&a, &b, &c, &d}) vertex->normal = -vertex->normal;
-            addSmoothTriangle(mesh, a, c, b);
-            addSmoothTriangle(mesh, a, d, c);
+            addSmoothTriangle(canopy.clothBack, a, c, b);
+            addSmoothTriangle(canopy.clothBack, a, d, c);
         }
     }
 }
@@ -110,9 +110,10 @@ Canopy makeEntranceCanopy(glm::vec2 size) {
     }
 
     Canopy canopy;
-    canopy.cloth.reserve(8 * canopySteps * canopySteps);
-    appendPatch(canopy.cloth, left, 0.0f);
-    appendPatch(canopy.cloth, right, 0.5f);
+    canopy.clothFront.reserve(4 * canopySteps * canopySteps);
+    canopy.clothBack.reserve(4 * canopySteps * canopySteps);
+    appendPatch(canopy, left, 0.0f);
+    appendPatch(canopy, right, 0.5f);
     canopy.midpoint = samplePatch(left, 0.5f, 0.5f, 0.0f).position;
     return canopy;
 }

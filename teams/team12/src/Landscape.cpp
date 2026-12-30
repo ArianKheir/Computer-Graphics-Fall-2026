@@ -318,7 +318,16 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
 }
 
 void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint pavingTexture) {
-    drawPad({{0.0f,0.0f}, {layout.plot.width, layout.plot.depth}}, 0.010f, palette::ground);
+    const float halfWidth = layout.plot.width*.5f, halfDepth = layout.plot.depth*.5f;
+    const float splitX = -halfWidth*.38f, splitZ = halfDepth*.30f;
+    Mesh grass;
+    const auto groundPatch = [&](float left, float right, float back, float front, float step) {
+        addGrid(grass, {left,.010f,front}, {right-left,0,0}, {0,0,back-front}, step);
+    };
+    groundPatch(-halfWidth, halfWidth, -halfDepth, splitZ, 9.5f);
+    groundPatch(-halfWidth, splitX, splitZ, halfDepth, 9.5f);
+    groundPatch(splitX, halfWidth, splitZ, halfDepth, 5.75f);
+    drawMesh(grass, palette::ground);
     for (const auto& garden : grounds.gardens) {
         drawPaving({garden.center,garden.size+glm::vec2{.34f}}, .092f, plazaPalette::metal);
         drawPaving(garden, .10f, lawn);
@@ -326,14 +335,14 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     for (std::size_t i = 0; i < layout.paths.size(); ++i) {
         const auto& path = layout.paths[i];
         const auto height = .12f + .0006f * static_cast<float>(i);
-        const float spacing = i == 1 ? 2.5f : i == 4 ? 1.45f : 200.0f;
+        const float spacing = i == 4 ? 1.45f : i == 0 || i == 1 || i == 2 || i == 5 ? 2.5f : 200.0f;
         drawTiledGround(path, height, palette::paving, pavingTexture, 2.0f, spacing);
     }
     drawPad(layout.playerRoute, 0.12f, palette::concrete);
     const float scale = layout.outerSize.x/112.0f;
     const auto plaza = [&](float x,float z,float w,float d,float y,glm::vec3 color) {
-        const float spacing = (z > 28.0f && z < 30.0f) ? 1.5f : 200.0f;
-        drawTiledGround({glm::vec2{x,z}*scale,glm::vec2{w,d}*scale},y,color,pavingTexture,2.0f,spacing);
+        const float spacing = (z > 28.0f && z < 30.0f) ? 1.5f : z == 33.5f ? 2.4f : 200.0f;
+        drawTiledGround({glm::vec2{x,z}*scale,glm::vec2{w,d}*scale},std::min(y,.109f),color,pavingTexture,2.0f,spacing);
     };
     // Continuous ring serves all four spectator portals.
     Mesh loop;
@@ -358,8 +367,15 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     plaza(-21.5f,36.15f,3,4.3f,.112f,palette::paving);
     // Fill the wedge between the curved concourse and the straight promenade.
     Mesh forecourt;
-    const auto ground = [scale](float x,float z) { return glm::vec3{x*scale,.115f,z*scale}; };
-    addQuad(forecourt,ground(-4,34),ground(17,34),ground(17,26),ground(-4,32));
+    const auto ground = [scale](float u,float v) {
+        return glm::vec3{glm::mix(-4.f,17.f,u)*scale,.109f,glm::mix(34.f,glm::mix(32.f,26.f,u),v)*scale};
+    };
+    constexpr int columns = 9, rows = 4;
+    for (int i=0;i<columns;++i) for (int j=0;j<rows;++j) {
+        const float u=float(i)/columns, v=float(j)/rows;
+        const float nextU=float(i+1)/columns, nextV=float(j+1)/rows;
+        addQuad(forecourt,ground(u,v),ground(nextU,v),ground(nextU,nextV),ground(u,nextV));
+    }
     mapGroundUv(forecourt, 2.0f);
     drawTexturedMesh(forecourt,palette::paving,pavingTexture);
     plaza(40.5f,-5,1,3.8f,.114f,palette::paving);

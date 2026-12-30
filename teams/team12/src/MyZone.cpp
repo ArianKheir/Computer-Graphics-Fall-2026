@@ -45,8 +45,12 @@ public:
         hasStencil_ = stencilBits > 0;
         pavementList_.compile([&] { drawPavement(); });
         groundsList_.compile([&] { drawGrounds(); });
-        brakeLenses_.compile([&] { drawParkingLenses(layout_.parking, true); });
-        headLenses_.compile([&] { drawParkingLenses(layout_.parking, false); });
+        brakeLenses_.compile([&] { drawParkingLenses(layout_.parking, true, true); });
+        parkedLenses_.compile([&] {
+            drawParkingLenses(layout_.parking, false, false);
+            drawParkingLenses(layout_.parking, true, false);
+        });
+        headLenses_.compile([&] { drawParkingLenses(layout_.parking, false, true); });
         facadeLists_.compile(shell_);
         roofList_.compile([&] { drawStadiumRoof(roof_); });
         roofSignLists_.compile(roof_);
@@ -132,7 +136,7 @@ public:
         setShowingNormals(showNormals_);
         pavementList_.draw([&] { drawPavement(); });
         if (showShadows_) {
-            drawStadiumShadows(layout_, ctx.frame(), animatedFacilities_.cartPosition(layout_),
+            drawStadiumShadows(layout_, grounds_, ctx.frame(), animatedFacilities_.cartPosition(layout_),
                                nightLight, hasStencil_);
         }
         groundsList_.draw([&] { drawGrounds(); });
@@ -143,13 +147,17 @@ public:
         drawLandscapeLights(layout_, grounds_, nightLight);
         {
             const ScopedMaterial lamps{emissive, glm::vec3{.26f,.20f,.10f} * nightLight};
-            headLenses_.draw([&] { drawParkingLenses(layout_.parking, false); });
+            headLenses_.draw([&] { drawParkingLenses(layout_.parking, false, true); });
         }
         {
             const ScopedMaterial lamps{emissive, glm::vec3{.24f,.018f,.012f} * nightLight};
-            brakeLenses_.draw([&] { drawParkingLenses(layout_.parking, true); });
+            brakeLenses_.draw([&] { drawParkingLenses(layout_.parking, true, true); });
         }
 
+        parkedLenses_.draw([&] {
+            drawParkingLenses(layout_.parking, false, false);
+            drawParkingLenses(layout_.parking, true, false);
+        });
         drawStadium(nightLight, strength);
         fountain_.drawWater(ctx.frame().time, nightLight);
         fountain_.drawSpray(ctx.frame().cameraPosition);
@@ -238,7 +246,7 @@ private:
     bool hasStencil_ = false;
     DisplayList pavementList_;
     DisplayList groundsList_;
-    DisplayList brakeLenses_, headLenses_;
+    DisplayList brakeLenses_, headLenses_, parkedLenses_;
     ArchitectureLists facadeLists_;
     DisplayList roofList_;
     RoofSignLists roofSignLists_;

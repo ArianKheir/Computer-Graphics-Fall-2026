@@ -111,7 +111,7 @@ void ParticleFountain::drawBasin() const {
     };
     disk(.11f, insideRadius, {.105f,.155f,.17f});
     const ScopedMaterial brass{polished};
-    for (const auto band : std::array<glm::vec3,3>{{{.13f,.30f,.18f},{.43f,.21f,.21f},{.64f,.135f,.22f}}}) {
+    for (const auto band : std::array<glm::vec3,3>{{{.13f,.30f,.30f},{.43f,.21f,.21f},{.64f,.135f,.22f}}}) {
         const ScopedMatrix frame;
         glTranslatef(0,band.x,0);
         glColor3f(.55f,.34f,.18f);

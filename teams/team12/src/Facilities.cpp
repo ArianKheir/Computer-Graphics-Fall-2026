@@ -100,9 +100,8 @@ void drawSignFace(glm::vec3 position, glm::vec2 size, float yawDegrees, GLuint t
     glTranslatef(position.x, position.y, position.z);
     glRotatef(yawDegrees, 0.0f, 1.0f, 0.0f);
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT);
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
     glEnable(GL_TEXTURE_2D);
-    glDisable(GL_LIGHTING);
     glBindTexture(GL_TEXTURE_2D, texture);
     glColor3f(1.0f, 1.0f, 1.0f);
     citylab::shapes::plane(size.x, size.y);
@@ -669,7 +668,7 @@ void drawParkingPavement(const Footprint& parking, GLuint asphalt) {
     glTranslatef(parking.center.x,0,parking.center.y);
     glScalef(scale,1,scale);
 
-    drawTiledGround({{0,0},{20,18}},asphaltHeight,parkingAsphalt,asphalt,4.0f);
+    drawTiledGround({{0,0},{20,18}},asphaltHeight,parkingAsphalt,asphalt,4.0f,3.0f);
     drawPaving({{-11,0},{2,3.2f}},asphaltHeight,palette::paving);
     drawParkingCurb(std::array<glm::vec2,4>{{{-10,-1.6f},{-10,-9},{10,-9},{10,-3}}});
     drawParkingCurb(std::array<glm::vec2,4>{{{10,3},{10,9},{-10,9},{-10,1.6f}}});
@@ -743,7 +742,7 @@ void drawAccessRoad(GLuint signs, float scale, GLuint asphalt) {
         glRotatef(yaw,0,1,0);
         drawBox({0,1.1f,0},{.12f,2.2f,.12f},graphite);
         drawBox({0,2.27f,0},{3.6f,.65f,.16f},graphite);
-        drawWayfinding(signs,label,{0,2.27f,.088f},3.54f,.60f);
+        drawWayfinding(signs,label,{0,2.27f,.088f},3.54f,.60f,false);
     };
     marker(8.5f,47.5f,-45,Wayfinding::Entry);
     marker(69.25f,-16.f,-135,Wayfinding::Exit);
@@ -767,7 +766,7 @@ void drawParkingGround(const Footprint& parking, GLuint signs, GLuint asphalt) {
             glRotatef(row > 0 ? 180.0f : 0.0f,0,1,0);
             glRotatef(-90,1,0,0);
             const int index = static_cast<int>(Wayfinding::Stall01) + (row > 0 ? 6 : 0) + i;
-            drawWayfinding(signs,static_cast<Wayfinding>(index),{},.73f*scale,.37f*scale);
+            drawWayfinding(signs,static_cast<Wayfinding>(index),{},.73f*scale,.37f*scale,false);
         }
     }
     mark(-6.9f,-6.0f,2.7f,4.80f,blue);
@@ -839,7 +838,7 @@ void drawParking(const Footprint& parking, GLuint signs) {
     }
     const auto accessible = local(-6.9f,-8.77f);
     drawBox({accessible.x,.75f,accessible.y},{.08f,1.45f,.08f},metal);
-    drawWayfinding(signs,Wayfinding::Accessible,{accessible.x,1.47f,accessible.y+.045f},1.48f,.32f);
+    drawWayfinding(signs,Wayfinding::Accessible,{accessible.x,1.47f,accessible.y+.045f},1.48f,.32f,false);
 }
 
 void drawOperationsCenter(const Footprint& operations, const StadiumTextures& textures) {
@@ -1052,11 +1051,13 @@ void drawFacilityGlass(const StadiumLayout& layout, glm::vec3 camera) {
     glPopAttrib();
 }
 
-void drawParkingLenses(const Footprint& parking, bool rear) {
+void drawParkingLenses(const Footprint& parking, bool rear, bool active) {
     const float scale = parking.size.x / 20.0f;
     const auto color = rear ? glm::vec3{.66f,.04f,.06f} : glm::vec3{.9f,.87f,.76f};
     Mesh lenses;
-    for (const auto& car : parkedCars) {
+    for (std::size_t i = 0; i < std::size(parkedCars); ++i) {
+        if ((i == 1 || i == 7) != active) continue;
+        const auto& car = parkedCars[i];
         const auto center = parkingSpot(parking, car.row, car.stall);
         const auto model = carModels[car.model];
         const float w = model.width*.5f, l = model.length*.5f;

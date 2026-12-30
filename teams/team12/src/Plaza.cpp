@@ -62,7 +62,8 @@ void drawPortal(const StadiumLayout& layout, GLuint texture, const Canopy& canop
     glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
-    drawTexturedMesh(canopy.cloth, deepRed, cloth);
+    drawTexturedMesh(canopy.clothFront, deepRed, cloth);
+    if (!showingNormals()) drawTexturedMesh(canopy.clothBack, deepRed, cloth);
     glPopAttrib();
     if (showingNormals()) drawSurfaceMarker(canopy.midpoint);
     drawBox({0,3.37f,d+.14f}, {8.20f,1.03f,.36f}, graphite);
@@ -139,10 +140,11 @@ GLuint makeWayfinding(citylab::Context& ctx) {
     return ctx.createTexture(atlasWidth, atlasHeight, pixels.data(), {false, false, true});
 }
 
-void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float width, float height) {
+void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float width, float height, bool backlit) {
     if (showingNormals() || !texture) return;
     glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
-    glDisable(GL_LIGHTING);
+    if (!backlit) glNormal3f(0,0,1);
+    else glDisable(GL_LIGHTING);
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, texture);
     glColor3f(1,1,1);

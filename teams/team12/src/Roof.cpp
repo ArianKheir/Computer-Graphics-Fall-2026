@@ -458,13 +458,12 @@ void RoofSignLists::draw(const StadiumRoof& roof, float nightLight,
     }
     const float strength = celebration.strength();
     const float pulse = celebration.pulse();
-    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-    glDisable(GL_LIGHTING);
-    const auto lampColor = glm::mix(glm::mix(glm::vec3{.44f,.45f,.47f},
-                                             glm::vec3{1.0f,.95f,.80f}, nightLight),
+    {
+        const auto warm = glm::mix(glm::vec3{.80f,.74f,.57f},
                                    glm::mix(glm::vec3{1,.11f,.19f},glm::vec3{1},pulse),strength);
-    drawMesh(roof.lampFaces,lampColor);
-    glPopAttrib();
+        const ScopedMaterial lamps{emissive, warm * nightLight};
+        drawMesh(roof.lampFaces,{.62f,.63f,.64f});
+    }
     fixtures_.draw([&] { drawBannerFixtures(roof); });
     glPushAttrib(GL_LIGHTING_BIT);
     const GLfloat lamp[]{.84f*nightLight+strength*.66f, .68f*nightLight+strength*pulse*.46f,
