@@ -28,7 +28,7 @@ public:
         pitch_ = makePitch(layout_);
         shell_ = makeStadiumShell(layout_, ctx, textures_.concrete, textures_.cushions);
         roof_ = makeStadiumRoof(layout_, ctx, textures_.adverts, textures_.membrane);
-        interior_ = makeStadiumInterior(layout_, textures_.adverts);
+        interior_ = makeStadiumInterior(layout_, textures_.adverts, textures_.cloth);
         bowl_ = makeSeatingBowl(layout_, ctx);
         grounds_ = makeGrounds(layout_, ctx);
         facilities_ = makeFacilities(layout_, ctx);
@@ -58,7 +58,7 @@ public:
         coarseBowlList_.compile([&] { drawSeatingBowl(bowl_, true); });
         interiorList_.compile([&] { drawInterior(); });
         crowdList_.compile([&] { drawSpectators(bowl_); });
-        pitchList_.compile([&] { drawPitch(layout_, pitch_, textures_.turf); });
+        pitchList_.compile([&] { drawPitch(layout_, pitch_, textures_.turf, textures_.cushions); });
         reset();
     }
 
@@ -178,13 +178,13 @@ private:
     };
 
     void drawPavement() const {
-        drawLandscapeGround(layout_, grounds_, textures_.paving, textures_.lawn);
+        drawLandscapeGround(layout_, grounds_, textures_.paving, textures_.lawn, textures_.concrete);
         drawFacilitiesGround(layout_, facilities_, textures_.asphalt);
         animatedFacilities_.drawGround(layout_, textures_.asphalt);
     }
 
     void drawGrounds() const {
-        drawLandscape(layout_, grounds_, textures_.wood);
+        drawLandscape(layout_, grounds_, textures_.wood, textures_.stone);
         drawFacilities(layout_, facilities_, textures_);
     }
 
@@ -210,7 +210,7 @@ private:
         drawTunnelLights(layout_, nightLight);
         crane_.draw(nightLight);
         spidercam_.draw(showCurve_);
-        pitchList_.draw([&] { drawPitch(layout_, pitch_, textures_.turf); });
+        pitchList_.draw([&] { drawPitch(layout_, pitch_, textures_.turf, textures_.cushions); });
         if (showShadows_) drawPitchShadows(layout_, pitch_, glm::vec3(crane_.lensFrame()[3]), nightLight, hasStencil_);
         flags_.drawPitchCorners(layout_);
         match_.draw(layout_, pitch_);

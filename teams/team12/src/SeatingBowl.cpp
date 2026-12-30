@@ -169,7 +169,7 @@ void drawSeatStrips(const SeatingRow& row, bool coarse, GLuint seatMask) {
 
 void addSpectators(std::array<Mesh, 8>& spectators, RowSpan span, glm::vec2 radii, float height,
                    std::mt19937& random) {
-    constexpr float spacing = 22.0f;
+    constexpr float spacing = 12.5f;
     const int count = static_cast<int>(std::round((span.end - span.start) *
                                                   (radii.x + radii.y) * 0.5f / spacing));
     for (int i = 0; i < count; ++i) {
@@ -186,21 +186,20 @@ void addSpectators(std::array<Mesh, 8>& spectators, RowSpan span, glm::vec2 radi
         };
         auto& shirt = spectators[std::uniform_int_distribution<int>(0, 4)(random)];
         auto& head = spectators[std::uniform_int_distribution<int>(5, 7)(random)];
-        const auto waistL = vertex(-.16f,.04f,.095f), waistR = vertex(.16f,.04f,.095f);
-        const auto shoulderL = vertex(-.23f,.43f,.08f), shoulderR = vertex(.23f,.43f,.08f);
-        const auto rear = vertex(0,.34f,-.155f);
-        addQuad(shirt,waistL,waistR,shoulderR,shoulderL);
-        addTriangle(shirt,waistL,shoulderL,rear);
-        addTriangle(shirt,shoulderL,shoulderR,rear);
-        addTriangle(shirt,shoulderR,waistR,rear);
-        std::array<glm::vec3,4> base{vertex(-.09f,.41f,.07f),vertex(.09f,.41f,.07f),
-                                    vertex(.09f,.41f,-.12f),vertex(-.09f,.41f,-.12f)};
+        const auto waist = vertex(0,.04f,.095f);
+        const auto shoulderL = vertex(-.24f,.43f,.095f), shoulderR = vertex(.24f,.43f,.095f);
+        const auto rear = vertex(0,.43f,-.17f);
+        addTriangle(shirt,waist,shoulderR,shoulderL);
+        addTriangle(shirt,waist,shoulderL,rear);
+        addTriangle(shirt,waist,rear,shoulderR);
+        const std::array<glm::vec3,3> base{vertex(-.11f,.42f,.077f),vertex(.11f,.42f,.077f),
+                                           vertex(0,.42f,-.15f)};
         const auto up = glm::vec3{0,.22f*scale,0};
-        for (int i=0;i<4;++i) {
-            const int next = (i+1)%4;
+        for (std::size_t i=0;i<base.size();++i) {
+            const auto next = (i+1)%base.size();
             addQuad(head,base[i],base[next],base[next]+up,base[i]+up);
         }
-        addQuad(head,base[0]+up,base[1]+up,base[2]+up,base[3]+up);
+        addTriangle(head,base[0]+up,base[1]+up,base[2]+up);
     }
 }
 

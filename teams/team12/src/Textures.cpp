@@ -65,7 +65,7 @@ glm::vec3 pixel(Pattern pattern, int x, int y) {
         case Pattern::Cloth: {
             const float weave = ((x / 2 + y / 2) % 2 == 0 ? 0.028f : -0.028f);
             const float seam = (x % 64 < 2 || y < 3 || y >= size - 3) ? 0.08f : 0.0f;
-            return glm::vec3{0.61f, 0.040f, 0.12f} * (1.0f + weave + noise * 0.085f + seam);
+            return glm::vec3{.90f + weave + noise * .075f + seam * .8f};
         }
     }
     return {};
@@ -153,7 +153,7 @@ void drawTiledGround(Footprint area, float y, glm::vec3 color, GLuint texture, f
     drawTexturedMesh(mesh, color, texture);
 }
 
-void drawTexturedBox(glm::vec3 center, glm::vec3 size, glm::vec3 color, GLuint texture, float tileSize) {
+void drawTexturedBox(glm::vec3 center, glm::vec3 size, glm::vec3 color, GLuint texture, float tileSize, glm::vec3 tint) {
     if (!texture) {
         drawBox(center, size, color);
         return;
@@ -170,7 +170,7 @@ void drawTexturedBox(glm::vec3 center, glm::vec3 size, glm::vec3 color, GLuint t
     face({hi.x,lo.y,lo.z}, -x, y);
     face({lo.x,hi.y,hi.z}, x, -z);
     face(lo, x, z);
-    drawTexturedMesh(mesh, color, texture);
+    drawTexturedMesh(mesh, color, texture, tint);
 }
 
 glm::vec4 advertRegion(std::string_view text) {

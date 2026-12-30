@@ -138,7 +138,7 @@ void drawClerestories(float halfWidth, float halfDepth, float height, bool ticke
     }
 }
 
-void drawTicketOffice(const Footprint& office, GLuint sign, GLuint wood) {
+void drawTicketOffice(const Footprint& office, GLuint sign, GLuint wood, GLuint concrete) {
     const ScopedMatrix booth;
     glTranslatef(office.center.x, 0.0f, office.center.y);
     glRotatef(ticketOfficeYaw, 0.0f, 1.0f, 0.0f);
@@ -147,9 +147,9 @@ void drawTicketOffice(const Footprint& office, GLuint sign, GLuint wood) {
 
     drawClerestories(2.6f,1.70f,2.02f,true);
     drawBox({0,0.09f,0}, {5.2f,0.18f,3.4f}, palette::concrete);
-    drawBox({0,1.58f,-1.59f}, {5.2f,2.80f,0.22f}, palette::facadeWhite);
+    drawTexturedBox({0,1.58f,-1.59f}, {5.2f,2.80f,0.22f}, palette::facadeWhite, concrete, 3.f);
     for (const float x : {-2.49f, 2.49f}) {
-        drawBox({x,1.58f,-0.01f}, {0.22f,2.80f,2.94f}, palette::facadeWhite);
+        drawTexturedBox({x,1.58f,-0.01f}, {0.22f,2.80f,2.94f}, palette::facadeWhite, concrete, 3.f);
     }
 
     // Break the storefront wall at the two recessed sales windows.
@@ -1000,7 +1000,7 @@ void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facili
     drawParking(layout.parking, facilities.wayfinding);
     drawOperationsCenter(layout.operationsCenter, textures);
     drawFanShop(layout.fanShop, facilities.wayfinding, textures);
-    drawTicketOffice(layout.ticketOffice, facilities.wayfinding, textures.wood);
+    drawTicketOffice(layout.ticketOffice, facilities.wayfinding, textures.wood, textures.concrete);
     drawPlaza(layout, facilities.wayfinding, facilities.entranceCanopy, textures.cloth, textures.wood);
     for (const auto& gate : layout.turnstiles) {
         drawWayfinding(facilities.wayfinding,Wayfinding::Validate,

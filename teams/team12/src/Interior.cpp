@@ -206,8 +206,19 @@ void addFabric(std::vector<InteriorSurface>& surfaces, glm::vec2 outer, const Fa
         }
     }
     const auto base = design.pattern == FabricPattern::Diamonds ? blue : (flag ? red : deepRed);
-    surfaces.push_back({std::move(primary), base});
-    surfaces.push_back({std::move(alternate), white});
+    const bool woven = design.pattern != FabricPattern::Lettered;
+    if (woven) {
+        for (auto* fabric : {&primary,&alternate}) {
+            for (auto& triangle : *fabric) for (auto& vertex : triangle.vertices) {
+                const auto p = vertex.position;
+                const float angle = std::atan2(p.z/radii.y,p.x/radii.x);
+                const float offset = std::remainder(angle-design.angle,glm::two_pi<float>());
+                vertex.uv = {offset*metresPerRadian/design.width+.5f,(design.top-p.y)/design.height};
+            }
+        }
+    }
+    surfaces.push_back({std::move(primary), base, false, woven});
+    surfaces.push_back({std::move(alternate), white, false, woven});
     surfaces.push_back({std::move(ink), white, true});
     surfaces.push_back({std::move(mounts), palette::steel});
 }
@@ -237,9 +248,10 @@ void addSupporterDecor(StadiumInterior& interior, glm::vec2 outer) {
 
 }  // namespace
 
-StadiumInterior makeStadiumInterior(const StadiumLayout& layout, GLuint advertAtlas) {
+StadiumInterior makeStadiumInterior(const StadiumLayout& layout, GLuint advertAtlas, GLuint cloth) {
     StadiumInterior interior;
     interior.advertAtlas = advertAtlas;
+    interior.cloth = cloth;
     addPitchBoards(interior, layout);
     addRibbons(interior, layout.outerSize * 0.5f);
     addSupporterDecor(interior, layout.outerSize * 0.5f);
@@ -251,6 +263,7 @@ void drawStadiumInterior(const StadiumInterior& interior) {
     for (const auto* group : {&interior.banners,&interior.flags}) {
         for (const auto& surface : *group) {
             if (surface.lettering) drawAdvert(surface.mesh, interior.advertAtlas, surface.color);
+            else if (surface.woven) drawTexturedMesh(surface.mesh, surface.color, interior.cloth, surface.color);
             else drawMesh(surface.mesh, surface.color);
         }
     }
