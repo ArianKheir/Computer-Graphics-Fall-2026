@@ -118,7 +118,7 @@ void drawClerestories(float halfWidth, float halfDepth, float height, bool ticke
         glRotatef(90.f*side,0,1,0);
         const float span = side == 2 ? halfWidth : (ticketOffice ? 1.46f : halfDepth);
         const float z = side == 2 ? halfDepth : halfWidth;
-        const int bays = std::max(2,int(span));
+        const int bays = ticketOffice && side==2 ? 4 : std::max(2,int(span));
         const float pitch = (2*span-.64f)/bays;
         if (!(ticketOffice && side == 2)) {
             drawVerticalPanel({0,height,z+.012f},pitch*bays,.96f,graphite);
@@ -547,8 +547,28 @@ void drawCar(const CarModel& model, glm::vec3 paint) {
     };
     const auto sill = ring(w*.98f,.30f,-l,l);
     const auto belt = ring(w,.35f+model.hood,-l+.10f,l-.13f);
-    shell(body,sill,belt);
-    addQuad(body,belt[3],belt[2],belt[1],belt[0]);
+    const float rearDeck = -l*.66f, hoodStart = l*.46f;
+    auto skin = belt;
+    for (auto& p : skin) p.y -= .036f;
+    const auto cross = [&](float z, float height, float side) { return glm::vec3{side*w,height,z}; };
+    const auto cap = [&](float a,float ya,float b,float yb) {
+        addQuad(body,cross(a,ya,-1),cross(b,yb,-1),cross(b,yb,1),cross(a,ya,1));
+    };
+    shell(body,sill,skin);
+    cap(skin[0].z,skin[0].y,rearDeck,belt[0].y);
+    cap(rearDeck,belt[0].y,hoodStart,belt[0].y);
+    cap(hoodStart,belt[0].y,skin[2].z,skin[2].y);
+    for (float side : {-1.f,1.f}) {
+        const auto sideQuad = [&](float a,float b,float ya,float yb) {
+            auto p = cross(a,skin[0].y,side), q = cross(b,skin[0].y,side);
+            auto r = cross(b,yb,side), s = cross(a,ya,side);
+            if (side < 0) addQuad(body,p,q,r,s);
+            else addQuad(body,s,r,q,p);
+        };
+        sideQuad(skin[0].z,rearDeck,skin[0].y,belt[0].y);
+        sideQuad(rearDeck,hoodStart,belt[0].y,belt[0].y);
+        sideQuad(hoodStart,skin[2].z,belt[0].y,skin[2].y);
+    }
     const auto window = ring(w*.90f,belt[0].y+.012f,-l*.87f,l*.50f);
     const auto roof = ring(w*.71f,belt[0].y+model.cabinHeight,-l*model.cabinRear,l*model.cabinFront);
     shell(glazing,window,roof);
@@ -807,7 +827,7 @@ void drawParking(const Footprint& parking, GLuint signs) {
     drawVerticalPanel({kiosk.x,.71f,kiosk.y+.159f},.22f,.035f,metal);
     for (const auto offset : parkingLampOffsets) {
         const auto lamp = local(offset.x,offset.y);
-        drawBox({lamp.x,1.71f,lamp.y},{.105f,3.15f,.105f},metal);
+        { const ScopedMaterial finish{polished}; drawBox({lamp.x,1.71f,lamp.y},{.105f,3.15f,.105f},metal); }
         drawBox({lamp.x,3.31f,lamp.y},{.47f,.13f,.28f},graphite);
     }
     const auto accessible = local(-6.9f,-8.77f);
@@ -1095,6 +1115,35 @@ void drawPlayerTunnel(const StadiumLayout& layout, GLuint concrete) {
                 palette::steel);
         drawBox({tunnel.center.x, 0.99f, edge}, {tunnel.size.x, 0.14f, 0.025f}, palette::facadeRed);
     }
+}
+
+void drawTunnelHood(const StadiumLayout& layout, float extension) {
+    if (extension < .01f) return;
+    const auto& tunnel = layout.playerTunnel;
+    const float mouth = tunnel.center.x - tunnel.size.x*.5f;
+    const float width = tunnel.size.y*.48f;
+    const float reach = .92f*extension;
+    Mesh cloth;
+    const auto rib = [&](float u, float side) {
+        return glm::vec3{mouth-reach*u, 2.87f-.12f*u, tunnel.center.y+side*width};
+    };
+    for (int i = 0; i < 3; ++i) {
+        const float a = i/3.f, b = (i+1)/3.f;
+        const auto left = rib(a,-1), right = rib(a,1), front = rib(b,1), back = rib(b,-1);
+        auto ridge = (left+right+front+back)*.25f;
+        ridge.y += .17f;
+        for (const auto& face : std::array<std::array<glm::vec3,3>,4>{{{left,back,ridge},
+                {back,front,ridge},{front,right,ridge},{right,left,ridge}}}) {
+            addTriangle(cloth,face[0],face[1],face[2]);
+            addTriangle(cloth,face[2],face[1],face[0]);
+        }
+        drawBox(rib(b,0),{.045f,.06f,2*width},palette::steel);
+    }
+    glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    drawMesh(cloth,palette::facadeRed);
+    glPopAttrib();
 }
 
 void drawTunnelLights(const StadiumLayout& layout, float night) {

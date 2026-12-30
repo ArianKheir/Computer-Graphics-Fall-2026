@@ -57,6 +57,7 @@ struct SeatingBowl {
 };
 
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx);
+void drawSpectators(const SeatingBowl& bowl);
 void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips);
 
 }  // namespace team12

@@ -1,3 +1,4 @@
+#include <cmath>
 #include "Textures.h"
 #include "Materials.h"
 #include <citylab/CityLab.h>
@@ -52,7 +53,7 @@ public:
         bowlList_.compile([&] { drawSeatingBowl(bowl_, false); });
         coarseBowlList_.compile([&] { drawSeatingBowl(bowl_, true); });
         interiorList_.compile([&] { drawInterior(); });
-        ledList_.compile([&] { drawInteriorLeds(interior_, StadiumCelebration{}); });
+        crowdList_.compile([&] { drawSpectators(bowl_); });
         pitchList_.compile([&] { drawPitch(layout_, pitch_, textures_.turf); });
         reset();
     }
@@ -60,6 +61,14 @@ public:
     void update(const citylab::Frame& frame) override {
         animatedFacilities_.update(frame, commands_.shutter, commands_.admit, commands_.vehicle);
         flags_.update(frame.time);
+        if (commands_.hood) tunnelHood_.toggle(1.0f);
+        tunnelHood_.update(frame.dt);
+        animationPhase_ = static_cast<float>(std::fmod(frame.time, 120.0));
+        const int seconds = static_cast<int>(std::fmod(frame.time, 121.0));
+        if (seconds != clockSeconds_) {
+            clockSeconds_ = seconds;
+            updateScoreClock(roof_, seconds);
+        }
         const auto goal = match_.update(frame.dt, commands_.shot);
         const auto ball = pitchPointInStadium(layout_, match_.ballPosition());
         crane_.update(ball);
@@ -77,6 +86,10 @@ public:
         showCurve_ = false;
         showNormals_ = false;
         coarseStrips_ = false;
+        tunnelHood_ = {};
+        animationPhase_ = 0;
+        clockSeconds_ = 0;
+        updateScoreClock(roof_, 0);
         spotlightStudy_ = 0;
         showShadows_ = true;
         animatedFacilities_.reset();
@@ -92,6 +105,7 @@ public:
 
     void onKey(int key) override {
         switch (key) {
+            case 'y': commands_.hood = !commands_.hood; break;
             case 't': commands_.shutter = !commands_.shutter; break;
             case 'u': showShadows_ = !showShadows_; break;
             case 'i': spotlightStudy_ = (spotlightStudy_ + 1) % 4; break;
@@ -146,6 +160,7 @@ public:
 private:
     struct Commands {
         bool shutter = false;
+        bool hood = false;
         bool curve = false;
         bool cruise = false;
         bool admit = false;
@@ -176,12 +191,18 @@ private:
         const auto& seats = coarseStrips_ ? coarseBowlList_ : bowlList_;
         seats.draw([&] { drawSeatingBowl(bowl_, coarseStrips_); });
         interiorList_.draw([&] { drawInterior(); });
-        if (strength > 0) drawInteriorLeds(interior_, celebration_);
-        else ledList_.draw([&] { drawInteriorLeds(interior_, StadiumCelebration{}); });
+        drawInteriorLeds(interior_, celebration_, animationPhase_*1.25f);
+        {
+            const ScopedMatrix crowd;
+            glTranslatef(0, .06f*strength*(1.f+std::sin(animationPhase_*9.f)), 0);
+            crowdList_.draw([&] { drawSpectators(bowl_); });
+        }
+        drawTunnelHood(layout_, tunnelHood_.value());
         drawTunnelLights(layout_, nightLight);
         crane_.draw(nightLight);
         spidercam_.draw(showCurve_);
         pitchList_.draw([&] { drawPitch(layout_, pitch_, textures_.turf); });
+        flags_.drawPitchCorners(layout_);
         match_.draw(layout_, pitch_);
     }
 
@@ -224,7 +245,10 @@ private:
     DisplayList bowlList_;
     DisplayList coarseBowlList_;
     DisplayList interiorList_;
-    DisplayList ledList_;
+    DisplayList crowdList_;
+    EasedAngle tunnelHood_;
+    float animationPhase_ = 0.0f;
+    int clockSeconds_ = 0;
     DisplayList pitchList_;
 };
 

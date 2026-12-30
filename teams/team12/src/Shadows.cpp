@@ -116,7 +116,7 @@ void drawSilhouettes(const std::vector<Polygon>& shadows, float height) {
     }
 }
 
-void composite(const std::vector<Polygon>& shadows, glm::vec3 tint, float opacity, bool hasStencil, float height) {
+void composite(const std::vector<Polygon>& shadows, glm::vec3 tint, float opacity, bool hasStencil, float height, glm::vec2 plotSize) {
     glPushAttrib(GL_ENABLE_BIT | GL_STENCIL_BUFFER_BIT | GL_COLOR_BUFFER_BIT |
                  GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
@@ -138,7 +138,16 @@ void composite(const std::vector<Polygon>& shadows, glm::vec3 tint, float opacit
         glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
         glStencilFunc(GL_EQUAL, shadowBit, shadowBit);
         glStencilOp(GL_KEEP, GL_KEEP, GL_ZERO);
-        drawSilhouettes(shadows, height);
+        glDisable(GL_DEPTH_TEST);
+        // Every projected polygon lies in this same plane inside the plot.
+        // One covering quad resets the owned bit without replaying the casters.
+        const auto half = plotSize*.5f;
+        glBegin(GL_QUADS);
+        glVertex3f(-half.x,height,-half.y);
+        glVertex3f(-half.x,height,half.y);
+        glVertex3f(half.x,height,half.y);
+        glVertex3f(half.x,height,-half.y);
+        glEnd();
     }
     glPopAttrib();
 }
@@ -280,9 +289,10 @@ void drawStadiumShadows(const StadiumLayout& layout, const citylab::Frame& frame
             round({x*scale,layout.plot.depth*.5f-2*scale}, .055f*scale, 4, 5.75f*scale, 0);
         return shadows;
     };
+    const glm::vec2 plotSize{layout.plot.width,layout.plot.depth};
     const auto shadow = [&](glm::vec4 light, glm::vec3 tint, float opacity) {
-        composite(cast(light, lawnY), tint, opacity, hasStencil, lawnY);
-        composite(clipToPaving(cast(light, pavingY), receivers), tint, opacity, hasStencil, pavingY);
+        composite(cast(light, lawnY), tint, opacity, hasStencil, lawnY, plotSize);
+        composite(clipToPaving(cast(light, pavingY), receivers), tint, opacity, hasStencil, pavingY, plotSize);
     };
     if (frame.sunDirection.y > 0.0f) {
         const glm::vec4 sun{frame.sunDirection, 0.0f};

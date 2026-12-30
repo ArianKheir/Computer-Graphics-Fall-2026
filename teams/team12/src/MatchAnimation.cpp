@@ -1,3 +1,4 @@
+#include "Materials.h"
 #include "MatchAnimation.h"
 
 #include <algorithm>
@@ -197,7 +198,7 @@ void MatchAnimation::sampleShot() {
         const glm::vec3 settling{
             glm::mix(impactX_, settledX, smoothUnit(settle)) + rebound,
             radius_ + (targetY_ - radius_) * (1.0f - settle) * (1.0f - settle),
-            targetZ_
+            targetZ_ - (shot_ == Shot::Post ? std::copysign(1.35f*scale_*smoothUnit(settle), targetZ_) : 0.0f)
         };
         ballPosition_ = glm::mix(settling, glm::vec3{0.0f, radius_, 0.0f}, retreat);
         const auto impactOrientation = rollFrom(secondPassOrientation_, impact - secondPassEnd_);
@@ -210,6 +211,7 @@ void MatchAnimation::sampleShot() {
 void MatchAnimation::drawBall() const {
     const ScopedMatrix meshFrame;
     glScalef(meshScale_, meshScale_, meshScale_);
+    const ScopedMaterial finish{semiGloss};
     drawMesh(whitePanels_, {0.98f, 0.97f, 0.93f});
     drawMesh(darkPanels_, {0.09f, 0.10f, 0.12f});
 }

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "citylab/CityLab.h"
+#include "engine/Clock.h"
 #include "engine/Collision.h"
 #include "engine/VertexCount.h"
 #include "framework/PlatformWindow.h"
@@ -348,6 +349,37 @@ int main() try {
         }
     }
     std::cout << "Scoreboard timer and both goal messages stay in disjoint regions\n";
+
+    citylab::CityClock clock;
+    zone->reset();
+    ctx.now.time = 0;
+    ctx.now.dt = .1f;
+    zone->onKey('p');
+    zone->onKey('y');
+    zone->onKey('b');
+    for (int i = 0; i < 90; ++i) {
+        ctx.now.time += ctx.now.dt;
+        zone->update(ctx.now);
+    }
+    long daylightPeak = 0;
+    int peakMinute = 0;
+    for (int minute = 0; minute < 24 * 60; minute += 2) {
+        clock.setHours(minute / 60.0f);
+        const auto sky = clock.environment();
+        // SP-1 turns the city axes 180 degrees about Y.
+        ctx.now.sunDirection = {-sky.sunDirection.x, sky.sunDirection.y, -sky.sunDirection.z};
+        ctx.now.daylight = sky.daylight;
+        const auto sample = citylab::measureDrawing([&] { zone->draw(ctx); });
+        require(!sample.overflow, "full-day feedback overflow");
+        if (sample.vertices > daylightPeak) {
+            daylightPeak = sample.vertices;
+            peakMinute = minute;
+        }
+    }
+    std::cout << "Peak sampled over the full day with the hood, curve and celebration active: "
+              << daylightPeak << " vertices at minute " << peakMinute << '\n';
+    require(daylightPeak <= team12::vertexBudget::limit, "full-day vertex budget");
+    ctx.now.sunDirection = {0, 1, 0};
 
     long peak = 0;
     ctx.now.daylight = 0.0f;

@@ -18,6 +18,7 @@ void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facili
                     const StadiumTextures& textures);
 void drawFacilityGlass(const StadiumLayout& layout, glm::vec3 camera);
 void drawParkingLenses(const Footprint& parking, bool rear);
+void drawTunnelHood(const StadiumLayout& layout, float extension);
 void drawTunnelLights(const StadiumLayout& layout, float night);
 void drawFacilityLights(const StadiumLayout& layout, float night);
 void drawPlayerTunnel(const StadiumLayout& layout, GLuint concrete);

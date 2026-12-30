@@ -10,6 +10,7 @@ public:
     void update(double time);
     void reset() { update(0.0); }
     void draw() const;
+    void drawPitchCorners(const StadiumLayout& layout) const;
 
 private:
     static constexpr int columns = 8;
@@ -25,6 +26,7 @@ private:
         Mesh primary, secondary;
     };
     std::array<Flag, 4> flags_{};
+    float motion_ = 0.0f;
     float scale_ = 1.0f;
     DisplayList poleList_;
 };

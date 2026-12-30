@@ -54,6 +54,7 @@ StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx,
 void drawStadiumRoof(const StadiumRoof& roof);
 void updateScoreboard(const StadiumRoof& roof, const StadiumCelebration& celebration,
                       ScoreText& score, ScoreText& announcement);
+void updateScoreClock(StadiumRoof& roof, int seconds);
 void drawScoreboardContent(const StadiumRoof& roof, const ScoreText& score, const ScoreText& announcement, bool active);
 
 class RoofSignLists {

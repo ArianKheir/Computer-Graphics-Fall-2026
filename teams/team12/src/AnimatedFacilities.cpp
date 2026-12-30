@@ -147,13 +147,13 @@ void drawBarrier(float angle) {
 
 void drawCartBody() {
     drawBox({0, 0.54f, 0}, {2.79f, 0.29f, 1.26f}, palette::steel);
-    drawBox({0.91f, 0.82f, 0}, {0.95f, 0.34f, 1.25f}, palette::facadeRed);
+    { const ScopedMaterial finish{semiGloss}; drawBox({0.91f, 0.82f, 0}, {0.95f, 0.34f, 1.25f}, palette::facadeRed); }
     { const ScopedMaterial finish{polished}; drawBox({0.66f, 1.21f, 0}, {0.78f, 0.48f, 1.09f}, cartGlass); }
     drawBox({0.61f, 1.49f, 0}, {1.03f, 0.13f, 1.20f}, palette::facadeWhite);
     drawBox({0.64f, 1.58f, 0}, {0.20f, 0.10f, 0.24f}, laneYellow);
-    drawBox({-0.58f, 0.81f, 0}, {1.41f, 0.24f, 1.11f}, palette::facadeRed);
+    { const ScopedMaterial finish{semiGloss}; drawBox({-0.58f, 0.81f, 0}, {1.41f, 0.24f, 1.11f}, palette::facadeRed); }
     drawBox({-0.89f, 1.03f, 0}, {0.72f, 0.23f, 0.83f}, palette::steel);
-    drawBox({-1.30f, 0.86f, 0}, {0.14f, 0.30f, 1.22f}, palette::facadeRed);
+    { const ScopedMaterial finish{semiGloss}; drawBox({-1.30f, 0.86f, 0}, {0.14f, 0.30f, 1.22f}, palette::facadeRed); }
     for (float z : {-0.42f, 0.42f}) {
         drawBox({1.395f, 0.83f, z}, {0.045f, 0.115f, 0.20f}, palette::facadeWhite);
     }
@@ -173,6 +173,7 @@ void drawWheel() {
 }
 
 void drawLaneRails() {
+    const ScopedMaterial finish{polished};
     constexpr float railZ = 1.76f;
     for (float side : {-1.0f, 1.0f}) {
         const float railX = side * 4.82f;

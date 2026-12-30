@@ -138,45 +138,47 @@ void drawTree(const LandscapeTree& tree) {
     glTranslatef(tree.position.x,.10f,tree.position.y);
     glRotatef(tree.yaw,0,1,0);
 
-    const float trunkRadius = tree.trunkDiameter * .5f;
-    const float trunkTop = tree.crownBase + .23f;
-    const float crownRadius = tree.crownWidth * .5f;
-    const float crownHeight = tree.height - tree.crownBase;
-    const glm::vec3 leader{.08f*crownRadius,tree.height,-.15f*crownRadius};
+    constexpr int sides = 6;
+    const float trunkRadius = tree.trunkDiameter*.5f;
+    const float width = tree.crownWidth*.5f;
+    const float height = tree.height - tree.crownBase;
+    Mesh trunk, crown;
+    const auto axis = [](int i) { return ovalPoint({1,1}, (i%sides)*glm::two_pi<float>()/sides); };
+    const auto trunkVertex = [&](int i, float y, float radius) -> SurfaceVertex {
+        const auto p = axis(i);
+        return {{p.x*radius,y,p.y*radius},{p.x,0,p.y}};
+    };
+    const auto section = [&](Mesh& mesh, SurfaceVertex a, SurfaceVertex b, SurfaceVertex c, SurfaceVertex d) {
+        addSmoothTriangle(mesh,a,b,c);
+        addSmoothTriangle(mesh,a,c,d);
+    };
+    for (int i=0; i<sides; ++i)
+        section(trunk, trunkVertex(i,0,trunkRadius), trunkVertex(i,tree.crownBase+.45f,.64f*trunkRadius),
+                trunkVertex(i+1,tree.crownBase+.45f,.64f*trunkRadius), trunkVertex(i+1,0,trunkRadius));
+    constexpr std::array<glm::vec2,3> profile{{{.23f,.06f},{1.f,.32f},{.58f,.73f}}};
+    constexpr std::array<float,6> lobes{{1.0f,.88f,.97f,.92f,1.02f,.88f}};
+    const auto crownVertex = [&](int i, std::size_t level) -> SurfaceVertex {
+        const auto radial = axis(i);
+        const auto here = profile[level];
+        const auto prev = level ? profile[level-1] : glm::vec2{0,0};
+        const auto next = level+1 < profile.size() ? profile[level+1] : glm::vec2{0,1};
+        const auto tangent = (next-prev)*glm::vec2{width,height};
+        const auto normal = glm::normalize(glm::vec3{radial.x*tangent.y,-tangent.x,radial.y*tangent.y});
+        const float r = here.x*width*lobes[i%sides];
+        return {{radial.x*r+here.y*.09f*width, tree.crownBase+here.y*height, .88f*radial.y*r},normal};
+    };
+    const SurfaceVertex bottom{{0,tree.crownBase,0},{0,-1,0}};
+    const SurfaceVertex leader{{.09f*width,tree.height,0},{0,1,0}};
+    for (int i=0; i<sides; ++i) {
+        addSmoothTriangle(crown,bottom,crownVertex(i,0),crownVertex(i+1,0));
+        for (std::size_t level=0; level+1<profile.size(); ++level)
+            section(crown,crownVertex(i,level),crownVertex(i,level+1),
+                    crownVertex(i+1,level+1),crownVertex(i+1,level));
+        addSmoothTriangle(crown,crownVertex(i,profile.size()-1),leader,crownVertex(i+1,profile.size()-1));
+    }
+    drawMesh(trunk, wood);
+    drawMesh(crown, foliage + glm::vec3{.015f,.026f,.008f}*(tree.height-4.0f));
 
-    // The tapered trunk continues into the crown. The irregular shoulders
-    // and narrower lower ring give the foliage a branching, upright profile.
-    Mesh trunk, shaded, sunny;
-    std::array<glm::vec3,3> crownBase;
-    for (int i = 0; i < 3; ++i) {
-        const float angle = glm::two_pi<float>()*i/3.0f;
-        const auto a = ovalPoint({1,1},angle);
-        const auto b = ovalPoint({1,1},angle+glm::two_pi<float>()/3.0f);
-        addQuad(trunk,{a.x*trunkRadius,0,a.y*trunkRadius},
-                {a.x*trunkRadius*.64f,trunkTop,a.y*trunkRadius*.64f},
-                {b.x*trunkRadius*.64f,trunkTop,b.y*trunkRadius*.64f},
-                {b.x*trunkRadius,0,b.y*trunkRadius});
-        const auto base = ovalPoint({.47f*crownRadius,.41f*crownRadius},angle+glm::pi<float>()/6.0f);
-        crownBase[i] = {base.x,tree.crownBase+((i == 1) ? .13f : 0),base.y};
-    }
-    constexpr std::array<float,6> widths{.96f,.86f,1.0f,.89f,.92f,.85f};
-    constexpr std::array<float,6> levels{.44f,.53f,.46f,.58f,.48f,.52f};
-    std::array<glm::vec3,6> shoulder;
-    for (std::size_t i = 0; i < shoulder.size(); ++i) {
-        const auto p = ovalPoint({crownRadius,crownRadius*.87f},glm::two_pi<float>()*i/shoulder.size());
-        shoulder[i] = {p.x*widths[i],tree.crownBase+crownHeight*levels[i],p.y*widths[i]};
-    }
-    for (std::size_t i = 0; i < shoulder.size(); ++i) {
-        const std::size_t next = (i+1)%shoulder.size();
-        auto& sides = i < 3 ? shaded : sunny;
-        addTriangle(sides,crownBase[i/2],shoulder[i],shoulder[next]);
-        if (i/2 != next/2) addTriangle(sides,crownBase[i/2],shoulder[next],crownBase[next/2]);
-        addTriangle(sides,shoulder[i],leader,shoulder[next]);
-    }
-    addTriangle(shaded,crownBase[0],crownBase[1],crownBase[2]);
-    drawMesh(trunk,wood);
-    drawMesh(shaded,foliage);
-    drawMesh(sunny,{.24f,.40f,.25f});
 }
 
 void drawLamp() {
@@ -341,8 +343,15 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
         return layout.stadiumCenter + glm::vec3{p.x,.105f,p.y};
     };
     for (int i=0;i<80;++i) {
-        addQuad(loop,edge(i,-.3f),edge(i+1,-.3f),edge(i+1,2.05f),edge(i,2.05f));
-        addQuad(loop,edge(i,2.05f),edge(i+1,2.05f),edge(i+1,4.45f),edge(i,4.45f));
+        const auto p = edge(i,2.05f);
+        const auto lamp = entranceLampPosition(layout);
+        const float distance = glm::length(glm::vec2{p.x-lamp.x,p.z-lamp.z});
+        if (distance < 22.0f) {
+            addQuad(loop,edge(i,-.3f),edge(i+1,-.3f),edge(i+1,2.05f),edge(i,2.05f));
+            addQuad(loop,edge(i,2.05f),edge(i+1,2.05f),edge(i+1,4.45f),edge(i,4.45f));
+        } else {
+            addQuad(loop,edge(i,-.3f),edge(i+1,-.3f),edge(i+1,4.45f),edge(i,4.45f));
+        }
     }
     mapGroundUv(loop, 2.0f);
     drawTexturedMesh(loop,palette::paving,pavingTexture);

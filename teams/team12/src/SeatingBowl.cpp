@@ -18,7 +18,7 @@ constexpr std::array<glm::vec3, 8> spectatorColors{{
     {0.81f, 0.60f, 0.46f}, {0.57f, 0.37f, 0.25f}, {0.38f, 0.24f, 0.17f},
 }};
 constexpr glm::vec3 panNormal{0.0f, 1.0f, 0.0f};
-constexpr float maxTreadSliceAngle = 0.22f;
+constexpr float maxTreadSliceAngle = 0.28f;
 
 void registerTread(citylab::Context& ctx, const StadiumLayout& layout,
                    const std::array<glm::vec2, 4>& points, float height) {
@@ -209,7 +209,7 @@ void buildRow(SeatingRow& row, const StadiumLayout& layout, const SeatingSection
         buildSeatStrip(seats.fine, span, radii, origin, 3.0f);
         buildSeatStrip(seats.coarse, span, radii, origin, 6.0f);
         addSpectators(spectators, span, radii, height, random);
-        const int segments = static_cast<int>(std::ceil((span.end - span.start) / maxTreadSliceAngle));
+        const int segments = static_cast<int>(std::ceil((span.end - span.start) / (section.tier == 0 ? maxTreadSliceAngle : 0.22f)));
         const auto angle = [&](int i) { return span.start + (span.end - span.start) * i / segments; };
         const auto outlineOf = [&](int first, int last) -> std::array<glm::vec2, 4> {
             const float a = angle(first), b = angle(last);
@@ -350,7 +350,7 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx) 
 
 void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips) {
     drawMesh(bowl.stairs, palette::concrete);
-    drawMesh(bowl.rails, palette::steel);
+    { const ScopedMaterial finish{polished}; drawMesh(bowl.rails, palette::steel); }
     glPushAttrib(GL_LINE_BIT);
     glLineWidth(2.0f);
     for (const auto& section : bowl.sections) {
@@ -366,6 +366,9 @@ void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips) {
         }
     }
     glPopAttrib();
+}
+
+void drawSpectators(const SeatingBowl& bowl) {
     for (std::size_t i = 0; i < bowl.spectators.size(); ++i) {
         drawMesh(bowl.spectators[i], spectatorColors[i]);
     }

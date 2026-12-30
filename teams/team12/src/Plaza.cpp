@@ -12,11 +12,12 @@ namespace team12 {
 namespace {
 
 using namespace plazaPalette;
-constexpr int signWidth = 128;
-constexpr int signHeight = 16;
+constexpr int signWidth = 256;
+constexpr int signHeight = 32;
+constexpr int atlasWidth = 2*signWidth;
 constexpr int atlasHeight = 1024;
 constexpr int signCount = static_cast<int>(Wayfinding::Count);
-static_assert(signCount * signHeight <= atlasHeight);
+static_assert((signCount + 1) / 2 * signHeight <= atlasHeight);
 constexpr std::array<std::string_view, signCount> signs{{
     "ALLIANZ ARENA", "STADIUM", "TICKETS", "FAN SHOP", "PARKING",
     "01  EUR 25", "02  EUR 25", "HOME / AWAY", "SCARVES", "FOOTBALLS",
@@ -47,7 +48,10 @@ void drawPortal(const StadiumLayout& layout, GLuint texture, const Canopy& canop
     for (float side : {-1.0f, 1.0f}) {
         const auto p = portalColumn(layout, side);
         drawBox({p.x,.28f,p.y}, {0.72f,.56f,.98f}, graphite);
-        drawBox({p.x,4.35f,p.y}, {.42f,8.3f,.79f}, metal);
+        {
+            const ScopedMaterial finish{polished};
+            drawBox({p.x,4.35f,p.y}, {.42f,8.3f,.79f}, metal);
+        }
         drawBox({p.x + side*.24f,4.37f,p.y}, {.20f,8.34f,.82f}, red);
         drawBox({p.x,4.31f,p.y+.406f}, {.11f,7.44f,.042f}, white);
     }
@@ -77,11 +81,11 @@ void drawPortal(const StadiumLayout& layout, GLuint texture, const Canopy& canop
     }
 }
 
-void drawDirectory(GLuint texture, const StadiumLayout& layout) {
+void drawDirectory(GLuint texture, const StadiumLayout& layout, GLuint wood) {
     const ScopedMatrix frame;
     translateTo(layout.directory);
     drawBox({0,1.44f,0},{2.54f,2.24f,.16f},graphite);
-    drawBox({0,.22f,0},{2.64f,.20f,.54f},metal);
+    drawTexturedBox({0,.22f,0},{2.64f,.20f,.54f},metal,wood,1.6f);
     drawBox({0,2.60f,0},{2.54f,.08f,.17f},red);
     const glm::vec2 entrance{layout.stadiumCenter.x,layout.stadiumCenter.z+layout.mainEntrance.y};
     const glm::vec2 destinations[]{entrance,layout.ticketOffice.center,layout.fanShop.center,layout.parking.center};
@@ -104,44 +108,35 @@ void drawDirectory(GLuint texture, const StadiumLayout& layout) {
 }  // namespace
 
 GLuint makeWayfinding(citylab::Context& ctx) {
-    std::vector<unsigned char> pixels(signWidth * atlasHeight * 4);
+    std::vector<unsigned char> pixels(atlasWidth * atlasHeight * 4);
     for (int i = 0; i < signCount; ++i) {
-        for (int row = 1; row < signHeight-1; ++row) {
-            for (int x = 1; x < signWidth-1; ++x) {
-                const auto p = 4*((i*signHeight+row)*signWidth+x);
-                pixels[p] = row < 3 ? 186 : 28;
-                pixels[p+1] = row < 3 ? 5 : 32;
-                pixels[p+2] = row < 3 ? 45 : 40;
-                pixels[p+3] = 255;
-            }
+        const int x0 = (i%2)*signWidth, y0 = (i/2)*signHeight;
+        const auto pixel = [&](int x, int y) { return pixels.data()+4*((y0+y)*atlasWidth+x0+x); };
+        for (int y = 1; y < signHeight-1; ++y) for (int x = 1; x < signWidth-1; ++x) {
+            auto* p = pixel(x,y);
+            p[0] = y < 5 ? 186 : 28;
+            p[1] = y < 5 ? 5 : 32;
+            p[2] = y < 5 ? 45 : 40;
+            p[3] = 255;
         }
-        const int letters = static_cast<int>(signs[i].size());
+        const auto text = signs[i];
         const bool directory = i >= int(Wayfinding::Stadium) && i <= int(Wayfinding::Parking);
-        const int advance = directory ? 13 : std::min(10,(signWidth-8)/letters);
-        const int offset = directory ? 9 : (signWidth - advance*letters+advance-5)/2;
-        for (std::size_t c = 0; c < signs[i].size(); ++c) {
-            const char ch = signs[i][c];
-            auto glyph = stadiumGlyph(ch);
-            if (ch == '/') glyph = {1,1,2,4,8,16,16};
-            for (int r = 0; r < 7; ++r) {
-                for (int x = 0; x < (directory ? 10 : 5); ++x) {
-                    if ((glyph[r] & (16u >> (directory ? x/2 : x))) == 0) continue;
-                    const auto p = 4*((i*signHeight+12-r)*signWidth+offset+advance*c+x);
-                    pixels[p] = pixels[p+1] = pixels[p+2] = 248;
+        const int advance = std::min(directory ? 27 : 20, (signWidth-18)/static_cast<int>(text.size()));
+        const int glyphWidth = std::min(directory ? 4 : 3, std::max(1, advance/6));
+        const int offset = directory ? 18 : (signWidth - advance*static_cast<int>(text.size())+advance-5*glyphWidth)/2;
+        for (std::size_t c = 0; c < text.size(); ++c) {
+            auto glyph = stadiumGlyph(text[c]);
+            if (text[c] == '/') glyph = {1,1,2,4,8,16,16};
+            for (int y=0; y<7; ++y) for (int x=0; x<5; ++x) {
+                if (!(glyph[y] & (16u >> x))) continue;
+                for (int dy=0; dy<2; ++dy) for (int dx=0; dx<glyphWidth; ++dx) {
+                    auto* p = pixel(offset+advance*c+x*glyphWidth+dx, 23-y*2+dy);
+                    p[0] = p[1] = p[2] = 248;
                 }
             }
         }
     }
-    // Expand the horizontal glyph pixels to preserve their proportions on wide signs.
-    constexpr int horizontalScale = 4;
-    std::vector<unsigned char> wide(signWidth * horizontalScale * atlasHeight * 4);
-    for (int y = 0; y < atlasHeight; ++y) for (int x = 0; x < signWidth; ++x) {
-        for (int i = 0; i < horizontalScale; ++i) {
-            std::copy_n(pixels.data() + (y*signWidth+x)*4, 4,
-                        wide.data() + (y*signWidth*horizontalScale+x*horizontalScale+i)*4);
-        }
-    }
-    return ctx.createTexture(signWidth * horizontalScale, atlasHeight, wide.data(), {false, false, true});
+    return ctx.createTexture(atlasWidth, atlasHeight, pixels.data(), {false, false, true});
 }
 
 void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float width, float height) {
@@ -151,15 +146,17 @@ void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float wi
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, texture);
     glColor3f(1,1,1);
-    const float lo = (static_cast<int>(label)*signHeight+1.5f)/atlasHeight;
-    const float hi = (static_cast<int>(label)*signHeight+signHeight-1.5f)/atlasHeight;
+    const int index = static_cast<int>(label);
+    const int x = (index%2)*signWidth, y = (index/2)*signHeight;
+    const float lo = (y+1.5f)/atlasHeight, hi = (y+signHeight-1.5f)/atlasHeight;
+    const float left = (x+1.5f)/atlasWidth, right = (x+signWidth-1.5f)/atlasWidth;
     const float l = center.x-width*.5f, r = center.x+width*.5f;
     const float b = center.y-height*.5f, t = center.y+height*.5f;
     glBegin(GL_QUADS);
-    glTexCoord2f(.012f,lo); glVertex3f(l,b,center.z);
-    glTexCoord2f(.988f,lo); glVertex3f(r,b,center.z);
-    glTexCoord2f(.988f,hi); glVertex3f(r,t,center.z);
-    glTexCoord2f(.012f,hi); glVertex3f(l,t,center.z);
+    glTexCoord2f(left,lo); glVertex3f(l,b,center.z);
+    glTexCoord2f(right,lo); glVertex3f(r,b,center.z);
+    glTexCoord2f(right,hi); glVertex3f(r,t,center.z);
+    glTexCoord2f(left,hi); glVertex3f(l,t,center.z);
     glEnd();
     glPopAttrib();
 }
@@ -253,7 +250,7 @@ void drawPlaza(const StadiumLayout& layout, GLuint texture, const Canopy& canopy
         glTranslatef(0,.122f,0);
         drawPlazaBin();
     }
-    drawDirectory(texture, layout);
+    drawDirectory(texture, layout, wood);
 }
 
 }  // namespace team12

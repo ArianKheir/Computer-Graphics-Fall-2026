@@ -1,3 +1,5 @@
+#include "Materials.h"
+#include <citylab/Shapes.h>
 #include "Spidercam.h"
 
 #include <algorithm>
@@ -27,7 +29,15 @@ void drawBody() {
 
 void drawLens() {
     drawBox({0.0f, 0.0f, 0.17f}, {0.39f, 0.30f, 0.22f}, graphite);
-    drawBox({0.0f, 0.0f, 0.286f}, {0.24f, 0.18f, 0.02f}, glass);
+    const ScopedMatrix lens;
+    glTranslatef(0,0,.26f);
+    glRotatef(90,1,0,0);
+    glColor3fv(&graphite.x);
+    citylab::shapes::cylinder(.09f,.09f,10,false);
+    glTranslatef(0,.091f,0);
+    const ScopedMaterial finish{polished};
+    glColor3fv(&glass.x);
+    citylab::shapes::disk(.087f,10);
 }
 
 void drawMounts(const std::array<glm::vec3, 4>& anchors, float scale) {

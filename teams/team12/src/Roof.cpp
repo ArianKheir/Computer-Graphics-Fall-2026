@@ -270,7 +270,6 @@ void drawScoreboard(const StadiumRoof& roof) {
     glDisable(GL_LIGHTING);
     drawMesh(roof.clockText,{.80f,.48f,.12f});
     drawScoreText(roof.scoreFont,roof.teamNames,{.86f,.89f,.94f});
-    drawScoreText(roof.scoreFont,roof.timer,{1.0f,.69f,.24f});
     glPopAttrib();
 }
 
@@ -298,11 +297,21 @@ void updateScoreboard(const StadiumRoof& roof, const StadiumCelebration& celebra
     }
 }
 
+void updateScoreClock(StadiumRoof& roof, int seconds) {
+    const int minutes = 88 + seconds / 60;
+    seconds %= 60;
+    const char clock[]{char('0' + minutes/10), char('0' + minutes%10), ':',
+                       char('0' + seconds/10), char('0' + seconds%10), '\0'};
+    roof.timer.clear();
+    addScoreboardText(roof.timer,roof.scoreboardPrint,clock,0,.32f,10.75f,12.47f);
+}
+
 void drawScoreboardContent(const StadiumRoof& roof, const ScoreText& score, const ScoreText& announcement, bool active) {
     if (showingNormals()) return;
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
     drawScoreText(roof.scoreFont,score,{.94f,.97f,1.0f});
+    drawScoreText(roof.scoreFont,roof.timer,{1.0f,.69f,.24f});
     if (active) {
         drawMesh(roof.goalStrip,{.52f,.028f,.105f});
         drawScoreText(roof.scoreFont,announcement,{1.0f,.97f,.92f});

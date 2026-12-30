@@ -1,3 +1,4 @@
+#include "Materials.h"
 #include "Textures.h"
 #include "Pitch.h"
 
@@ -71,7 +72,7 @@ void drawDugout() {
     const auto nose = profile[0], tail = profile[4];
     addQuad(shell, {h,nose.y,nose.x}, {-h,nose.y,nose.x}, {-h,nose.y-.07f,nose.x}, {h,nose.y-.07f,nose.x});
     addQuad(shell, {-h,tail.y,tail.x}, {h,tail.y,tail.x}, {h,tail.y-.07f,tail.x}, {-h,tail.y-.07f,tail.x});
-    drawMesh(shell, canopy);
+    { const ScopedMaterial finish{semiGloss}; drawMesh(shell, canopy); }
     drawBox({0.0f, 1.96f, 0.32f}, {2.0f * h, 0.12f, 0.10f}, frame);
     for (const float side : {-h + 0.06f, h - 0.06f}) {
         drawBox({side, 1.02f, 0.17f}, {0.12f, 1.80f, 0.12f}, frame);
@@ -125,11 +126,17 @@ void markBox(Mesh& mesh, float goalX, float depth, float halfWidth) {
 }
 
 void netPanel(std::vector<glm::vec3>& lines, glm::vec3 a, glm::vec3 b,
-              glm::vec3 c, glm::vec3 d, int across, int down, int spans = 1) {
+              glm::vec3 c, glm::vec3 d, int across, int down, int spans = 1, float sag = 0.0f) {
     const auto addLine = [&](glm::vec3 start, glm::vec3 end) {
         for (int i = 0; i < spans; ++i) {
-            lines.push_back(glm::mix(start, end, static_cast<float>(i) / spans));
-            lines.push_back(glm::mix(start, end, static_cast<float>(i + 1) / spans));
+            const auto sample = [&](int j) {
+                const float t = static_cast<float>(j) / spans;
+                auto p = glm::mix(start,end,t);
+                p.y = std::max(0.0f, p.y - sag * 4*t*(1-t));
+                return p;
+            };
+            lines.push_back(sample(i));
+            lines.push_back(sample(i+1));
         }
     };
     for (int i = 0; i <= across; ++i) {
@@ -150,9 +157,9 @@ void buildNet(PitchScene& scene) {
     const float upper = rear * 0.43f;
 
     netPanel(scene.netLines, {0,y,-z}, {0,y,z}, {upper,y,z}, {upper,y,-z}, 16, 4);
-    netPanel(scene.rearNetLines, {upper,y,-z}, {upper,y,z}, {rear,0,z}, {rear,0,-z}, 16, 7);
+    netPanel(scene.rearNetLines, {upper,y,-z}, {upper,y,z}, {rear,0,z}, {rear,0,-z}, 16, 7, 2, .075f);
     netPanel(scene.responsiveRearNetLines, {upper,y,-z}, {upper,y,z}, {rear,0,z}, {rear,0,-z},
-             16, 7, 3);
+             16, 7, 3, .075f);
     for (const float side : {-z, z}) {
         netPanel(scene.netLines, {0,y,side}, {upper,y,side}, {rear,0,side}, {0,0,side}, 7, 7);
     }
@@ -173,6 +180,7 @@ void drawGoal(const PitchScene& scene) {
     const float upper = rear * 0.43f;
     for (const float side : {-z, z}) {
         drawBox({0.0f,y * 0.5f,side}, {goalPostWidth,y,goalPostWidth}, white);
+        drawBox({rear-.04f, .038f, side}, {.19f,.076f,.17f}, {.36f,.37f,.39f});
         drawBox({rear * 0.5f,0.045f,side}, {rear,0.09f,0.08f}, white);
         drawBox({upper * 0.5f,y,side}, {upper,0.065f,0.065f}, white);
         const ScopedMatrix strut;

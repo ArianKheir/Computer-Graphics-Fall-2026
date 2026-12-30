@@ -256,7 +256,8 @@ void drawStadiumInterior(const StadiumInterior& interior) {
     }
 }
 
-void drawInteriorLeds(const StadiumInterior& interior, const StadiumCelebration& celebration) {
+void drawInteriorLeds(const StadiumInterior& interior, const StadiumCelebration& celebration, float idlePhase) {
+    if (showingNormals()) return;
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
     std::size_t index = 0;
@@ -265,7 +266,8 @@ void drawInteriorLeds(const StadiumInterior& interior, const StadiumCelebration&
         const auto color = glm::mix(deepRed, red, pulse);
         drawMesh(board.screens[0],glm::mix(board.color,color,celebration.strength()));
         const auto stripe = glm::mix(color,white,.28f+.24f*pulse);
-        drawMesh(board.screens[1],glm::mix(board.color,stripe,celebration.strength()));
+        const float shimmer = .975f + .025f * std::sin(idlePhase - .67f * index);
+        drawMesh(board.screens[1],glm::mix(board.color*shimmer,stripe,celebration.strength()));
         drawAdvert(celebration.active() ? board.goalText : board.normalText, interior.advertAtlas,
                    white, celebration.active() || board.normalTextured);
         ++index;

@@ -1,3 +1,6 @@
+#include "Materials.h"
+#include "Pitch.h"
+#include <citylab/Shapes.h>
 #include "AnimatedFlags.h"
 
 #include <cmath>
@@ -19,8 +22,14 @@ constexpr glm::vec3 blue{0.06f, 0.34f, 0.66f};
 
 void drawPole() {
     drawBox({0.0f, 0.15f, 0.0f}, {0.52f, 0.30f, 0.52f}, palette::concrete);
-    drawBox({0.0f, 2.985f, 0.0f}, {0.083f, 5.63f, 0.083f}, palette::steel);
-    drawBox({0.0f, 5.83f, 0.0f}, {0.14f, 0.14f, 0.14f}, {0.82f, 0.67f, 0.34f});
+    const ScopedMaterial finish{polished};
+    const ScopedMatrix pole;
+    glTranslatef(0,.30f,0);
+    glColor3f(.30f,.33f,.38f);
+    citylab::shapes::cylinder(.0415f,5.53f,8,false);
+    glTranslatef(0,5.53f,0);
+    glColor3f(.82f,.67f,.34f);
+    citylab::shapes::sphere(.09f,8,4);
 }
 
 }  // namespace
@@ -42,10 +51,10 @@ void AnimatedFlags::init(const StadiumLayout& layout) {
 }
 
 void AnimatedFlags::update(double time) {
-    const float motion = static_cast<float>(std::fmod(rate * time, glm::two_pi<double>()));
+    motion_ = static_cast<float>(std::fmod(rate * time, glm::two_pi<double>()));
     for (std::size_t i = 0; i < flags_.size(); ++i) {
         auto& flag = flags_[i];
-        const float phase = motion + i * glm::half_pi<float>();
+        const float phase = motion_ + i * glm::half_pi<float>();
         for (int col = 0; col <= columns; ++col) {
             const float u = static_cast<float>(col) / columns;
             const float angle = waveNumber * u + phase;
@@ -102,6 +111,39 @@ void AnimatedFlags::draw() const {
         glCullFace(GL_BACK);
         drawMesh(flag.primary, i == 1 ? blue : red);
         drawMesh(flag.secondary, white);
+        glPopAttrib();
+    }
+}
+
+void AnimatedFlags::drawPitchCorners(const StadiumLayout& layout) const {
+    const ScopedMatrix pitchFrame;
+    applyPitchTransform(layout);
+    int phase = 0;
+    for (float x : {-1.f,1.f}) for (float z : {-1.f,1.f}) {
+        const ScopedMatrix corner;
+        const auto half = layout.pitch.size*.5f;
+        glTranslatef(x*half.x,0,z*half.y);
+        glRotatef(6.f*x,0,0,1);
+        drawBox({0,.54f,0},{.033f,1.08f,.033f},white);
+        const glm::vec3 a{0,1.08f,0}, b{0,.82f,0};
+        const glm::vec3 c{-x*.40f,.94f,.075f*std::sin(motion_+phase++*glm::half_pi<float>())};
+        const auto normal = glm::normalize(glm::cross(b-a,c-a));
+        if (showingNormals()) {
+            drawFaceNormal((a+b+c)/3.f,normal);
+            drawFaceNormal((a+b+c)/3.f,-normal);
+            continue;
+        }
+        glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT | GL_CURRENT_BIT);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        glColor3f(.89f,.24f,.10f);
+        glBegin(GL_TRIANGLES);
+        glNormal3fv(&normal.x);
+        for (const auto p : {a,b,c}) glVertex3fv(&p.x);
+        const auto back = -normal;
+        glNormal3fv(&back.x);
+        for (const auto p : {a,c,b}) glVertex3fv(&p.x);
+        glEnd();
         glPopAttrib();
     }
 }

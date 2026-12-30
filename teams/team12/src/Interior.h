@@ -28,6 +28,6 @@ struct StadiumInterior {
 
 StadiumInterior makeStadiumInterior(const StadiumLayout& layout, GLuint advertAtlas);
 void drawStadiumInterior(const StadiumInterior& interior);
-void drawInteriorLeds(const StadiumInterior& interior, const StadiumCelebration& celebration);
+void drawInteriorLeds(const StadiumInterior& interior, const StadiumCelebration& celebration, float idlePhase);
 
 }  // namespace team12
