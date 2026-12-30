@@ -34,7 +34,7 @@ The [Phase 1 handout](../../docs/phases/phase1-build-the-plot.pdf) defines the r
 | Two rotations about off-center pivots | One implemented. The entrance canopy tilts 12° about its hinge at stadium-local (0, 4.8, 37.6) m. | [`drawStadiumRoof`](src/Roof.cpp) |
 | Three reusable models with at least five placements each | 24 trees, 11 lamps, five benches and eight bollards share their respective models. `drawObjects` applies placement, yaw and scale from the layout data. | [`makeGrounds` and `drawObjects`](src/Landscape.cpp) |
 | Two closed hand-built meshes, one with at least ten faces | The football has 32 polygon panels, and each façade cushion has 12 polygon faces. Both are triangulated for drawing. | [`buildFootball`](src/Landscape.cpp), [`addCushion`](src/Architecture.cpp) |
-| Three nested frames and at least 12 leaf components | Stadium → section → row → seat. The eight sections share 2,763 seat leaves at 0.62 m spacing in Phase 3. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawSeatingBowl`](src/SeatingBowl.cpp) |
+| Three nested frames and at least 12 leaf components | Stadium → section → row. Each row has a tread and one or two seat-strip leaves, split at aisles and the tunnel. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawSeatingBowl`](src/SeatingBowl.cpp) |
 
 ### Math in code
 
@@ -69,10 +69,11 @@ Plot
 └── Stadium   T(stadiumCenter) · Ry(stadiumYawDegrees)
     └── Section   T(section.origin)
         └── Row   T(row.origin), relative to the section
-            └── Seat   T(seat.position) · Ry(seat.yawDegrees), relative to the row
+            ├── Concrete tread in row coordinates
+            └── Seat strips in row coordinates
 ```
 
-Each seat inherits the stadium, section and row transforms. The stadium transform in [`MyZone.cpp`](src/MyZone.cpp) also parents the roof, façade and pitch, so changing that drawing transform carries the whole stadium with it. [`drawSeatingBowl`](src/SeatingBowl.cpp) applies the three local seating frames and restores each parent frame on exit.
+Each seat strip inherits the stadium, section and row transforms. The stadium transform in [`MyZone.cpp`](src/MyZone.cpp) also parents the roof, façade and pitch, so changing that drawing transform carries the whole stadium with it. [`drawSeatingBowl`](src/SeatingBowl.cpp) applies the three local seating frames and restores each parent frame on exit.
 
 ### Scene screenshots
 
@@ -272,7 +273,7 @@ At night the entrance plaza and football monument share a warm light, the fan sh
 
 | Phase 3 item | What to inspect | Implementation |
 | --- | --- | --- |
-| Normals | Flat outward face normals, smooth normals on curved surfaces and flags, reversed backs on thin cloth. **H** shows flat normals at face centers and smooth normals at the vertices. | [`drawMesh`, `addTriangle` and `addGrid`](src/Geometry.cpp), [`drawSeatRow`](src/SeatingBowl.cpp), [`AnimatedFlags::draw`](src/AnimatedFlags.cpp) |
+| Normals | Flat outward face normals, smooth normals on curved surfaces and flags, reversed backs on thin cloth. **H** shows flat normals at face centers and smooth normals at the vertices. | [`drawMesh`, `addTriangle` and `addGrid`](src/Geometry.cpp), [`drawSeatStrips`](src/SeatingBowl.cpp), [`AnimatedFlags::draw`](src/AnimatedFlags.cpp) |
 | Revolution | Eight profile points and 24 angular slices. The seam repeats the first position and normal exactly. | [`makeFountainBasin`](src/Surfaces.cpp) |
 | Bicubic Bézier | Two joined patches, each sampled on a 12 × 12 grid. Both faces are drawn with back-face culling and opposite normals. | [`makeEntranceCanopy` and `samplePatch`](src/Surfaces.cpp) |
 | Lights | Four at night, zero by day. Separate specular and ambient terms, distance attenuation, two spotlights and a moving parent. | [`applyStadiumLights`](src/Lighting.cpp) |
@@ -280,7 +281,7 @@ At night the entrance plaza and football monument share a warm light, the fan sh
 | Shadows | Sun projects the stadium, buildings, monument and cart. The entrance lamp projects the monument and ticket office. Stencil limits blending to one application per light and pixel. | [`drawStadiumShadows` and `composite`](src/Shadows.cpp) |
 | Textures | Six generated surface images on the double plot, nine texture handles total. | [`makeStadiumTextures`](src/Textures.cpp) |
 
-The seat redesign reduced the count from 3,116 to 2,763 and uses two triangles per seat. Adjacent tread collider spans share boxes while the stairs keep their individual risers. The first budget check after these changes and JPEG conversion reported 78,379 vertices, 316 colliders and 7.3 MB. A footprint sweep covered the 160 × 100 m plot with paths, gardens, buildings and an inset approximation of the stadium ellipse. It tested the full range of origins for axis-aligned 20 × 20 m squares and found that each square touches at least one designed footprint, excluding the base ground plane from the calculation.
+The first Phase 3 budget check reported 78,379 vertices, 316 colliders and 7.3 MB after simplifying the seats, merging tread colliders and converting report images to JPEG. The current seat pans and backs are continuous quad strips with segments at most 3 m long. Each strip uses the underlying tread’s ellipse spans, so aisles and the player tunnel remain clear. A footprint sweep covered the 160 × 100 m plot with paths, gardens, buildings and an inset approximation of the stadium ellipse. It tested the full range of origins for axis-aligned 20 × 20 m squares and found that each square touches at least one designed footprint, excluding the base ground plane from the calculation.
 
 ### Lights and materials
 
@@ -300,7 +301,7 @@ All four lights fade in as `daylight` falls from 0.26 to 0.04. Each has ambient 
 | Polished | 0.85 | 80 | Car paint and the monument football |
 | Emissive | 0 | 0 | Entrance fixture, shop strips and roof lamp faces. Emission increases with night strength. |
 
-A seat pan triangle has $A=(-0.21,-0.01,0.22)$, $B=(0.21,-0.01,0.22)$ and $C=(0,0,-0.15)$. Its cross product $(B-A)\times(C-A)$ is $(0,0.1554,0.0042)$. The unit normal is approximately $(0,0.9996,0.0270)$. The row draw rotates it with the seat.
+For the backrest on the +X side of a row at angle zero, the along-row tangent is `T = (0, 0, r_z)` and the hinge-to-lip vector is `R = (0.07, 0.35, 0)`. The cross product `T × R = (−0.35 r_z, 0.07 r_z, 0)` gives the unit normal `(−0.9806, 0.1961, 0)`, which faces into the bowl. Each backrest edge uses its own ellipse tangent. The horizontal seat pan has normal `(0, 1, 0)`.
 
 For a nominal 0.70 paving sample at the entrance grid vertex $P=(5,0.12,45.125)$, the lamp offset is $(4,6.08,-1.925)$ and the distance is 7.528 m. The unit upward normal gives $N\cdot L=6.08/7.528=0.808$, and attenuation is $1/(1+7.528^2/100)=0.638$. With lamp diffuse RGB $(1.55,1.10,0.69)$, the diffuse contribution is $0.70\cdot0.638\cdot0.808\cdot(1.55,1.10,0.69)\approx(0.559,0.397,0.249)$. The attenuated ambient contribution from this lamp is $0.70\cdot0.638\cdot0.075\cdot(1.55,1.10,0.69)\approx(0.052,0.037,0.023)$.
 
@@ -363,6 +364,21 @@ The first four pairs use CityLab's automatic checker cameras, comparing the head
 
 More F12 captures show the [night approach](report/phase3/gate-night.jpg), [stadium entrance](report/phase3/gate-west-night.jpg), [plaza and east path](report/phase3/gate-east-night.jpg), [wide street view](report/phase3/street-overview-night.jpg), [fountain profile](report/phase3/fountain.jpg), [parking finishes](report/phase3/parking-materials.jpg), and the [cart shadow](report/phase3/cart-shadow.jpg) after [one city hour and further cart motion](report/phase3/cart-shadow-hour-later.jpg).
 
-The final Release checker passed with zero warnings. It reported 90,709 vertices, 1.07 ms average draw time, 316 colliders, nine textures, and an 11.8 MB folder. The 10 m gate remained open. The existing regression program sampled a peak of 91,231 vertices with the Spidercam curve and goal celebration enabled, and passed the pedestrian routes, match outcomes, camera tracking and scoreboard checks.
+Before the crowd and masts were added, the seat-strip build passed the Release checker with zero warnings. It reported 82,603 vertices, 1.63 ms average draw time, 316 colliders, nine textures and an 11.8 MB folder. The 10 m gate remained open. The strips save 8,106 vertices compared with the Phase 3 build that drew individual seats, leaving 17,397 vertices of headroom.
+
+### Crowd, floodlight masts and seating comparison
+
+Both tiers have 464 static, low-poly spectators in varied shirt colors. They sit inside the ellipse spans used by the seats, leaving the aisles and tunnel open. Two roof-mounted lattice masts carry banks of six lenses. The near bank is centered on the existing pitch spotlight, and both banks glow at night. The monument keeps its black and white panel pattern with subdivided, smoothly shaded surfaces. The nearby bollards have round shafts and caps. These additions use the existing collision layout.
+
+Press **O** to compare seat strips with maximum segment lengths of 3 m and 6 m. **F8** restores 3 m. In OpenGL feedback measurements of the same night frame, the 3 m setting produced 90,349 vertices and the 6 m setting produced 86,197. The 6 m setting saved 4,152 vertices. At row height the longer segments are easier to see in the curves of the backrests. The pitch light pool looked similar in both wide views, so the shorter segments remain the default for the smoother silhouette.
+
+| Fixed camera at 21:30 | 3 m strips | 6 m strips |
+| --- | --- | --- |
+| At row height | [Close view](report/phase3/seats-close-3m.jpg) | [Close view](report/phase3/seats-close-6m.jpg) |
+| Across the pitch | [Wide view](report/phase3/crowd-strips-3m.jpg) | [Wide view](report/phase3/crowd-strips-6m.jpg) |
+
+[Daylight spectators](report/phase3/spectators-day.jpg) · [Floodlight mast](report/phase3/floodlight-mast.jpg) · [Rounded monument](report/phase3/round-monument.jpg)
+
+The finished build passed CityLab with zero warnings. The checker measured 90,565 vertices, a 1.68 ms average draw, 316 colliders and a 12.5 MB folder. The gate stayed open, and the checker counted four team lights at night. The animation and walking regression passed and sampled a peak of 91,087 vertices during goal celebrations with the curve overlay enabled.
 
 Existing team credits and visual references appear in the earlier report. Phase 3 uses the CityLab SDK, the course constraints in the Phase 3 plan supplied by Mahan, and procedural texture pixels. OpenAI Codex assisted with C++ implementation, image conversion and capture, verification, and the report. Phase 3 member contributions, instructor feedback on the first two phases, and the submission date await team confirmation.

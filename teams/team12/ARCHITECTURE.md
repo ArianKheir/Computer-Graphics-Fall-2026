@@ -26,7 +26,7 @@ The 76 × 44 m pitch proposed in the plan crosses the chosen inner ellipse at it
 
 ## Seat placement and ownership
 
-Four aisle cuts and the player tunnel define the usable ellipse spans for both the concrete treads and the **3,116** shared seat placements. Seat counts come from the measured arc length of each span at 0.55 m nominal spacing. Each record carries a deterministic ID, stadium-local seat-surface center, inward yaw, zero-based tier/row/sector, and occupancy eligibility. Rendering retains the Stadium, Section, Row, and Seat transforms. Spectator rendering can reuse these placements and must cap occupancy using the separate 10,000-vertex allocation.
+Four aisle cuts and the player tunnel define the ellipse spans shared by the concrete treads and seat strips. Each seating span uses two quad strips for the pan and backrest, with a conservative 3 m segment length. The strips attach to the same stadium, section and row frames as their treads. Each row keeps its original red or white color.
 
 | Owner | Module | Working cap | Stage vertices |
 | --- | --- | ---: | ---: |
@@ -58,7 +58,7 @@ The interior decor revision brings the scene to **97,676** checker-counted verti
 - [x] Gate frontage. The ticket booth and street-facing شهر فرش billboard frame the 10 m entrance. The final frontage check passed at 88,742 vertices with 334 colliders, two textures, and zero warnings. The [street view](report/gate.jpg) and [billboard close-up](report/billboard.jpg) show the placement.
 - [x] Fan shop and parking. The shop adds three jersey displays, a scarf, caps, a ball and a sales counter. The parking lot uses the former player facilities footprint. The updated check passed at 90,545 vertices with 340 colliders, three textures, and zero warnings. [Fan shop](report/fan-shop.jpg) · [Parking lot](report/parking.jpg)
 - [ ] M1 equipment. Dugouts and flags.
-- [ ] M2. Spectator selection, seated models and static banners.
+- [x] M2. Static spectators on both tiers and stadium banners. The crowd is sampled within the same aisle and tunnel cuts as the seat strips.
 - [x] M3 parking. Two rows of six marked stalls replace the player facilities site.
 - [ ] M3 tunnel. Finish the stadium tunnel.
 - [x] M4. Ticket office and fan shop with accessible frontages and eight or more components each.
@@ -79,4 +79,4 @@ The Phase 1 checklist above records the earlier implementation. Phase 2 adds an 
 
 [`StadiumZone`](src/MyZone.cpp) owns all animation modules. The key handler queues requests and `update` consumes those requests along with `Frame::dt` and `Frame::time`. The match module emits an impact event for the fountain. `draw` reads the resulting poses in plot, stadium and pitch frames. `reset` clears the queue and restores every module's starting state, including the fountain's seed and staggered particle ages.
 
-The scene retains its static lists. The crane, Spidercam, cart, fountain basin and match ball also compile geometry in their local frames. The seating renderer batches the original compact meshes by row. Each seat's rigid transform is applied to its local vertices before submission while the section and row transforms stay on the matrix stack. This keeps all seat placements and checker-counted vertices. Flags, particles, live cables and the rear net submit small dynamic batches.
+The scene retains its static lists. The crane, Spidercam, cart, fountain basin and match ball also compile geometry in their local frames. In Phase 2 the seating renderer batched the original compact meshes by row. Each seat's rigid transform is applied to its local vertices before submission while the section and row transforms stay on the matrix stack. This keeps all seat placements and checker-counted vertices. Flags, particles, live cables and the rear net submit small dynamic batches.
