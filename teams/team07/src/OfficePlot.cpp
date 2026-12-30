@@ -39,7 +39,7 @@ void drawApron(const glm::vec3& aircraft) {
 class OfficePlot final : public citylab::Zone {
 public:
     ~OfficePlot() override {
-        if (lists_) glDeleteLists(lists_, 3);
+        if (lists_) glDeleteLists(lists_, 3 + kSouthLists);
     }
 
     void init(citylab::Context& ctx) override {
@@ -59,7 +59,7 @@ public:
         addGardenColliders(ctx);
         std::ifstream keys(ctx.assetPath("assets/lift.txt"));
         if (!motion_.init(keys)) ctx.log("Invalid lift.txt, parking the maintenance lift.");
-        lists_ = glGenLists(3);
+        lists_ = glGenLists(3 + kSouthLists);
         if (lists_) {
             for (int detail = 0; detail < 2; ++detail) {
                 glNewList(lists_ + detail, GL_COMPILE);
@@ -70,18 +70,22 @@ public:
             glNewList(lists_ + 2, GL_COMPILE);
             drawAircraft(aircraft_, finishes_.signs, flightSkyline_, -1, false);
             glEndList();
+            towers_[1].lists = lists_ + 3;
+            compileSouthLists(towers_[1].lists, finishes_);
         }
         reset();
     }
 
     void reset() override {
         motion_.reset();
+        towers_[1].actions = {};
         views_ = {};
         aboard_ = false;
         ride_ = -1;
     }
 
     void onKey(int key) override {
+        if (key == 'f') towers_[1].actions.use();
         if (key == 'b') views_.path = !views_.path;
         if (key == 'n') views_.normals = !views_.normals;
         if (key == 'l') motion_.open = !motion_.open;
@@ -96,6 +100,7 @@ public:
 
     void update(const citylab::Frame& frame) override {
         motion_.update(frame);
+        towers_[1].actions.update(frame.cameraPosition - towers_[1].position, frame.dt);
         const auto local = frame.cameraPosition - aircraft_;
         aboard_ =
             std::abs(local.x) < 1.01f && local.z > -5.02f && local.z < 4.96f && local.y > 1.44f && local.y < 3.69f;
@@ -115,7 +120,8 @@ public:
         for (const Tower& tower : towers_) {
             const auto local = eye - tower.position;
             // Floors above the glazed storey are enclosed, including the apartment panorama.
-            if (local.y > 7 && local.y < 23.38f && std::abs(local.x) < 7.8f && std::abs(local.z) < 7.8f) {
+            const float edge = tower.north ? 7.8f : kTowerHalfWidth;
+            if (local.y > 7 && local.y < 23.38f && std::abs(local.x) < edge && std::abs(local.z) < edge) {
                 drawTower(tower, ctx.frame(), finishes_, motion_, views_, night);
                 return;
             }

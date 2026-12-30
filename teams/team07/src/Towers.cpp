@@ -4,17 +4,19 @@
 #include <cmath>
 
 #include "Plaza.h"
+#include "Surfaces.h"
 
 namespace team07 {
 namespace {
 
 using V = glm::vec3;
+enum SouthList { Lobby, OfficeOutside, OfficeInside, Canopy, Facade };
+static_assert(Facade + 4 == kSouthLists);
 constexpr float kHalf = kTowerHalfWidth;
 constexpr float kWall = 0.19f;
 constexpr float kInner = kHalf - kWall;
 constexpr float kEntryHalf = 1.58f;
 constexpr float kLobbyTop = 3.34f;
-constexpr float kLevelRise = 3.34f;
 constexpr int kLevels = 7;
 constexpr int kSkinStories = 10;
 constexpr int kBays = 18;
@@ -139,7 +141,10 @@ void drawStairs(float y) {
 
 constexpr Block kReception{{2.80f, 0.54f, 3.30f}, {2.93f, 1.08f, 0.88f}};
 
-void drawLobby() {
+void drawLobby(const Finishes& finishes) {
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_TEXTURE_BIT);
+    glDisable(GL_LIGHTING);
+    surface::horizontal(finishes.marble, 0, .036f, 0, 15.6f, 15.6f, {.63f, .61f, .54f}, 3);
     drawBlock(kReception, kOak);
     drawBlock({{kReception.center.x, 1.08f, kReception.center.z}, {3.07f, 0.09f, 0.99f}}, kGraphite);
     drawBlock({{4.8f, 0.70f, -6.54f}, {4.24f, 0.84f, 0.45f}}, kOak);
@@ -148,9 +153,29 @@ void drawLobby() {
         drawBlock({{x, kLobbyTop - 0.19f, 3.58f}, {0.18f, 0.106f, 5.60f}}, kGraphite);
         drawBlock({{x, kLobbyTop - 0.247f, 3.58f}, {0.11f, 0.020f, 5.14f}}, kLightMetal);
     }
+    for (float x : {-6.8f, -2.4f, 2.4f, 6.8f}) {
+        surface::block({x, 1.55f, -7.52f}, {.068f, 3.1f, .05f}, kAmber);
+        surface::block({x, 1.55f, -7.47f}, {.03f, 3.08f, .065f}, kLightMetal);
+    }
+    for (float x : {-1.22f, 5.06f}) {
+        surface::pool({x, .055f, 3.58f}, 1.25f, 4.1f, kAmber, .33f);
+        for (int i = 0; i < 7; ++i)
+            surface::block({x, 2.98f, .98f + i * .86f}, {.055f, .14f, .055f}, kLightMetal);
+    }
+    for (float x : {-7.7f, 7.7f}) {
+        surface::block({x, 1.55f, 0}, {.14f, 3.1f, 15.6f}, kStone, finishes.panels);
+        surface::block({x, 2.74f, 0}, {.17f, .04f, 15.6f}, kAmber);
+    }
+    for (float x : {-1.38f, 1.38f}) surface::horizontal(0, x, .045f, .3f, .042f, 14.9f, kAmber, 1);
+    surface::block({0, 1.57f, -7.68f}, {15.58f, 3.13f, .19f}, kOak, finishes.wood);
+    drawSign(finishes.south, 0, {0, 1.68f, -7.57f}, 4.92f);
+    drawSign(finishes.south, 29, {-4.72f, 1.72f, -7.57f}, 2.25f);
+    drawSign(finishes.south, 15, {4.8f, 2.04f, -7.57f}, 2.38f);
+    drawSign(finishes.south, 1, {2.8f, .62f, 3.75f}, 1.79f);
+    glPopAttrib();
 }
 
-void drawInterior(const Tower& tower, const glm::vec3& eye, const Finishes& finishes, double time) {
+void drawInterior(const Tower& tower, const glm::vec3& eye, const Finishes& finishes, const citylab::Frame& frame) {
     // The lobby and first floor have open sightlines from the plaza.
     // Inside, keep the current floor and the levels at both stair landings.
     const bool indoors = std::fabs(eye.x) < kHalf && std::fabs(eye.z) < kHalf;
@@ -169,7 +194,12 @@ void drawInterior(const Tower& tower, const glm::vec3& eye, const Finishes& fini
         if (level > 0) {
             visitGuards(level, tower.north, drawGuard);
         }
-        if (level + 1 < kLevels) drawStairs(y);
+        if (level + 1 < kLevels) {
+            glPushAttrib(GL_LIGHTING_BIT);
+            if (!tower.north) material(satin, V{.095f, .079f, .057f});
+            drawStairs(y);
+            glPopAttrib();
+        }
         const ModelMatrix furniture;
         glTranslatef(0.0f, y, 0.0f);
         if (tower.north) {
@@ -186,18 +216,59 @@ void drawInterior(const Tower& tower, const glm::vec3& eye, const Finishes& fini
         } else if (themed(level)) {
             // Only the open stairwell can reveal a neighbouring interior.
             if (indoors && (level == eyeLevel || (eye.x < -2.1f && std::fabs(eye.y - y - 1.6f) < 3.5f)))
-                drawLevel(finishes, level, time, eye - glm::vec3{0, y, 0});
+                drawLevel(finishes, level, frame.time, eye - glm::vec3{0, y, 0}, tower.actions);
         } else if (level == kScrantonLevel) {
-            if (!indoors || eyeLevel <= 1 || eye.x < -2.1f) drawScrantonOffice(finishes);
+            if (indoors && eyeLevel > 1 && eye.x >= -2.1f) continue;
+            const bool close = indoors && eye.y > y && eye.y < y + 2.73f;
+            if (tower.lists) glCallList(tower.lists + (close ? OfficeInside : OfficeOutside));
+            else drawScrantonOffice(finishes, close);
+            if (close) drawOfficeActions(finishes, tower.actions, frame.timeOfDay);
+        } else if (indoors && eyeLevel == kScrantonLevel && eye.x > -2.6f) {
+            // The office floor and stair enclosure hide the ground-floor lobby.
+            continue;
+        } else if (tower.lists) {
+            glCallList(tower.lists + Lobby);
         } else {
-            drawLobby();
-            glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-            glDisable(GL_LIGHTING);
-            drawSign(finishes.signs, 23, {2.8f, .62f, 3.75f}, 1.79f);
-            glPopAttrib();
+            drawLobby(finishes);
         }
     }
     drawBlock(slab(-kInner, kInner, -kInner, kInner, kLevels * kLevelRise), kStone);
+}
+
+void businessPark(const Finishes& f) {
+    using namespace surface;
+    for (float side : {-1.f, 1.f}) {
+        const float x = side * 4.8f;
+        quad(f.concrete, {x - 3.12f, .02f, .01f}, {6.24f, 0, 0}, {0, 3.30f, 0},
+             V{.67f, .68f, .65f}, V{1.f}, 3, 1.6f);
+        block({x, 1.56f, .069f}, {3.38f, 1.77f, .099f}, kGraphite);
+        for (float dx : {-2.66f, 2.66f}) {
+            block({x + dx, 1.52f, .044f}, {.79f, 2.34f, .072f}, kGraphite);
+            for (float y : {.42f, 1.54f})
+                quad(0, {x + dx - .34f, y, .089f}, {.68f, 0, 0}, {0, 1.08f, 0},
+                     {.065f, .13f, .16f}, {.37f, .55f, .63f});
+        }
+        for (float y : {.22f, 2.88f, 3.19f})
+            block({x, y, .05f}, {6.22f, .059f, .105f}, kDarkStone);
+    }
+    // Raised metal address over the public entrance.
+    block({0, 2.904f, 1.08f}, {2.68f, .594f, .22f}, kGraphite);
+    const auto stroke = [](float x, float y, float length, float angle) {
+        const ModelMatrix letter;
+        glTranslatef(x, 2.90f + y, 1.23f);
+        glRotatef(angle, 0, 0, 1);
+        block({}, {length, .055f, .078f}, kLightMetal);
+    };
+    stroke(-.67f, 0, .39f, 90);
+    stroke(-.71f, .161f, .124f, 32);
+    stroke(-.24f, .18f, .28f, 0);
+    stroke(-.226f, -.008f, .413f, 63);
+    for (float x : {.22f, .68f}) {
+        for (float y : {-.18f, 0.f, .18f}) stroke(x, y, .28f, 0);
+        const float dx = x < .4f ? .114f : -.114f;
+        stroke(x + dx, .09f, .18f, 90);
+        stroke(x - dx, -.09f, .18f, 90);
+    }
 }
 
 void drawEntrance() {
@@ -395,7 +466,7 @@ void drawRoof(float roof, bool north) {
     }
 }
 
-void shades(float angle, const Views& views) {
+void shades(float angle, const Views& views, bool close) {
     for (float x : {-5.9f, -1.97f, 1.97f, 5.9f}) {
         const ModelMatrix shade;
         glTranslatef(x, 4.95f, kHalf + .16f);
@@ -403,6 +474,20 @@ void shades(float angle, const Views& views) {
         glRotatef(-angle, 1, 0, 0);                   // R
         if (views.swapped) glTranslatef(0, .65f, 0);
         glTranslatef(0, -.65f, 0);                    // T(-p)
+        // The edges of the slats are subpixel from the street.
+        if (!close) {
+            glBegin(GL_QUADS);
+            glNormal3f(0, 0, 1);
+            glColor3fv(&kLightMetal.x);
+            for (int i = 0; i < 5; ++i) {
+                const float y = -.52f + i * .26f;
+                faceQuad(-1.395f, 1.395f, y - .095f, y + .095f, .0275f);
+            }
+            glColor3fv(&kGraphite.x);
+            for (float x : {-1.36f, 1.36f}) faceQuad(x - .032f, x + .032f, -.65f, .65f, .041f);
+            glEnd();
+            continue;
+        }
         for (int i = 0; i < 5; ++i)
             drawBlock({{0, -.52f + i * .26f, 0}, {2.79f, .19f, .055f}}, kLightMetal);
         for (float side : {-1.f, 1.f})
@@ -431,6 +516,25 @@ void maintenanceLift(float height, float roof, float night) {
 }
 }  // namespace
 
+void compileSouthLists(GLuint lists, const Finishes& finishes) {
+    glNewList(lists + Lobby, GL_COMPILE);
+    drawLobby(finishes);
+    glEndList();
+    for (bool close : {false, true}) {
+        glNewList(lists + (close ? OfficeInside : OfficeOutside), GL_COMPILE);
+        drawScrantonOffice(finishes, close);
+        glEndList();
+    }
+    glNewList(lists + Canopy, GL_COMPILE);
+    drawCanopy(finishes, {}, 0);
+    glEndList();
+    for (int side = 0; side < 4; ++side) {
+        glNewList(lists + Facade + side, GL_COMPILE);
+        drawTowerFace(roofHeight(false), side, kHalf, false, 0, false);
+        glEndList();
+    }
+}
+
 void drawTower(const Tower& tower, const citylab::Frame& frame, const Finishes& finishes, const Motion& m,
                const Views& views, float night) {
     const ModelMatrix towerFrame;
@@ -442,21 +546,30 @@ void drawTower(const Tower& tower, const citylab::Frame& frame, const Finishes& 
     constexpr V lobbyFinish{.60f, .59f, .56f};
     for (const Block& wall : kLobbyWalls) drawBlock(wall, lobbyFinish);
     drawEntrance();
-    drawInterior(tower, eye, finishes, frame.time);
+    drawInterior(tower, eye, finishes, frame);
+    if (!tower.north) tower.actions.prompt(finishes, eye);
     const std::array<float, 4> eyeDepth{eye.z, eye.x, -eye.z, -eye.x};
     for (int side = 0; side < 4; ++side) {
         if (outside && !close && eyeDepth[side] < kHalf - .1f) continue;
-        drawTowerFace(roof, side, eyeDepth[side], close, night, tower.north);
+        if (tower.lists && outside && !close && night == 0) glCallList(tower.lists + Facade + side);
+        else drawTowerFace(roof, side, eyeDepth[side], close, night, tower.north);
     }
-    if (outside || eye.z > kHalf - 2) {
+    if (outside || (eye.z > kHalf - 2 && (tower.north || eye.y < 2 * kLevelRise))) {
         const ModelMatrix entrance;
         glTranslatef(0, 0, kHalf);
-        drawCanopy(finishes, views, night);
+        if (tower.lists && night == 0 && !views.normals && !views.markers && !views.flat)
+            glCallList(tower.lists + Canopy);
+        else
+            drawCanopy(finishes, views, night);
         drawBlock({{0, 4.33f, 3.55f}, {4.22f, 1.01f, .12f}}, kGraphite);
         drawName(finishes, tower.north ? 0 : 1, {0, 4.33f, 3.617f}, 4.16f);
         if (!tower.north) {
-            drawName(finishes, 2, {4.8f, 1.85f, .05f}, 3.91f);
-            drawName(finishes, 3, {4.8f, 1.33f, .05f}, 3.24f);
+            glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_TEXTURE_BIT);
+            glDisable(GL_LIGHTING);
+            if (close && eye.z > kHalf) businessPark(finishes);
+            drawSign(finishes.south, 28, {-4.8f, 1.56f, .126f}, 3.27f);
+            drawSign(finishes.south, 0, {4.8f, 1.56f, .126f}, 3.27f);
+            glPopAttrib();
         }
         glPushAttrib(GL_LIGHTING_BIT | GL_CURRENT_BIT);
         material(satin, (tower.north ? kAqua : kAmber) * night);
@@ -464,8 +577,8 @@ void drawTower(const Tower& tower, const citylab::Frame& frame, const Finishes& 
         for (float x : {-1.56f, 1.56f}) drawBlock({{x, 1.34f, .21f}, {.096f, 2.67f, .06f}}, kLightMetal);
         glPopAttrib();
     }
-    if (!tower.north) {
-        shades(m.shutter, views);
+    if (!tower.north && (outside || eye.y < 2 * kLevelRise)) {
+        shades(m.shutter, views, close);
         maintenanceLift(m.lift, roof, night);
     }
     drawRoof(roof, tower.north);
@@ -525,8 +638,10 @@ void addTowerColliders(citylab::Context& ctx, const Tower& tower) {
             addScrantonColliders(ctx, floorOrigin);
         else if (themed(level))
             addLevelColliders(ctx, level, floorOrigin);
-        else
+        else {
             addBlockCollider(ctx, floorOrigin, kReception);
+            addBlockCollider(ctx, floorOrigin, {{4.8f, .70f, -6.54f}, {4.24f, .84f, .45f}});
+        }
     }
 }
 

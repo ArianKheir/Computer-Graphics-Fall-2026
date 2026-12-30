@@ -9,7 +9,7 @@
 | Moein Enayati | 40231039 | moeinEN |
 | Amirhossein Aghighi | 40231038 | AmirhosseinAghighi |
 
-The first floor sells paper. On the fourth floor, documents float through a red archive. On the fifth, green code runs down the walls. Outside, a sheet of paper becomes a flying courier and a folded crane turns above eight jets of water. The courier connects the offices to the parked executive jet. At night its blue light crosses the brass lines of the walkway. Cool window bays identify the North Tower on the left and amber bays identify the South Tower on the right.
+The first floor sells paper. On the second, rain falls beyond a station bench. Two flights higher, a sword glows in a bonfire. On the fifth, green code runs down the walls. Outside, a sheet of paper becomes a flying courier and a folded crane turns above eight jets of water. The courier connects the offices to the parked executive jet. At night its blue light crosses the brass lines of the walkway. Cool window bays identify the North Tower on the left and amber bays identify the South Tower on the right.
 
 ## Visit
 
@@ -17,6 +17,7 @@ From the repository root, run `python3 tools/citylab.py run team07 --walk --time
 
 | Key inside CO-1 | Action |
 |---|---|
+| F | Use the nearest marked object on your floor. A small prompt appears on the object when you are close enough. |
 | L | Fold or reopen the four South Tower sunshades. Press again during travel to reverse. |
 | B | Show the cyan courier route, orange controls and pink midpoint of the first arc. |
 | N | Show green normals on the aircraft, folded paper, basin and canopies. |
@@ -26,19 +27,39 @@ From the repository root, run `python3 tools/citylab.py run team07 --walk --time
 | 3 / 4 / 5 | Toggle face normals on curved surfaces, base-level paving filtering, or removal of local ambient light. |
 | 6 | Cycle courier spotlight through normal, tilted, narrow and concentrated settings. |
 | F6 / F7 | Pause the city clock or advance an hour. The mechanical animations keep running. |
-| F8 | Reset motion, random seed, ride and comparison keys. |
+| F8 | Reset motion, random seed, ride, interactions and comparison keys. |
 | F9 / F10 / F12 | Change camera mode, hide the HUD or save a screenshot. |
 
 Use the marked steps on the jet's left side to board. The cabin and its colliders stay still as the local scenery moves past. The left tower retains its open, unfurnished floors. Both have six switchback climbs. The right tower's directory reads from the lobby upward.
 
-| Floor | Interior | What to find |
+| Floor | Interior | Things to try with F |
 |---|---|---|
-| 1 | [Dunder Mifflin](report/scranton.jpg) | Turn along the front windows to reception, paired sales desks, a conference table, kitchen, washrooms and annex. |
-| 2 | Decisions | Vintage terminals and doors 219 and 220. |
-| 3 | Phase Lab | Orange and blue fields, observation windows and a cube. The fields are visual effects. |
-| 4 | Bureau | A suspended monolith and orbiting records. |
-| 5 | Matrix | Follow the brass lines to a three-screen terminal. The lift doors are decorative. |
-| 6 | Luna Residence | Walk past the timber divider for a view of the moon and passing traffic. |
+| 1 | [Dunder Mifflin](report/scranton.jpg) | Turn left off the stairs through the doorway. Raise Michael’s blinds, [poke the jelly](report/prank.jpg) between the sales monitors, or [print the sales chart](report/copier.jpg) at the copier under the clock. |
+| 2 | [Hollow Knight](report/tears.jpg) | Ring the station bell by the entrance to send ripples through the air. Rest at the bench to release a spiral of light. Both effects are visual. |
+| 3 | [Portal](report/phase-lab.jpg) | Approach the red button to power the circuit. Lock it to [levitate the cube](report/lifted.jpg) while you walk away. Press again to lower the cube. The fields are visual effects. |
+| 4 | [Dark Souls I](report/shrine.jpg) | Approach the sword to [kindle the bonfire](report/kindled.jpg). Press again to bring the flames back down. |
+| 5 | [The Matrix](report/relay.jpg) | Stand to the left or right of the terminal to pick the red or blue capsule. The code changes colour and direction. Choose the same one again to clear it. |
+| 6 | [Luna Residence](report/projector.jpg) | Walk to the telescope by the far window and [zoom in on the moon](report/lunar.jpg). Press again to return to the wide view. |
+
+### Inside the South Tower
+
+| Scranton reception | Jim and Dwight’s desks | Michael’s office |
+|---|---|---|
+| ![Reception and teapot](report/scranton.jpg) | ![Solitaire and the stapler prank](report/bullpen.jpg) | ![Dundies and the office painting](report/manager.jpg) |
+
+| City of Tears | Test chamber | Firelink Shrine |
+|---|---|---|
+| ![Bench and lanterns](report/tears.jpg) | ![Cube and proximity switch](report/phase-lab.jpg) | ![Sword and bonfire](report/shrine.jpg) |
+
+| The Matrix | Luna Residence |
+|---|---|
+| ![Code curtains](report/relay.jpg) | ![Night City from the telescope](report/projector.jpg) |
+
+At the [1725 entrance](report/south.jpg), the tenant board and concrete panels identify Scranton Business Park. The canopy, upper floors and stairs retain the twin-tower structure. The branch layout adapts the supplied model and [RoomSketcher floor plan](https://www.roomsketcher.com/blog/american-the-office-floor-plan/) to the available floor plate. Pam’s curved counter faces the waiting area. Michael’s office and the conference room line the aisle past two groups of sales desks. Follow it to the kitchen and the smaller annex. Look for the candy bowl, turquoise teapot, Dundies, World’s Best Boss mug, parking-lot painting and birthday banner.
+
+`Interactions::update` checks height and horizontal distance, then selects the nearest object. `onKey` handles F. The timers advance in seconds and F8 clears them along with the switch and telescope settings. The clock above the copier follows the city clock. All prompts use the existing directory texture and remain in world space.
+
+`Sanctuaries.cpp` builds stone arches from strips with separate front, back and underside normals. The panoramas are on recessed planes behind the columns. Rain, the swinging lamps, bell clapper, embers and fire flicker follow `frame.time`. The glowing motes use small camera-facing quads with additive blending and depth writes off. Translucent pools and textured floor reflections approximate local illumination. The exterior keeps its four city light slots. From the stairs the renderer omits small objects on neighbouring floors to stay within the vertex budget.
 
 ## Phase 1 · Build the plot
 
@@ -74,7 +95,7 @@ The model uses metres, with +z toward the street. The raised plaza at y = 2.94 l
 | Reuse | `Garden.cpp` instances 17 trees with changing scale and yaw, seven benches facing three directions and ten rotated bollards. |
 | Two closed handmade shapes | `Aircraft.cpp · drawWing` joins four airfoil profiles with 12 side quads and two end caps. `drawTail` closes the swept fin with four sides and two caps. Each paper fold in `Paper.cpp` has four outward triangular faces. |
 | Hierarchy | `Towers.cpp · drawTower → drawTowerFace` places four faces, nine panel rows per face and 18 independently coloured bays per row. Moving the tower root moves all children. |
-| Integration | `OfficePlot.cpp · init/draw` compiles the gardens, apron and aircraft exterior into display lists with a direct-draw fallback. `ScrantonOffice.cpp` builds the office with primitives and shared partition dimensions. No mesh file is loaded. |
+| Integration | `OfficePlot.cpp · init/draw` and `Towers.cpp · compileSouthLists` cache the gardens, apron, aircraft exterior and static parts of the South Tower in display lists with a direct-draw fallback. `ScrantonOffice.cpp` builds the office with primitives and shared partition dimensions. No mesh file is loaded. |
 
 ### Transforms in the scene
 
@@ -202,7 +223,7 @@ The running simulation accumulates `frame.dt` and uses h = 1/120 s to limit inte
 | Night legibility | `LowerLevel.cpp · drawPodium` marks the stair edges. `Garden.cpp · drawPromenade` outlines the route. `Towers.cpp` lights door frames, canopies, crowns and occupied windows. The terrace lantern lights a 1.25 m paving grid. |
 | Four finishes | `Geometry.h · material` sets specular colour, shininess and emission. Compare the paving, wooden benches and curved metal rim. |
 | Shadows | `Lighting.cpp · drawShadows` follows the sun for both towers, aircraft and courier, and the terrace lantern for two benches after dusk. |
-| Texture placement and filtering | `Interiors.cpp · Finishes::init`, `CellConcrete.cpp` and `OfficePlot.cpp · init` create or load 13 textures. `Garden.cpp · pavement` and `Paper.cpp · drawMesh` supply metric and parametric UVs. |
+| Texture placement and filtering | `Interiors.cpp · Finishes::init`, `CellConcrete.cpp` and `OfficePlot.cpp · init` create or load 16 textures. `Garden.cpp · pavement` and `Paper.cpp · drawMesh` supply metric and parametric UVs. |
 | Continuity | `addTowerColliders`, `addAircraftColliders`, `addPodiumColliders`, `addScrantonColliders` and `addGardenColliders` share the walking space. Local material, blend and texture changes are scoped. CityLab restores the zone lights. |
 
 | Gate at night, eye height | Green vertex normals | Three finishes | Lantern shadows |
@@ -297,13 +318,16 @@ All active images are original project artwork or generated from code as listed 
 
 | Image or source | Pixels | Use and scale | Wrap |
 |---|---|---|---|
-| `levels.png` | 1024 × 1024 | 4 × 8 sign atlas, e.g. 1.79 m reception directory | Clamp |
+| `levels.png` | 1024 × 1024 | 4 × 8 sign atlas for the lab, lifts, apartment, aircraft and lower floor | Clamp |
+| `south.png` | 1024 × 1024 | 4 × 8 sheet for the 1.79 m directory, office props, banners and luminous particles | Clamp |
+| `ashlar.jpg` | 1024 × 1024 | Stone walls and floors on levels 2 and 4, 2.4 m repeat | Repeat |
+| `vistas.jpg` | 1024 × 1024 | Two stacked panoramas, 9.9 m per gallery, inset UVs to separate them | Clamp |
 | `moonrise.png` | 1024 × 320 | Cropped across a 10.79 × 2.9 m window | Clamp |
 | `neon-district.png` | 1024 × 320 | One scrolling skyline across the front pane, 1.18 across the side | Repeat |
 | `onyx.png` | 512 × 512 | 2.4 m concourse floor repeat, 1.72 m on columns | Repeat |
 | `stream.png` | 1024 × 1024 | About 4.17 × 4.22 m per code sheet | Repeat |
 | `skyline.png` | 1024 × 512 | 32 × 16 m per cabin scenery face | Repeat |
-| `Interiors.cpp · directoryAtlas` | 512 × 256 | Four hand-lettered rows, 4.16 m tower names | Clamp |
+| `Interiors.cpp · directoryAtlas` | 512 × 1024 | Two 4.16 m tower names and fourteen interaction prompts | Clamp |
 | `pattern · Paper` | 512 × 512 | B1 wallpaper, 1.85 m across | Repeat |
 | `pattern · Panel` | 512 × 512 | 2.4 m paving repeat with two 1.2 m tiles per axis. Canopy UV spans 4 × 2 repeats over 9 × 3.6 m in plan. | Repeat |
 | `pattern · Ceiling` | 512 × 512 | 4.2 m fluorescent grid in B1, 2.4 m office ceiling | Repeat |
@@ -319,7 +343,18 @@ Look at the distant seams in the full-size images. The mip chain averages fine l
 
 ## Checks and contributions
 
-Use `python3 tools/citylab.py lint team07` and `python3 tools/citylab.py check team07` from the repository root. On a Linux software-rendered release build, the initial project sent 72,699 vertices and averaged 16.67 ms in the exterior check. A repeat check after the changes measured 31,718 vertices and 4.57 ms. This compares the whole revision, including distance-based detail, culling of hidden rooms, display lists and the revised first floor. Driver startup and machine load affect timing. A separate local sample of 426 views and time steps included all stair levels, the ride, B1 and diagnostic overlays. Its highest submission was 67,986 vertices. The collision checks climbed all six levels of both towers and reached the office, B1 and the jet.
+Run `python3 tools/citylab.py lint team07` and `python3 tools/citylab.py check team07` from the repository root. The Linux software-rendered release build passed the 90-frame exterior check with no warnings. It drew 30,878 vertices and averaged 4.62 ms after the South Tower refit. The previous version drew 31,718 vertices and averaged 4.59 ms. Driver startup and machine load affect timing.
+
+The separate South Tower check walks all six switchbacks and visits the sales desks, copier, manager’s office and kitchen. It exercises F at all ten targets and outside the building, then resets the zone. It samples 350 views across the lobby, stairs, interiors and façade edges, including a night pass with the diagnostic overlays enabled. The peak was 98,816 vertices. The plot uses 16 textures and 393 colliders.
+
+After a Linux Makefiles build, use the same CityLab objects and a virtual display for this test.
+
+```sh
+c++ -O2 -std=c++17 -Icore -Isdk/cpp -Icore/external/glm \
+  teams/team07/extras/south-check.cpp build/CMakeFiles/team07_zone.dir/teams/team07/src/*.cpp.o \
+  build/libcitylab_core.a build/libcitylab_sdk.a -lGL -lX11 -o /tmp/team07-south-check
+xvfb-run -a /tmp/team07-south-check
+```
 
 The motion check runs without opening a window. After a Linux build, run
 
@@ -330,7 +365,7 @@ c++ -std=c++17 -Iteams/team07/src -Isdk/cpp -Icore/external/glm \
 /tmp/team07-motion-check
 ```
 
-The test covers C1 continuity, lap speed, droplet bounds, restart, shade reversal, invalid lift data and equal elapsed time at two frame steps. The comparison photographs are CityLab F12 captures saved as JPEGs. Matching pairs use the same camera and simulation time.
+The test covers C1 continuity, lap speed, droplet bounds, restart, shade reversal, invalid lift data and equal elapsed time at two frame steps. The gallery includes CityLab screenshots and views of the active interactions rendered through the CityLab zone host. The comparison photographs are CityLab F12 captures saved as JPEGs. Matching pairs use the same camera and simulation time.
 
 | Contributor | Scope |
 |---|---|
@@ -340,8 +375,8 @@ The test covers C1 continuity, lap speed, droplet bounds, restart, shade reversa
 
 ## Sources and licences
 
-The new interiors are original designs inspired by *The Stanley Parable*, *Portal*, *Control*, *The Matrix*, *Cyberpunk: Edgerunners* and the Backrooms. The signs and terminal graphics in `levels.png`, the apartment panorama in `moonrise.png` and `neon-district.png`, and the flight backdrop in `skyline.png` are original artwork generated for the fixed-function renderer. The concourse uses original procedurally generated marble in `onyx.png` and a tiled glyph sheet in `stream.png`. The lettering uses DejaVu Sans and DejaVu Sans Mono. The wallpaper, panel seams, concrete and fluorescent ceiling patterns are generated in code.
+The interiors are original designs inspired by *The Office*, *Hollow Knight*, *Portal*, *Dark Souls*, *The Matrix*, *Cyberpunk: Edgerunners* and the Backrooms. See [South Tower artwork and generation prompts](assets/README.md) for the original graphics in `south.png` and the ImageGen textures in `ashlar.jpg` and `vistas.jpg`. The signs and terminal graphics in `levels.png`, the apartment panorama in `moonrise.png` and `neon-district.png`, and the flight backdrop in `skyline.png` are original artwork generated for the fixed-function renderer. The concourse uses original procedurally generated marble in `onyx.png` and a tiled glyph sheet in `stream.png`. The lettering uses DejaVu Sans, DejaVu Serif and DejaVu Sans Mono. The wallpaper, panel seams, concrete and fluorescent ceiling patterns are generated in code.
 
-The tower shells use original OpenGL geometry. Architectural references include the [National September 11 Memorial & Museum’s World Trade Center history](https://www.911memorial.org/learn/resources/world-trade-center-history), [behind-the-scenes footage of the set for *The Platform*](https://www.youtube.com/watch?v=pqVz1A9ZKoU), [Jeff Beck’s Scranton set drawings](https://www.officetally.com/the-office-blueprints), [RoomSketcher’s floor plan](https://www.roomsketcher.com/blog/american-the-office-floor-plan/), and [photos of the official *Office Experience* recreation](https://www.timeout.com/chicago/news/take-a-look-inside-of-the-office-experience-pop-up-in-chicago-101421).
+The tower shells use original OpenGL geometry. The Scranton entrance draws on [the filming location exterior](https://fotospot.com/guides/must-visit-la-sitcom-locations). Architectural references include the [National September 11 Memorial & Museum’s World Trade Center history](https://www.911memorial.org/learn/resources/world-trade-center-history), [behind-the-scenes footage of the set for *The Platform*](https://www.youtube.com/watch?v=pqVz1A9ZKoU), [Jeff Beck’s Scranton set drawings](https://www.officetally.com/the-office-blueprints), [RoomSketcher’s floor plan](https://www.roomsketcher.com/blog/american-the-office-floor-plan/), and [photos of the official *Office Experience* recreation](https://www.timeout.com/chicago/news/take-a-look-inside-of-the-office-experience-pop-up-in-chicago-101421).
 
 The original `scranton-floor.txt` was converted from the supplied `dunder.skp`, credited to “d man”. The three `scranton-model-*.jpg` images came from the same file. They have no separate licence statement. These original files remain in the folder for provenance. The active office uses hand-built OpenGL geometry, generated textures and project signs. It loads none of the four supplied files.
