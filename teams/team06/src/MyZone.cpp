@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <vector>
 #include <cmath>
 #include <string_view>
 #include <stdexcept>
@@ -96,20 +97,36 @@ void solid(const Colliders& colliders, const Vec& center, const Vec& size, const
     colliders.box(center, size);
 }
 
-void pavers(float x, float z, float width, float depth, int columns, int rows) {
-    const float w = width / columns;
-    const float d = depth / rows;
-    surface(x, kPath, z, width, depth, sand * 0.84f);
-    for (int row = 0; row < rows; ++row) {
-        for (int column = 0; column < columns; ++column) {
-            const float shade = 0.84f + 0.029f * ((column * 7 + row * 3) % 5);
-            surface(x - width * 0.5f + (column + 0.5f) * w, kPath + 0.008f,
-                    z - depth * 0.5f + (row + 0.5f) * d, w - 0.042f, d - 0.042f, sand * shade);
+// Five tile values repeat without a discontinuity across either border.
+GLuint makePaving(Context& context) {
+    constexpr int size = 512;
+    std::vector<unsigned char> pixels(size * size * 4, 255);
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const int column = x * 5 / size, row = y * 5 / size;
+            const bool joint = x * 5 % size < 9 || y * 5 % size < 9;
+            const float shade = joint ? 0.72f : 0.84f + 0.029f * ((column * 7 + row * 3) % 5);
+            for (int c = 0; c < 3; ++c)
+                pixels[4 * (y * size + x) + c] = static_cast<unsigned char>(255 * sand[c] * shade);
         }
     }
+    return context.createTexture(size, size, pixels.data());
 }
 
-void grounds(const PlotInfo& plot) {
+void pavers(float x, float z, float width, float depth) {
+    // The same 12.5 m square image covers five 2.5 m slabs on each axis.
+    const float u = width / 12.5f, v = depth / 12.5f;
+    const float w = width / 2, d = depth / 2;
+    glBegin(GL_QUADS);
+    glNormal3f(0, 1, 0);
+    glTexCoord2f(0, 0); glVertex3f(x - w, kPath + 0.008f, z + d);
+    glTexCoord2f(u, 0); glVertex3f(x + w, kPath + 0.008f, z + d);
+    glTexCoord2f(u, v); glVertex3f(x + w, kPath + 0.008f, z - d);
+    glTexCoord2f(0, v); glVertex3f(x - w, kPath + 0.008f, z - d);
+    glEnd();
+}
+
+void grounds(const PlotInfo& plot, GLuint paving) {
     surface(0, 0, 0, plot.width, plot.depth, olive * 0.78f);
     const int columns = static_cast<int>(std::ceil(plot.width / 9.5f));
     const int rows = static_cast<int>(std::ceil(plot.depth / 9.5f));
@@ -126,10 +143,22 @@ void grounds(const PlotInfo& plot) {
 
     // The forecourt is continuous. Cross-paths connect the two pavilions
     // and a second loop reaches the rear gardens around the hall.
-    pavers(0, 13, 33.5f, 66.0f, 13, 26);
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, paving);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    color({1, 1, 1});
+    pavers(24.0f, 40.8f, 15.0f, 3.1f);
+    pavers(0, 13, 33.5f, 66.0f);
     for (const float side : {-1.0f, 1.0f}) {
-        pavers(26.67f * side, 16.0f, 19.84f, 8.0f, 7, 3);
-        pavers(34.5f * side, -13.325f, 4.2f, 50.65f, 2, 20);
+        pavers(26.67f * side, 16.0f, 19.84f, 8.0f);
+        pavers(34.5f * side, -13.325f, 4.2f, 50.65f);
+    }
+    pavers(0.0f, -41.0f, 73.2f, 4.7f);
+    pavers(0.0f, -45.35f, 13.6f, 4.0f);
+    glPopAttrib();
+
+    for (const float side : {-1.0f, 1.0f}) {
         surface(15.6f * side, 0.054f, 13.0f, 0.13f, 65.8f, bronze);
         for (int panel = 0; panel < 13; ++panel) {
             MatrixFrame inlay;
@@ -139,8 +168,6 @@ void grounds(const PlotInfo& plot) {
             surface(0, 0.004f, 0, 0.43f, 0.43f, porcelain);
         }
     }
-    pavers(0.0f, -41.0f, 73.2f, 4.7f, 30, 2);
-    pavers(0.0f, -45.35f, 13.6f, 4.0f, 6, 2);
 
     const float front = plot.depth * 0.5f;
     surface(0, 0.052f, (front + 42.0f) * 0.5f, plot.gateWidth - 0.4f, front - 42.0f, limestone);
@@ -676,7 +703,6 @@ void backrooms(const Colliders& site, const InteriorImages& images) {
         block({x,1.46f,39.15f},{0.10f,2.58f,0.08f},{0.72f,0.60f,0.32f});
     block({23.35f,2.81f,39.15f},{2.60f,0.12f,0.08f},{0.72f,0.60f,0.32f});
     block({23.35f,3.02f,39.65f},{4.0f,0.12f,1.5f},sand);
-    pavers(24.0f,40.8f,15.0f,3.1f,6,2);
 
     // Edge placements leave the center of each maze cell open.
     for(int i=0;i<12;++i) {
@@ -949,6 +975,28 @@ void gardens(const PlotInfo& plot, const Colliders& site) {
     }
 }
 
+// A repeating band of teal and ochre tiles, generated once in init.
+GLuint makeMosaic(Context& context) {
+    constexpr int width = 256, height = 128;
+    std::array<unsigned char, width * height * 4> pixels{};
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const int column = x / 16, row = y / 16;
+            const int diagonal = (column + row) % 8;
+            const int reflected = (column - row + 8) % 8;
+            Vec tint = (column + row) % 2 ? teal : glaze;
+            if (diagonal == 0 || reflected == 0) tint = porcelain;
+            if (row == 0 || row == 7 || (diagonal == 4 && reflected == 4)) tint = amber;
+            if (x % 16 < 2 || y % 16 < 2) tint = ink;
+            const int offset = 4 * (y * width + x);
+            for (int c = 0; c < 3; ++c)
+                pixels[offset + c] = static_cast<unsigned char>(255 * tint[c]);
+            pixels[offset + 3] = 255;
+        }
+    }
+    return context.createTexture(width, height, pixels.data());
+}
+
 GLuint makeBackroomsTexture(Context& context, int kind) {
     constexpr int size=128;
     std::array<unsigned char,size*size*4> pixels{};
@@ -975,12 +1023,12 @@ GLuint makeBackroomsTexture(Context& context, int kind) {
 
 void drawSite(const PlotInfo& plot, Context* context, const InteriorImages& images = {}) {
     const Colliders colliders(context);
-    grounds(plot);
+    grounds(plot, images.paving);
     exhibitionHall(colliders, images);
     printRoom(colliders);
     backrooms(colliders, images);
     ribbonCourt(colliders);
-    CourtyardFountain::drawBasin();
+    CourtyardFountain::drawBasin(images.mosaic);
     constexpr float basinWidth = 2.0f * CourtyardFountain::kOuterRadius;
     colliders.box(CourtyardFountain::kCenter + Vec{0, 0.24f, 0}, {basinWidth, 0.48f, basinWidth});
     mosaicCourt(colliders);
@@ -1001,6 +1049,8 @@ public:
         if (images_.wallpaper) glDeleteTextures(1, &images_.wallpaper);
         if (images_.carpet) glDeleteTextures(1, &images_.carpet);
         if (images_.ceiling) glDeleteTextures(1, &images_.ceiling);
+        if (images_.paving) glDeleteTextures(1, &images_.paving);
+        if (images_.mosaic) glDeleteTextures(1, &images_.mosaic);
         if (images_.mirror) glDeleteTextures(1, &images_.mirror);
     }
 
@@ -1011,9 +1061,12 @@ public:
         images_.wallpaper = makeBackroomsTexture(context,0);
         images_.carpet = makeBackroomsTexture(context,1);
         images_.ceiling = makeBackroomsTexture(context,2);
+        images_.paving = makePaving(context);
+        images_.mosaic = makeMosaic(context);
         images_.mirror = makeMirrorMap(context,images_.lynch);
-        if (!images_.lynch || !images_.wallpaper || !images_.carpet || !images_.ceiling || !images_.mirror)
-            throw std::runtime_error("An interior texture could not be created or loaded");
+        if (!images_.lynch || !images_.wallpaper || !images_.carpet || !images_.ceiling
+            || !images_.mirror || !images_.mosaic || !images_.paving)
+            throw std::runtime_error("A gallery texture could not be created or loaded");
         treeLists_ = glGenLists(3);
         if (treeLists_) compileUncannyTree(treeLists_);
         doorAndFloorLists_ = glGenLists(2);

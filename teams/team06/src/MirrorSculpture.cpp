@@ -9,15 +9,21 @@ namespace {
 constexpr float pi=3.14159265359f;
 constexpr Vec origin{0,2.1f,-6.0f};
 struct Sample { Vec p,n; };
-Sample buildSample(int i,int j) {
+Vec mirrorPoint(int i,int j) {
     const float t=i/48.0f,a=-0.94f*pi+1.92f*pi*t,b=2*pi*(j%8)/8;
     // sin(pi) can round below zero; fractional powers must stay nonnegative.
     const float width=0.008f+0.40f*std::pow(std::max(0.0f,std::sin(pi*t)),0.65f);
     const float thick=0.008f+0.18f*std::sin(pi*t);
     const Vec outward{-std::sin(a),std::cos(a),0};
     const Vec center{1.30f*std::sin(a),1.93f-1.65f*std::cos(a)+0.25f*t,0};
-    return {center+outward*(width*std::cos(b))+Vec{0,0,thick*std::sin(b)},
-            glm::normalize(outward*(std::cos(b)/width)+Vec{0,0,std::sin(b)/thick})};
+    return center+outward*(width*std::cos(b))+Vec{0,0,thick*std::sin(b)};
+}
+
+Sample buildSample(int i,int j) {
+    // Include the changing cross section and the rise of the centreline.
+    const Vec around = mirrorPoint(i,j+1) - mirrorPoint(i,j+7);
+    const Vec along = mirrorPoint(std::min(48,i+1),j) - mirrorPoint(std::max(0,i-1),j);
+    return {mirrorPoint(i,j), glm::normalize(glm::cross(around,along))};
 }
 const Sample& sample(int i,int j) {
     static const auto mesh=[] {
@@ -86,7 +92,7 @@ GLuint makeMirrorMap(citylab::Context& context, GLuint portrait) {
 
 void mirrorSculpture(GLuint texture,const Vec& camera) {
     glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
-    glDisable(GL_LIGHTING);
+    Finish silver(Vec{0.98f}, 104);
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D,texture);
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
@@ -108,11 +114,17 @@ void mirrorSculpture(GLuint texture,const Vec& camera) {
             uv[k]=reflection[indices[k]];
             minimum=std::min(minimum,uv[k].x);maximum=std::max(maximum,uv[k].x);
         }
+        Vec capNormal{0};
+        if (count == 3) {
+            const auto cornerPoint = [&](int k) { return sample(indices[k]/8, indices[k]%8).p; };
+            capNormal = glm::normalize(glm::cross(cornerPoint(1)-cornerPoint(0), cornerPoint(2)-cornerPoint(0)));
+        }
         for(int k=0;k<count;++k) {
             if(maximum-minimum>0.5f && uv[k].x<0.5f) uv[k].x+=1;
             const auto& corner=sample(indices[k]/8,indices[k]%8);
             glTexCoord2f(uv[k].x,uv[k].y);
-            glNormal3f(corner.n.x,corner.n.y,corner.n.z);
+            const Vec n = count == 3 ? capNormal : corner.n;
+            glNormal3f(n.x,n.y,n.z);
             glVertex3f(corner.p.x,corner.p.y,corner.p.z);
         }
     };

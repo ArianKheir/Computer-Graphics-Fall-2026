@@ -135,36 +135,54 @@ void counterform() {
     glPopAttrib();
 }
 
-void basinProfile() {
-    constexpr std::array<glm::vec2, 8> profile{{
-        {2.62f, 0.05f}, {CourtyardFountain::kOuterRadius, 0.13f},
-        {CourtyardFountain::kOuterRadius, 0.38f}, {2.72f, 0.48f},
-        {2.61f, 0.48f}, {2.54f, 0.40f}, {2.54f, 0.19f}, {2.45f, 0.14f},
+void basinProfile(GLuint mosaic) {
+    // A turned ceramic lip. Average the adjacent profile tangents through
+    // the bevels, but keep the underside and the inner floor separate.
+    constexpr float outer = CourtyardFountain::kOuterRadius;
+    constexpr std::array<glm::vec2, 11> profile{{
+        {2.62f, 0.05f}, {2.76f, 0.09f}, {outer, 0.14f}, {outer, 0.36f},
+        {2.78f, 0.43f}, {2.73f, 0.48f}, {2.61f, 0.48f}, {2.56f, 0.45f},
+        {2.54f, 0.40f}, {2.54f, 0.19f}, {2.45f, 0.14f},
     }};
-    constexpr std::array<Vec, 7> finish{ink, teal, bronze, limestone, amber, glaze, teal};
     constexpr int sides = 48;
+    std::array<glm::vec2, profile.size()> normals{};
+    std::array<float, profile.size()> distance{};
+    for (std::size_t i = 1; i < profile.size(); ++i) {
+        const auto step = profile[i] - profile[i - 1];
+        distance[i] = distance[i - 1] + glm::length(step);
+        const auto n = glm::normalize(glm::vec2{step.y, -step.x});
+        normals[i - 1] += n;
+        normals[i] += n;
+    }
+    for (auto& n : normals) n = glm::normalize(n);
 
+    Finish ceramic({0.36f, 0.43f, 0.44f}, 32);
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT);
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, mosaic);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    color({1, 1, 1});
+    const auto emit = [&](std::size_t row, int side) {
+        const float u = static_cast<float>(side) / sides;
+        // Reuse the exact position and normal at the seam, keeping u = 1.
+        const float angle = kTau * (side % sides) / sides;
+        const float c = std::cos(angle), s = std::sin(angle);
+        const auto n = normals[row];
+        glNormal3f(n.x * c, n.y, n.x * s);
+        glTexCoord2f(8 * u, distance[row] / distance.back());
+        glVertex3f(profile[row].x * c, profile[row].y, profile[row].x * s);
+    };
     glBegin(GL_QUADS);
-    for (std::size_t ring = 0; ring + 1 < profile.size(); ++ring) {
-        const auto a = profile[ring];
-        const auto b = profile[ring + 1];
-        const auto normal = glm::normalize(glm::vec2{b.y - a.y, a.x - b.x});
-        const auto emit = [&](glm::vec2 section, int side) {
-            const float angle = kTau * side / sides;
-            const float c = std::cos(angle);
-            const float s = std::sin(angle);
-            glNormal3f(normal.x * c, normal.y, normal.x * s);
-            glVertex3f(section.x * c, section.y, section.x * s);
-        };
+    for (std::size_t row = 0; row + 1 < profile.size(); ++row) {
         for (int side = 0; side < sides; ++side) {
-            color(side % 4 == 0 ? 0.86f * finish[ring] : finish[ring]);
-            emit(a, side);
-            emit(b, side);
-            emit(b, side + 1);
-            emit(a, side + 1);
+            emit(row, side);
+            emit(row + 1, side);
+            emit(row + 1, side + 1);
+            emit(row, side + 1);
         }
     }
     glEnd();
+    glPopAttrib();
 }
 
 }  // namespace
@@ -238,6 +256,7 @@ void CourtyardSculpture::draw() const {
 void CourtyardSculpture::drawGuide() const {
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
     glDisable(GL_LIGHTING);
+    glNormal3f(0, 1, 0);
     constexpr Vec handleTint{0.56f, 0.15f, 0.08f};
     glLineWidth(2.0f);
     color(handleTint);
@@ -261,10 +280,11 @@ void CourtyardSculpture::drawGuide() const {
     glPopAttrib();
 }
 
-void CourtyardFountain::drawBasin() {
+void CourtyardFountain::drawBasin(GLuint mosaic) {
     MatrixFrame basin;
     glTranslatef(kCenter.x, kCenter.y, kCenter.z);
-    basinProfile();
+    basinProfile(mosaic);
+    Finish water({0.85f, 0.91f, 0.96f}, 90);
     medallion(0, kWaterHeight, 0, 2.54f, {0.10f, 0.35f, 0.42f}, 48);
     for (const float radius : {0.88f, 1.43f, 2.04f}) {
         color({0.27f, 0.60f, 0.64f});
@@ -328,8 +348,7 @@ void CourtyardFountain::update(float dt) {
 void CourtyardFountain::draw() const {
     MatrixFrame basin;
     glTranslatef(kCenter.x, kCenter.y, kCenter.z);
-    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-    glDisable(GL_LIGHTING);
+    Finish spray({0.52f, 0.65f, 0.70f}, 60);
     glBegin(GL_QUADS);
     for (const auto& drop : drops_) {
         const float age = drop.age / drop.lifetime;
@@ -337,6 +356,9 @@ void CourtyardFountain::draw() const {
         const Vec tail = drop.position - kStreakSeconds * drop.velocity;
         const Vec bright = glm::mix(Vec{0.86f, 0.98f, 1.0f}, Vec{0.21f, 0.70f, 0.84f}, age);
         for (const Vec axis : {Vec{width, 0, 0}, Vec{0, 0, width}}) {
+            const Vec cross = glm::cross(axis, drop.velocity);
+            const Vec n = glm::dot(cross, cross) > 1e-14f ? glm::normalize(cross) : Vec{0, 1, 0};
+            glNormal3f(n.x, n.y, n.z);
             color(0.68f * bright);
             vertex(tail - 0.45f * axis);
             vertex(tail + 0.45f * axis);
@@ -346,7 +368,6 @@ void CourtyardFountain::draw() const {
         }
     }
     glEnd();
-    glPopAttrib();
 }
 
 }  // namespace team06

@@ -41,7 +41,7 @@ class CourtyardFountain {
 public:
     static constexpr Vec kCenter{9.5f, 0, 40.0f};
     static constexpr float kOuterRadius = 2.8f;
-    static void drawBasin();
+    static void drawBasin(GLuint mosaic);
 
     void reset();
     void update(float dt);

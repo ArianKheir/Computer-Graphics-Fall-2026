@@ -94,6 +94,8 @@ struct InteriorImages {
     GLuint carpet = 0;
     GLuint ceiling = 0;
     GLuint mirror = 0;
+    GLuint mosaic = 0;
+    GLuint paving = 0;
 };
 
 }  // namespace team06
