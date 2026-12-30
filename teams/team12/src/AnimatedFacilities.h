@@ -18,7 +18,7 @@ public:
     void reset();
     void update(const citylab::Frame& frame, bool toggleShutter, bool admit, bool requestVehicle);
     void draw(const StadiumLayout& layout) const;
-    void drawGround(const StadiumLayout& layout) const;
+    void drawGround(const StadiumLayout& layout, GLuint asphaltTexture) const;
     glm::vec3 cartPosition(const StadiumLayout& layout) const;
 
 private:

@@ -5,6 +5,8 @@
 namespace team12 {
 
 struct StadiumShell {
+    GLuint plinthTexture = 0;
+    GLuint cushionTexture = 0;
     Mesh plinth;
     Mesh walls;
     Mesh portalFrames;
@@ -13,7 +15,8 @@ struct StadiumShell {
     Mesh lightPanels;
 };
 
-StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx);
+StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx,
+                             GLuint plinthTexture = 0, GLuint cushionTexture = 0);
 
 class ArchitectureLists {
 public:

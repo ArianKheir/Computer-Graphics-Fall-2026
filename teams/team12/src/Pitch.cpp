@@ -205,16 +205,20 @@ PitchScene makePitch(const StadiumLayout& layout) {
                 2.5f, {left / 4.0f, -z / 4.0f}, {2.0f * x / stripes / 4.0f, z / 2.0f});
     }
     // Continue the turf under the goal stays, inside the shared clearance envelope.
+    const auto runoff = [&](float left, float right, float bottom, float top) {
+        addGrid(scene.runoff, {left,0,top}, {right-left,0,0}, {0,0,bottom-top},
+                3.0f, {left/4.0f,-top/4.0f}, {(right-left)/4.0f,(top-bottom)/4.0f});
+    };
     const float endRunoff = layout.goalClearance.x * 0.88f;
-    rectangle(scene.runoff, -x - endRunoff, -x, -z, z, 0.0f);
-    rectangle(scene.runoff, x, x + endRunoff, -z, z, 0.0f);
-    rectangle(scene.runoff, -x, x, -z - layout.sidelineClearance, -z, 0.0f);
-    rectangle(scene.runoff, -x, x, z, z + layout.sidelineClearance, 0.0f);
+    runoff(-x - endRunoff, -x, -z, z);
+    runoff(x, x + endRunoff, -z, z);
+    runoff(-x, x, -z - layout.sidelineClearance, -z);
+    runoff(-x, x, z, z + layout.sidelineClearance);
     for (const float sign : {-1.0f, 1.0f}) {
         const float center = sign * dugoutOffset;
-        rectangle(scene.runoff, (center - technicalHalfLength - 0.15f) * scale,
+        runoff((center - technicalHalfLength - 0.15f) * scale,
                   (center + technicalHalfLength + 0.15f) * scale,
-                  -z - layout.sidelineClearance - 1.4f * scale, -z - layout.sidelineClearance, 0.0f);
+                  -z - layout.sidelineClearance - 1.4f * scale, -z - layout.sidelineClearance);
     }
     auto& marks = scene.markings;
     for (const float side : {-z, z}) alongField(marks, side, -x, x);
@@ -262,7 +266,7 @@ void applyPitchTransform(const StadiumLayout& layout) {
 void drawPitch(const StadiumLayout& layout, const PitchScene& scene, GLuint turf) {
     const ScopedMatrix pitchFrame;
     applyPitchTransform(layout);
-    drawMesh(scene.runoff, {0.13f, 0.34f, 0.16f});
+    drawTexturedMesh(scene.runoff, {0.13f, 0.34f, 0.16f}, turf, {.87f,.88f,.87f});
     drawTexturedMesh(scene.grass[0], {0.15f, 0.44f, 0.19f}, turf);
     drawTexturedMesh(scene.grass[1], {0.11f, 0.37f, 0.15f}, turf, {0.82f, 0.85f, 0.82f});
     drawMesh(scene.markings, white);

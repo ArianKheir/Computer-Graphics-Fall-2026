@@ -59,7 +59,7 @@ constexpr glm::vec3 operationsDoorPivot{-5.12f, 0.0f, 3.78f};
 constexpr float operationsDoorAngle = 65.0f;
 constexpr float operationsDoorWidth = 1.84f;
 
-void drawBuildingWall(const SolidBox& wall, float scale, GLuint texture) {
+void drawBuildingWall(const SolidBox& wall, float scale, GLuint texture, float frontSpacing = 100.0f) {
     const auto lo = wall.center - wall.size * 0.5f;
     const auto hi = wall.center + wall.size * 0.5f;
     const glm::vec3 vertical{0, wall.size.y, 0};
@@ -69,13 +69,12 @@ void drawBuildingWall(const SolidBox& wall, float scale, GLuint texture) {
     const float repeats = scale / 3.0f;
     const glm::vec2 wallUV = glm::vec2{wall.size.x, wall.size.y} * repeats;
     Mesh mesh;
-    addGrid(mesh, {lo.x, lo.y, hi.z}, acrossX, vertical, spacing, {}, wallUV);
+    addGrid(mesh, {lo.x, lo.y, hi.z}, acrossX, vertical, frontSpacing, {}, wallUV);
     addGrid(mesh, {hi.x, lo.y, lo.z}, -acrossX, vertical, spacing, {}, wallUV);
     const glm::vec2 sideUV{wall.size.z * repeats, wall.size.y * repeats};
     addGrid(mesh, lo, acrossZ, vertical, spacing, {}, sideUV);
     addGrid(mesh, {hi.x, lo.y, hi.z}, -acrossZ, vertical, spacing, {}, sideUV);
     addQuad(mesh, {lo.x, hi.y, hi.z}, hi, {hi.x, hi.y, lo.z}, {lo.x, hi.y, lo.z});
-    addQuad(mesh, lo, {hi.x, lo.y, lo.z}, {hi.x, lo.y, hi.z}, {lo.x, lo.y, hi.z});
     drawTexturedMesh(mesh, wall.color, texture);
 }
 
@@ -136,7 +135,7 @@ void drawClerestories(float halfWidth, float halfDepth, float height, bool ticke
     }
 }
 
-void drawTicketOffice(const Footprint& office, GLuint sign) {
+void drawTicketOffice(const Footprint& office, GLuint sign, GLuint wood) {
     const ScopedMatrix booth;
     glTranslatef(office.center.x, 0.0f, office.center.y);
     glRotatef(ticketOfficeYaw, 0.0f, 1.0f, 0.0f);
@@ -162,7 +161,7 @@ void drawTicketOffice(const Footprint& office, GLuint sign) {
         drawBox({x-.49f,1.87f,1.621f}, {.77f,.04f,.012f}, glassHighlight);
         drawWayfinding(sign, x < 0 ? Wayfinding::TicketOne : Wayfinding::TicketTwo,
                        {x,2.24f,1.72f}, 1.44f,.24f);
-        drawBox({x,0.99f,1.69f}, {2.13f,0.12f,0.42f}, palette::facadeWhite);
+        drawTexturedBox({x,0.99f,1.69f}, {2.13f,0.12f,0.42f}, palette::facadeWhite, wood, 1.6f);
     }
     drawBox({0,1.29f,-1.72f}, {1.17f,2.22f,0.10f}, palette::steel);
     drawBox({0,1.26f,-1.78f}, {1.00f,2.10f,0.04f}, palette::facadeRed);
@@ -443,12 +442,12 @@ void drawFanShop(const Footprint& shop, GLuint signs, const StadiumTextures& tex
     }
     drawBox({0, 3.95f, 0}, {16.4f, 0.30f, 10.4f}, palette::steel);
     drawSheetRoof({0, 4.15f, 0}, {16.4f, 0.12f, 10.4f}, scale, textures.roof);
-    drawBox({0, 3.50f, 4.92f}, {16, 0.78f, 0.42f}, palette::facadeRed);
+    drawBuildingWall({{0,3.50f,4.92f},{16,.78f,.42f},palette::facadeRed}, scale, 0, 1.5f/scale);
     drawWayfinding(signs,Wayfinding::FanShop,{0,3.52f,5.144f},6.6f,.63f);
     drawBox({0, 3.03f, 5.14f}, {16.4f, 0.16f, 0.84f}, palette::facadeWhite);
 
     for (const float x : {-4.65f, 4.65f}) {
-        drawBox({x, 0.54f, 4.87f}, {6.70f, 0.85f, 0.26f}, palette::facadeRed);
+        drawBuildingWall({{x,.54f,4.87f},{6.70f,.85f,.26f},palette::facadeRed}, scale, 0, 1.5f/scale);
         drawBox({x, 1.08f, 4.75f}, {6.70f, 0.12f, 0.50f}, palette::facadeWhite);
     }
     for (const float x : {-7.88f, -1.42f, 1.42f, 7.88f}) {
@@ -637,13 +636,13 @@ void drawParkingCurb(const std::array<glm::vec2,N>& edge) {
     drawMesh(face,{.48f,.49f,.47f});
 }
 
-void drawParkingPavement(const Footprint& parking) {
+void drawParkingPavement(const Footprint& parking, GLuint asphalt) {
     const ScopedMatrix frame;
     const float scale = parking.size.x/20.0f;
     glTranslatef(parking.center.x,0,parking.center.y);
     glScalef(scale,1,scale);
 
-    drawPaving({{0,0},{20,18}},asphaltHeight,parkingAsphalt);
+    drawTiledGround({{0,0},{20,18}},asphaltHeight,parkingAsphalt,asphalt,4.0f);
     drawPaving({{-11,0},{2,3.2f}},asphaltHeight,palette::paving);
     drawParkingCurb(std::array<glm::vec2,4>{{{-10,-1.6f},{-10,-9},{10,-9},{10,-3}}});
     drawParkingCurb(std::array<glm::vec2,4>{{{10,3},{10,9},{-10,9},{-10,1.6f}}});
@@ -651,16 +650,16 @@ void drawParkingPavement(const Footprint& parking) {
 
 // The city hedge opens only at the front gate. Reserve its left four metres
 // for pedestrians and sweep two three-metre lanes around the shop.
-void drawAccessRoad(GLuint signs, float scale) {
+void drawAccessRoad(GLuint signs, float scale, GLuint asphalt) {
     const ScopedMatrix road;
     glScalef(scale,1,scale);
-    const auto strip = [](float x,float z,float w,float d) {
-        drawPaving({{x,z},{w,d}},asphaltHeight,parkingAsphalt);
+    const auto strip = [asphalt](float x,float z,float w,float d) {
+        drawTiledGround({{x,z},{w,d}},asphaltHeight,parkingAsphalt,asphalt,4.0f);
     };
     strip(2,49.5f,6,1);
     strip(37.5f,43,59,6);
     strip(74,10,6,52);
-    const auto bend = [](glm::vec2 center,float radius,float start) {
+    const auto bend = [asphalt](glm::vec2 center,float radius,float start) {
         std::array<glm::vec2,13> outer{},inner{};
         Mesh surface;
         const auto at = [](glm::vec2 p) { return glm::vec3{p.x,asphaltHeight,p.y}; };
@@ -670,7 +669,8 @@ void drawAccessRoad(GLuint signs, float scale) {
             inner[12-i] = center + ovalPoint(glm::vec2{radius-3},a);
             if (i) addQuad(surface,at(outer[i-1]),at(inner[13-i]),at(inner[12-i]),at(outer[i]));
         }
-        drawMesh(surface,parkingAsphalt);
+        mapGroundUv(surface, 4.0f);
+        drawTexturedMesh(surface,parkingAsphalt,asphalt);
         drawParkingCurb(outer);
         drawParkingCurb(inner);
     };
@@ -722,14 +722,14 @@ void drawAccessRoad(GLuint signs, float scale) {
     marker(69.25f,-16.f,-135,Wayfinding::Exit);
 }
 
-void drawParkingGround(const Footprint& parking, GLuint signs) {
+void drawParkingGround(const Footprint& parking, GLuint signs, GLuint asphalt) {
     const float scale = parking.size.x / 20.0f;
     const auto local = [&](float x, float z) { return parking.center+glm::vec2{x,z}*scale; };
     const auto mark = [&](float x, float z, float w, float d, glm::vec3 paint = white) {
         drawPaving({local(x,z),glm::vec2{w,d}*scale},.142f,paint);
     };
 
-    drawParkingPavement(parking);
+    drawParkingPavement(parking, asphalt);
     for (int row : {-1,1}) {
         for (int i = 0; i <= 6; ++i) mark(-8.4f+3*i,6.0f*row,.105f,5.1f);
         mark(.6f,8.52f*row,18.0f,.11f);
@@ -937,9 +937,9 @@ StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& 
             makeEntranceCanopy(layout.entrancePortal.size)};
 }
 
-void drawFacilitiesGround(const StadiumLayout& layout, const StadiumFacilities& facilities) {
-    drawParkingGround(layout.parking, facilities.wayfinding);
-    drawAccessRoad(facilities.wayfinding, layout.outerSize.x / 112.0f);
+void drawFacilitiesGround(const StadiumLayout& layout, const StadiumFacilities& facilities, GLuint asphalt) {
+    drawParkingGround(layout.parking, facilities.wayfinding, asphalt);
+    drawAccessRoad(facilities.wayfinding, layout.outerSize.x / 112.0f, asphalt);
 }
 
 void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facilities,
@@ -947,8 +947,8 @@ void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facili
     drawParking(layout.parking, facilities.wayfinding);
     drawOperationsCenter(layout.operationsCenter, textures);
     drawFanShop(layout.fanShop, facilities.wayfinding, textures);
-    drawTicketOffice(layout.ticketOffice, facilities.wayfinding);
-    drawPlaza(layout, facilities.wayfinding, facilities.entranceCanopy, textures.cloth);
+    drawTicketOffice(layout.ticketOffice, facilities.wayfinding, textures.wood);
+    drawPlaza(layout, facilities.wayfinding, facilities.entranceCanopy, textures.cloth, textures.wood);
     for (const auto& gate : layout.turnstiles) {
         drawWayfinding(facilities.wayfinding,Wayfinding::Validate,
                        {gate.x,.827f,gate.y+.242f},.286f,.16f);
@@ -1020,7 +1020,7 @@ void drawFacilityLights(const StadiumLayout& layout, float night) {
     }
 }
 
-void drawPlayerTunnel(const StadiumLayout& layout) {
+void drawPlayerTunnel(const StadiumLayout& layout, GLuint concrete) {
     const auto& tunnel = layout.playerTunnel;
     const float scale = layout.outerSize.x / 112.0f;
     const float wallThickness = 0.22f * scale;
@@ -1035,7 +1035,7 @@ void drawPlayerTunnel(const StadiumLayout& layout) {
     for (float side : {-1.0f, 1.0f}) {
         const float edge = tunnel.center.y + side * tunnel.size.y * 0.5f;
         const float wallZ = edge + side * wallThickness * 0.5f;
-        drawBox({roofX, 1.46f, wallZ}, {roofLength, 2.92f, wallThickness}, palette::concrete);
+        drawTexturedBox({roofX, 1.46f, wallZ}, {roofLength, 2.92f, wallThickness}, palette::concrete, concrete, 3.0f);
         drawBox({thresholdX + 1.4f * scale, 0.63f, wallZ}, {2.80f * scale, 1.26f, wallThickness},
                 palette::steel);
         drawBox({tunnel.center.x, 0.99f, edge}, {tunnel.size.x, 0.14f, 0.025f}, palette::facadeRed);

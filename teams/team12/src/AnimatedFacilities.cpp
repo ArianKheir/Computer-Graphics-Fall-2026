@@ -1,3 +1,4 @@
+#include "Textures.h"
 #include "AnimatedFacilities.h"
 #include "Plaza.h"
 
@@ -297,8 +298,8 @@ void AnimatedFacilities::update(const citylab::Frame& frame, bool toggleShutter,
     }
 }
 
-void AnimatedFacilities::drawGround(const StadiumLayout& layout) const {
-    drawPad(layout.serviceLane, laneHeight, asphalt);
+void AnimatedFacilities::drawGround(const StadiumLayout& layout, GLuint asphaltTexture) const {
+    drawTiledGround(layout.serviceLane, laneHeight, asphalt, asphaltTexture, 4.0f);
 
     const ScopedMatrix lane;
     const float laneScale = layout.serviceLane.size.x / serviceLaneSize.x;

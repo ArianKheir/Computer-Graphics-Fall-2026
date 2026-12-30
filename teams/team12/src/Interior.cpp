@@ -1,3 +1,4 @@
+#include "Textures.h"
 #include "Interior.h"
 
 #include <algorithm>
@@ -33,41 +34,6 @@ template<class Point>
 void patch(Mesh& mesh, const Point& point, float left, float right, float bottom, float top, float depth) {
     addQuad(mesh, point(left, bottom, depth), point(right, bottom, depth),
             point(right, top, depth), point(left, top, depth));
-}
-
-template<class Point>
-void lettering(Mesh& mesh, const Point& point, std::string_view text,
-               float width, float height, float middle, float depth) {
-    const float pixel = width / (6 * text.size() - 1);
-    const float rowHeight = height / 7.0f;
-    float cursor = -width * 0.5f;
-    for (const char letter : text) {
-        auto rows = stadiumGlyph(letter);
-        for (int y = 0; y < 7; ++y) {
-            for (int x = 0; x < 5; ++x) {
-                const unsigned bit = 16u >> x;
-                if (!(rows[y] & bit)) continue;
-                int right = x;
-                while (right + 1 < 5 && (rows[y] & (16u >> (right + 1)))) ++right;
-                unsigned mask = 0;
-                for (int col = x; col <= right; ++col) mask |= 16u >> col;
-                int bottom = y;
-                while (bottom + 1 < 7 && (rows[bottom + 1] & mask) == mask) ++bottom;
-                int vertical = y;
-                while (vertical + 1 < 7 && (rows[vertical + 1] & bit)) ++vertical;
-                if (vertical - y + 1 > (bottom - y + 1) * (right - x + 1)) {
-                    right = x;
-                    bottom = vertical;
-                    mask = bit;
-                }
-                for (int row = y; row <= bottom; ++row) rows[row] &= ~mask;
-                const float topY = middle + height * 0.5f;
-                patch(mesh, point, cursor + x * pixel, cursor + (right + 1) * pixel,
-                      topY - (bottom + 1) * rowHeight, topY - y * rowHeight, depth);
-            }
-        }
-        cursor += 6 * pixel;
-    }
 }
 
 void addPitchBoards(StadiumInterior& interior, const StadiumLayout& layout) {
@@ -118,11 +84,11 @@ void addPitchBoards(StadiumInterior& interior, const StadiumLayout& layout) {
             patch(text, point, a+.35f, b-.35f, .21f, .27f, .022f);
             patch(text, point, a+.35f, b-.35f, .57f, .63f, .022f);
         } else {
-            lettering(text, point, run.advert.text, .58f * run.advert.text.size(), .50f, .44f, .022f);
+            addAdvertText(text, point, run.advert.text, .58f * run.advert.text.size(), .50f, .44f, .022f);
         }
-        lettering(goal, point, "TOR!", 2.5f, .52f, .44f, .023f);
+        addAdvertText(goal, point, "TOR!", 2.5f, .52f, .44f, .023f);
         interior.boards.push_back({std::move(frame), std::move(screens), std::move(text),
-                                   std::move(goal), run.advert.background});
+                                   std::move(goal), run.advert.background, !run.advert.text.empty()});
     }
 }
 
@@ -149,8 +115,8 @@ void addRibbons(StadiumInterior& interior, glm::vec2 outer) {
                         point(a+.008f,7.75f,-1.25f), point(a,7.75f,-1.25f));
             }
         }
-        lettering(text, point, ribbon.advert.text, .017f*ribbon.advert.text.size(), .45f, 7.48f, .068f);
-        lettering(goal, point, "GOAL!", .108f, .48f, 7.48f, .077f);
+        addAdvertText(text, point, ribbon.advert.text, .017f*ribbon.advert.text.size(), .45f, 7.48f, .068f);
+        addAdvertText(goal, point, "GOAL!", .108f, .48f, 7.48f, .077f);
         interior.boards.push_back({std::move(frame), std::move(screens), std::move(text),
                                    std::move(goal), ribbon.advert.background});
     }
@@ -217,7 +183,7 @@ void addFabric(std::vector<InteriorSurface>& surfaces, glm::vec2 outer, const Fa
     }
     if (!design.text.empty()) {
         const float width = design.width * .84f;
-        lettering(ink, point, design.text, width,
+        addAdvertText(ink, point, design.text, width,
                   std::min(design.height * .52f, 1.4f * width / design.text.size()),
                   -design.height * .50f, .085f);
     }
@@ -242,7 +208,7 @@ void addFabric(std::vector<InteriorSurface>& surfaces, glm::vec2 outer, const Fa
     const auto base = design.pattern == FabricPattern::Diamonds ? blue : (flag ? red : deepRed);
     surfaces.push_back({std::move(primary), base});
     surfaces.push_back({std::move(alternate), white});
-    surfaces.push_back({std::move(ink), white});
+    surfaces.push_back({std::move(ink), white, true});
     surfaces.push_back({std::move(mounts), palette::steel});
 }
 
@@ -271,8 +237,9 @@ void addSupporterDecor(StadiumInterior& interior, glm::vec2 outer) {
 
 }  // namespace
 
-StadiumInterior makeStadiumInterior(const StadiumLayout& layout) {
+StadiumInterior makeStadiumInterior(const StadiumLayout& layout, GLuint advertAtlas) {
     StadiumInterior interior;
+    interior.advertAtlas = advertAtlas;
     addPitchBoards(interior, layout);
     addRibbons(interior, layout.outerSize * 0.5f);
     addSupporterDecor(interior, layout.outerSize * 0.5f);
@@ -282,7 +249,10 @@ StadiumInterior makeStadiumInterior(const StadiumLayout& layout) {
 void drawStadiumInterior(const StadiumInterior& interior) {
     for (const auto& board : interior.boards) drawMesh(board.frame, graphite);
     for (const auto* group : {&interior.banners,&interior.flags}) {
-        for (const auto& surface : *group) drawMesh(surface.mesh,surface.color);
+        for (const auto& surface : *group) {
+            if (surface.lettering) drawAdvert(surface.mesh, interior.advertAtlas, surface.color);
+            else drawMesh(surface.mesh, surface.color);
+        }
     }
 }
 
@@ -296,7 +266,8 @@ void drawInteriorLeds(const StadiumInterior& interior, const StadiumCelebration&
         drawMesh(board.screens[0],glm::mix(board.color,color,celebration.strength()));
         const auto stripe = glm::mix(color,white,.28f+.24f*pulse);
         drawMesh(board.screens[1],glm::mix(board.color,stripe,celebration.strength()));
-        drawMesh(celebration.active() ? board.goalText : board.normalText,white);
+        drawAdvert(celebration.active() ? board.goalText : board.normalText, interior.advertAtlas,
+                   white, celebration.active() || board.normalTextured);
         ++index;
     }
     glPopAttrib();

@@ -132,7 +132,16 @@ GLuint makeWayfinding(citylab::Context& ctx) {
             }
         }
     }
-    return ctx.createTexture(signWidth, atlasHeight, pixels.data(), {false, false, true});
+    // Expand the horizontal glyph pixels to preserve their proportions on wide signs.
+    constexpr int horizontalScale = 4;
+    std::vector<unsigned char> wide(signWidth * horizontalScale * atlasHeight * 4);
+    for (int y = 0; y < atlasHeight; ++y) for (int x = 0; x < signWidth; ++x) {
+        for (int i = 0; i < horizontalScale; ++i) {
+            std::copy_n(pixels.data() + (y*signWidth+x)*4, 4,
+                        wide.data() + (y*signWidth*horizontalScale+x*horizontalScale+i)*4);
+        }
+    }
+    return ctx.createTexture(signWidth * horizontalScale, atlasHeight, wide.data(), {false, false, true});
 }
 
 void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float width, float height) {
@@ -169,11 +178,11 @@ void drawPaving(Footprint area, float height, glm::vec3 paint) {
     glEnd();
 }
 
-void drawPlazaBench() {
+void drawPlazaBench(GLuint wood) {
     const ScopedMaterial finish{semiGloss};
     drawBox({0,.47f,0}, {1.78f,.085f,.47f}, {.25f,.17f,.12f});
     drawBox({0,.82f,-.23f}, {1.76f,.26f,.075f}, {.30f,.20f,.13f});
-    drawBox({0,.94f,-.23f}, {1.75f,.045f,.084f}, deepRed);
+    drawTexturedBox({0,.94f,-.23f}, {1.75f,.045f,.084f}, deepRed, wood, 1.6f);
     for (float side : {-1.0f,1.0f}) {
         drawBox({side*.69f,.22f,0}, {.095f,.44f,.42f}, graphite);
         drawBox({side*.69f,.62f,-.23f}, {.086f,.64f,.08f}, metal);
@@ -208,7 +217,7 @@ void registerPlaza(const StadiumLayout& layout, citylab::Context& ctx) {
     fixtureCollider(ctx, layout.directory, {1.32f,.27f}, 2.64f);
 }
 
-void drawPlaza(const StadiumLayout& layout, GLuint texture, const Canopy& canopy, GLuint cloth) {
+void drawPlaza(const StadiumLayout& layout, GLuint texture, const Canopy& canopy, GLuint cloth, GLuint wood) {
     drawPortal(layout, texture, canopy, cloth);
     const auto path = layout.paths[0];
     const float width = path.size.x;
@@ -234,7 +243,7 @@ void drawPlaza(const StadiumLayout& layout, GLuint texture, const Canopy& canopy
         translateTo(waitingBench(layout,side));
         glTranslatef(0,.122f,0);
         glRotatef(180,0,1,0);
-        drawPlazaBench();
+        drawPlazaBench(wood);
         glTranslatef(-side*1.45f,0,0);
         drawPlazaPlanter();
     }

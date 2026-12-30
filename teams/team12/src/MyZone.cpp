@@ -25,9 +25,9 @@ public:
         layout_ = makeStadiumLayout(ctx.plot());
         textures_ = makeStadiumTextures(ctx);
         pitch_ = makePitch(layout_);
-        shell_ = makeStadiumShell(layout_, ctx);
-        roof_ = makeStadiumRoof(layout_, ctx);
-        interior_ = makeStadiumInterior(layout_);
+        shell_ = makeStadiumShell(layout_, ctx, textures_.concrete, textures_.cushions);
+        roof_ = makeStadiumRoof(layout_, ctx, textures_.adverts, textures_.membrane);
+        interior_ = makeStadiumInterior(layout_, textures_.adverts);
         bowl_ = makeSeatingBowl(layout_, ctx);
         grounds_ = makeGrounds(layout_, ctx);
         facilities_ = makeFacilities(layout_, ctx);
@@ -143,12 +143,12 @@ private:
 
     void drawPavement() const {
         drawLandscapeGround(layout_, grounds_, textures_.paving);
-        drawFacilitiesGround(layout_, facilities_);
-        animatedFacilities_.drawGround(layout_);
+        drawFacilitiesGround(layout_, facilities_, textures_.asphalt);
+        animatedFacilities_.drawGround(layout_, textures_.asphalt);
     }
 
     void drawGrounds() const {
-        drawLandscape(layout_, grounds_);
+        drawLandscape(layout_, grounds_, textures_.wood);
         drawFacilities(layout_, facilities_, textures_);
     }
 
@@ -174,7 +174,7 @@ private:
 
     void drawInterior() const {
         drawStadiumInterior(interior_);
-        drawPlayerTunnel(layout_);
+        drawPlayerTunnel(layout_, textures_.concrete);
     }
 
     StadiumLayout layout_{};

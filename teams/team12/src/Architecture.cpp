@@ -1,4 +1,6 @@
 #include "Architecture.h"
+#include "Materials.h"
+#include "Textures.h"
 
 #include <algorithm>
 #include <cmath>
@@ -33,9 +35,12 @@ void addCushion(Mesh& mesh, glm::vec2 center, glm::vec2 tangent, glm::vec2 outwa
         point(0.0f, halfHeight, 0.04f), point(-halfWidth, 0.0f, 0.04f),
         point(0.0f, -halfHeight, 0.04f)};
     const auto bulge = point(0.0f, 0.0f, 0.54f);
+    constexpr glm::vec2 uv[]{{1,.5f},{.5f,1},{0,.5f},{.5f,0}};
     for (int i = 0; i < 4; ++i) {
         const int next = (i + 1) % 4;
-        addTriangle(mesh, front[i], front[next], bulge);
+        const auto normal = glm::normalize(glm::cross(front[next]-front[i], bulge-front[i]));
+        addSmoothTriangle(mesh, {front[i],normal,uv[i]}, {front[next],normal,uv[next]},
+                          {bulge,normal,{.5f,.5f}});
     }
     // Close the hidden rear with a flat cap, retaining the original front facets.
     addQuad(mesh, front[3], front[2], front[1], front[0]);
@@ -43,8 +48,10 @@ void addCushion(Mesh& mesh, glm::vec2 center, glm::vec2 tangent, glm::vec2 outwa
 
 }  // namespace
 
-StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx) {
+StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx, GLuint plinthTexture, GLuint cushionTexture) {
     StadiumShell shell;
+    shell.plinthTexture = plinthTexture;
+    shell.cushionTexture = cushionTexture;
     const auto radii = layout.outerSize * 0.5f;
     const auto facade = radii - glm::vec2{facadeInset};
     const float bay = fullTurn / facadeBays;
@@ -82,6 +89,15 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
             const auto lo = origin + glm::min(p, q) - glm::vec2{0.20f};
             const auto hi = origin + glm::max(p, q) + glm::vec2{0.20f};
             ctx.addCollider({lo.x, 0.0f, lo.y}, {hi.x, lowerWallHeight, hi.y});
+        }
+    }
+
+    for (auto& triangle : shell.plinth) {
+        const auto angle = [](glm::vec3 p) { return std::atan2(p.z, p.x); };
+        const float origin = angle(triangle.vertices.front().position);
+        for (auto& vertex : triangle.vertices) {
+            const float along = origin + std::remainder(angle(vertex.position) - origin, fullTurn);
+            vertex.uv = {along * radii.x / 3.0f, vertex.position.y / 3.0f};
         }
     }
 
@@ -128,7 +144,7 @@ namespace {
 
 void drawShellBase(const StadiumShell& shell) {
     drawMesh(shell.walls, palette::steel);
-    drawMesh(shell.plinth, palette::concrete);
+    drawTexturedMesh(shell.plinth, palette::concrete, shell.plinthTexture);
     drawMesh(shell.portalFrames, {0.74f, 0.74f, 0.75f});
 }
 
@@ -150,13 +166,13 @@ void ArchitectureLists::compile(const StadiumShell& shell) {
     base_.compile([&] { drawShellBase(shell); });
     for (std::size_t i = 0; i < panelMaterials.size(); ++i) {
         const auto& panel = panelMaterials[i];
-        panels_[i].compile([&] { drawMesh(shell.*panel.mesh, panel.paint); });
+        panels_[i].compile([&] { drawTexturedMesh(shell.*panel.mesh, panel.paint, shell.cushionTexture, panel.paint); });
     }
 }
 
 void ArchitectureLists::draw(const StadiumShell& shell, float nightLight, float celebration, float pulse) const {
     base_.draw([&] { drawShellBase(shell); });
-    glPushAttrib(GL_LIGHTING_BIT);
+    const ScopedMaterial finish{semiGloss};
     for (std::size_t i = 0; i < panelMaterials.size(); ++i) {
         const auto& panel = panelMaterials[i];
         const auto red = glm::vec3{.93f,.02f,.10f};
@@ -165,9 +181,8 @@ void ArchitectureLists::draw(const StadiumShell& shell, float nightLight, float 
         const auto glow = glm::mix(panel.glow*nightLight,flash,celebration);
         const GLfloat emission[] = {glow.r,glow.g,glow.b,1};
         glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emission);
-        panels_[i].draw([&] { drawMesh(shell.*panel.mesh, panel.paint); });
+        panels_[i].draw([&] { drawTexturedMesh(shell.*panel.mesh, panel.paint, shell.cushionTexture, panel.paint); });
     }
-    glPopAttrib();
 }
 
 }  // namespace team12

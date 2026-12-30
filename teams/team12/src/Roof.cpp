@@ -1,3 +1,4 @@
+#include "Textures.h"
 #include "Lighting.h"
 #include "Materials.h"
 #include "Roof.h"
@@ -51,39 +52,6 @@ void addWallStrip(Mesh& mesh, glm::vec2 radii, float a, float b, float low, floa
     addQuad(mesh, {p.x, low, p.y}, {q.x, low, q.y}, {q.x, high, q.y}, {p.x, high, p.y});
 }
 
-void addWallText(Mesh& mesh, glm::vec2 print, float center, std::string_view words,
-                 float topY, float pixelAngle, float pixelHeight) {
-    float cursor = center - (words.size() * 6 - 1) * pixelAngle * 0.5f;
-    for (const char letter : words) {
-        for (const auto& glyph : glyphs) {
-            if (glyph.letter != letter) continue;
-            auto rows = glyph.rows;
-            for (int row = 0; row < 7; ++row) {
-                const float top = topY - row * pixelHeight;
-                const auto painted = [&](int column) { return (rows[row] & (16u >> column)) != 0; };
-                for (int column = 0; column < 5;) {
-                    if (!painted(column)) {
-                        ++column;
-                        continue;
-                    }
-                    const int start = column++;
-                    while (column < 5 && painted(column)) ++column;
-                    unsigned mask = 0;
-                    for (int x = start; x < column; ++x) mask |= 16u >> x;
-                    int end = row + 1;
-                    while (end < 7 && (rows[end] & mask) == mask) {
-                        rows[end] &= ~mask;
-                        ++end;
-                    }
-                    addWallStrip(mesh, print, cursor + start * pixelAngle,
-                                 cursor + column * pixelAngle, topY - end * pixelHeight, top);
-                }
-            }
-        }
-        cursor += 6.0f * pixelAngle;
-    }
-}
-
 void addBanner(StadiumRoof& roof, glm::vec2 outer, float center, std::string_view words) {
     constexpr float halfAngle = 0.47f;
     constexpr int segments = 16;
@@ -96,7 +64,11 @@ void addBanner(StadiumRoof& roof, glm::vec2 outer, float center, std::string_vie
         addWallStrip(roof.lettering, print, a, b, 8.30f, 8.43f);
         addWallStrip(roof.lettering, print, a, b, 13.67f, 13.80f);
     }
-    addWallText(roof.lettering, print, center, words, 12.96f, 0.012f, 0.55f);
+    const auto point = [&](float u, float y, float) {
+        const auto pos = ovalPoint(print, center + u);
+        return glm::vec3{pos.x, y, pos.y};
+    };
+    addAdvertText(roof.bannerWords, point, words, (words.size()*6-1)*.012f, 3.85f, 11.035f, 0);
 }
 
 constexpr std::string_view homeName = "FC BAYERN";
@@ -338,8 +310,10 @@ void drawScoreboardContent(const StadiumRoof& roof, const ScoreText& score, cons
     glPopAttrib();
 }
 
-StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx) {
+StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx, GLuint advertAtlas, GLuint membraneTexture) {
     StadiumRoof roof;
+    roof.advertAtlas = advertAtlas;
+    roof.membraneTexture = membraneTexture;
     roof.scoreFont = makeScoreFont(ctx);
     constexpr int roofSlices = 48;
     constexpr float fullTurn = glm::two_pi<float>();
@@ -368,7 +342,11 @@ StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx) 
         for (int edge = 0; edge < static_cast<int>(a.size()); ++edge) {
             const int next = (edge + 1) % static_cast<int>(a.size());
             auto& mesh = edge == 2 || edge == 5 ? roof.fascia : (edge == 1 || edge == 3 ? roof.liner : roof.membrane);
-            addQuad(mesh, a[edge], a[next], b[next], b[edge]);
+            const auto n = glm::normalize(glm::cross(a[next] - a[edge], b[edge] - a[edge]));
+            const SurfaceVertex x{a[edge],n,{0,0}}, y{a[next],n,{0,1}},
+                                z{b[next],n,{1,1}}, w{b[edge],n,{1,0}};
+            addSmoothTriangle(mesh,x,y,z);
+            addSmoothTriangle(mesh,x,z,w);
         }
         a = b;
     }
@@ -424,8 +402,8 @@ StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx) 
 }
 
 void drawStadiumRoof(const StadiumRoof& roof) {
-    drawMesh(roof.membrane, {0.78f, 0.80f, 0.83f});
-    drawMesh(roof.liner, {0.88f, 0.91f, 0.93f});
+    drawTexturedMesh(roof.membrane, {0.78f, 0.80f, 0.83f}, roof.membraneTexture);
+    drawTexturedMesh(roof.liner, {0.88f, 0.91f, 0.93f}, roof.membraneTexture);
     drawMesh(roof.fascia, palette::steel);
     drawMesh(roof.trusses, {0.50f, 0.54f, 0.59f});
     drawMesh(roof.roofRing, palette::steel);
@@ -459,7 +437,7 @@ void RoofSignLists::compile(const StadiumRoof& roof) {
     floodlightLenses_.compile([&] { drawMesh(roof.floodlightLenses, {0.74f, 0.80f, 0.88f}); });
     lampFaces_.compile([&] { drawBannerLampFaces(roof); });
     banners_.compile([&] { drawMesh(roof.banners, bannerPaint); });
-    lettering_.compile([&] { drawMesh(roof.lettering, letteringPaint); });
+    lettering_.compile([&] { drawMesh(roof.lettering, letteringPaint); drawAdvert(roof.bannerWords, roof.advertAtlas, letteringPaint); });
     scoreboard_.compile([&] { drawScoreboard(roof); });
 }
 
@@ -492,7 +470,7 @@ void RoofSignLists::draw(const StadiumRoof& roof, float nightLight,
     banners_.draw([&] { drawMesh(roof.banners, bannerPaint); });
     const GLfloat whiteGlow[]{0.39f * nightLight, 0.37f * nightLight, 0.33f * nightLight, 1.0f};
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, whiteGlow);
-    lettering_.draw([&] { drawMesh(roof.lettering, letteringPaint); });
+    lettering_.draw([&] { drawMesh(roof.lettering, letteringPaint); drawAdvert(roof.bannerWords, roof.advertAtlas, letteringPaint); });
     glPopAttrib();
     scoreboard_.draw([&] { drawScoreboard(roof); });
 }

@@ -218,7 +218,8 @@ void drawBollard() {
     drawMesh(cap, palette::facadeRed);
 }
 
-void drawObjects(const std::vector<LandscapeObject>& objects, void (*draw)()) {
+template<class Draw>
+void drawObjects(const std::vector<LandscapeObject>& objects, const Draw& draw) {
     for (const auto& object : objects) {
         const ScopedMatrix matrix;
         glTranslatef(object.position.x, object.ground, object.position.y);
@@ -320,21 +321,14 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     for (std::size_t i = 0; i < layout.paths.size(); ++i) {
         const auto& path = layout.paths[i];
         const auto height = .12f + .0006f * static_cast<float>(i);
-        if (i == 0 || i == 1 || i == 2 || i == 4 || i == 5 || i == 8) {
-            const auto corner = path.center + path.size * glm::vec2{-0.5f, 0.5f};
-            Mesh paving;
-            addGrid(paving, {corner.x, height, corner.y}, {path.size.x, 0, 0}, {0, 0, -path.size.y},
-                    i == 1 ? 1.5f : 1.0f, {corner.x * 0.5f, -corner.y * 0.5f}, path.size * 0.5f);
-            drawTexturedMesh(paving, i == 5 ? glm::vec3{.53f, .55f, .58f} : glm::vec3{.68f, .70f, .71f},
-                             i == 5 ? 0 : pavingTexture);
-        } else {
-            drawPaving(path, height, {.68f, .70f, .71f});
-        }
+        const float spacing = i == 1 ? 2.5f : i == 4 ? 1.45f : 200.0f;
+        drawTiledGround(path, height, palette::paving, pavingTexture, 2.0f, spacing);
     }
     drawPad(layout.playerRoute, 0.12f, palette::concrete);
     const float scale = layout.outerSize.x/112.0f;
     const auto plaza = [&](float x,float z,float w,float d,float y,glm::vec3 color) {
-        drawPaving({glm::vec2{x,z}*scale,glm::vec2{w,d}*scale},y,color);
+        const float spacing = (z > 28.0f && z < 30.0f) ? 1.5f : 200.0f;
+        drawTiledGround({glm::vec2{x,z}*scale,glm::vec2{w,d}*scale},y,color,pavingTexture,2.0f,spacing);
     };
     // Continuous ring serves all four spectator portals.
     Mesh loop;
@@ -343,14 +337,19 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
                                  glm::two_pi<float>()*i/80);
         return layout.stadiumCenter + glm::vec3{p.x,.105f,p.y};
     };
-    for (int i=0;i<80;++i) addQuad(loop,edge(i,-.3f),edge(i+1,-.3f),edge(i+1,4.45f),edge(i,4.45f));
-    drawMesh(loop,palette::paving);
+    for (int i=0;i<80;++i) {
+        addQuad(loop,edge(i,-.3f),edge(i+1,-.3f),edge(i+1,2.05f),edge(i,2.05f));
+        addQuad(loop,edge(i,2.05f),edge(i+1,2.05f),edge(i+1,4.45f),edge(i,4.45f));
+    }
+    mapGroundUv(loop, 2.0f);
+    drawTexturedMesh(loop,palette::paving,pavingTexture);
     plaza(-21.5f,36.15f,3,4.3f,.112f,palette::paving);
     // Fill the wedge between the curved concourse and the straight promenade.
     Mesh forecourt;
     const auto ground = [scale](float x,float z) { return glm::vec3{x*scale,.115f,z*scale}; };
     addQuad(forecourt,ground(-4,34),ground(17,34),ground(17,26),ground(-4,32));
-    drawMesh(forecourt,palette::paving);
+    mapGroundUv(forecourt, 2.0f);
+    drawTexturedMesh(forecourt,palette::paving,pavingTexture);
     plaza(40.5f,-5,1,3.8f,.114f,palette::paving);
     plaza(24.5f,29,15,10,.12f,palette::paving);
     plaza(36.5f,28.5f,9,11,.112f,palette::paving);
@@ -365,7 +364,7 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     drawPaving({bikeCourt, glm::vec2{6.5f, 1.45f} * scale}, .12f, palette::paving);
 }
 
-void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds) {
+void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint wood) {
     for (const auto& tree : grounds.trees) drawTree(tree);
     const float scale = layout.outerSize.x / 112.0f;
     // Low clipped planting frames the two courts without narrowing the walk.
@@ -377,7 +376,7 @@ void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds) {
         }
     }
     drawObjects(grounds.lamps, drawLamp);
-    drawObjects(grounds.benches, drawPlazaBench);
+    drawObjects(grounds.benches, [&] { drawPlazaBench(wood); });
     drawObjects(grounds.bollards, drawBollard);
     const auto bikeCourt = layout.fanShop.center + glm::vec2{-4.8f, 11.05f} * scale;
     for (float x : {-2.25f,-.75f,.75f,2.25f}) {

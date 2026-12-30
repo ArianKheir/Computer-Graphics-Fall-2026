@@ -28,6 +28,9 @@ struct StadiumRoof {
     Mesh liner;
     Mesh banners;
     Mesh lettering;
+    Mesh bannerWords;
+    GLuint advertAtlas = 0;
+    GLuint membraneTexture = 0;
     Mesh scoreboard;
     glm::vec2 scoreboardPrint;
     Mesh clockText;
@@ -46,7 +49,8 @@ struct StadiumRoof {
     glm::vec3 canopyHinge;
 };
 
-StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx);
+StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx,
+                           GLuint advertAtlas = 0, GLuint membraneTexture = 0);
 void drawStadiumRoof(const StadiumRoof& roof);
 void updateScoreboard(const StadiumRoof& roof, const StadiumCelebration& celebration,
                       ScoreText& score, ScoreText& announcement);
