@@ -29,11 +29,16 @@ struct SeatStripSample {
 
 using SeatStrip = std::vector<SeatStripSample>;
 
+struct SeatingSpan {
+    SeatStrip fine;
+    SeatStrip coarse;
+};
+
 struct SeatingRow {
     glm::vec3 origin;
     Mesh tread;
     glm::vec3 seatColor;
-    std::array<SeatStrip, std::tuple_size_v<RowSpans>> strips;
+    std::array<SeatingSpan, std::tuple_size_v<RowSpans>> spans;
 };
 
 struct SeatingSection {
@@ -49,6 +54,6 @@ struct SeatingBowl {
 };
 
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx);
-void drawSeatingBowl(const SeatingBowl& bowl);
+void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips);
 
 }  // namespace team12

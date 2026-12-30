@@ -47,7 +47,8 @@ public:
         facadeLists_.compile(shell_);
         roofList_.compile([&] { drawStadiumRoof(roof_); });
         roofSignLists_.compile(roof_);
-        bowlList_.compile([&] { drawSeatingBowl(bowl_); });
+        bowlList_.compile([&] { drawSeatingBowl(bowl_, false); });
+        coarseBowlList_.compile([&] { drawSeatingBowl(bowl_, true); });
         interiorList_.compile([&] { drawInterior(); });
         ledList_.compile([&] { drawInteriorLeds(interior_, StadiumCelebration{}); });
         pitchList_.compile([&] { drawPitch(layout_, pitch_, textures_.turf); });
@@ -73,6 +74,7 @@ public:
         commands_ = {};
         showCurve_ = false;
         showNormals_ = false;
+        coarseStrips_ = false;
         spotlightStudy_ = 0;
         showShadows_ = true;
         animatedFacilities_.reset();
@@ -91,6 +93,7 @@ public:
             case 't': commands_.shutter = !commands_.shutter; break;
             case 'u': showShadows_ = !showShadows_; break;
             case 'i': spotlightStudy_ = (spotlightStudy_ + 1) % 4; break;
+            case 'o': coarseStrips_ = !coarseStrips_; break;
             case 'h': showNormals_ = !showNormals_; break;
             case 'p': commands_.curve = !commands_.curve; break;
             case 'v': commands_.cruise = !commands_.cruise; break;
@@ -158,7 +161,8 @@ private:
         roofList_.draw([&] { drawStadiumRoof(roof_); });
         roofSignLists_.draw(roof_, nightLight, celebration_);
         drawScoreboardContent(roof_, score_, announcement_, celebration_.active());
-        bowlList_.draw([&] { drawSeatingBowl(bowl_); });
+        const auto& seats = coarseStrips_ ? coarseBowlList_ : bowlList_;
+        seats.draw([&] { drawSeatingBowl(bowl_, coarseStrips_); });
         interiorList_.draw([&] { drawInterior(); });
         if (strength > 0) drawInteriorLeds(interior_, celebration_);
         else ledList_.draw([&] { drawInteriorLeds(interior_, StadiumCelebration{}); });
@@ -194,6 +198,7 @@ private:
     Commands commands_;
     bool showCurve_ = false;
     bool showNormals_ = false;
+    bool coarseStrips_ = false;
     int spotlightStudy_ = 0;
     bool showShadows_ = true;
     bool hasStencil_ = false;
@@ -203,6 +208,7 @@ private:
     DisplayList roofList_;
     RoofSignLists roofSignLists_;
     DisplayList bowlList_;
+    DisplayList coarseBowlList_;
     DisplayList interiorList_;
     DisplayList ledList_;
     DisplayList pitchList_;

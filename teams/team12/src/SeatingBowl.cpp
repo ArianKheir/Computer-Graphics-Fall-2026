@@ -10,7 +10,6 @@
 namespace team12 {
 namespace {
 
-constexpr float seatSegmentLength = 3.0f;
 constexpr float panBackOffset = 0.15f;
 constexpr glm::vec3 panNormal{0.0f, 1.0f, 0.0f};
 constexpr float maxTreadSliceAngle = 0.22f;
@@ -71,7 +70,7 @@ glm::vec3 seatColor(int tier, int row) {
     return whiteBand ? palette::facadeWhite : (row == 0 ? darkRed : red);
 }
 
-void buildSeatStrip(SeatStrip& strip, RowSpan span, glm::vec2 radii, glm::vec3 origin) {
+void buildSeatStrip(SeatStrip& strip, RowSpan span, glm::vec2 radii, glm::vec3 origin, float segmentLength) {
     constexpr float frontOffset = -0.22f;
     constexpr float topOffset = 0.22f;
     constexpr float backrestHeight = 0.35f;
@@ -79,7 +78,7 @@ void buildSeatStrip(SeatStrip& strip, RowSpan span, glm::vec2 radii, glm::vec3 o
     // The highest ellipse speed bounds the arc length of each segment.
     const float sweep = span.end - span.start;
     const int segments = static_cast<int>(std::ceil(sweep * std::max(backRadii.x, backRadii.y)
-                                                    / seatSegmentLength));
+                                                    / segmentLength));
     strip.reserve(segments + 1);
     for (int i = 0; i <= segments; ++i) {
         const float angle = i == segments ? span.end : span.start + sweep * i / segments;
@@ -101,13 +100,14 @@ void buildSeatStrip(SeatStrip& strip, RowSpan span, glm::vec2 radii, glm::vec3 o
     }
 }
 
-void drawSeatStrips(const SeatingRow& row) {
+void drawSeatStrips(const SeatingRow& row, bool coarse) {
     if (showingNormals()) {
         glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
         glDisable(GL_LIGHTING);
         glColor3f(0.30f, 0.95f, 1.0f);
         glBegin(GL_LINES);
-        for (const auto& strip : row.strips) {
+        for (const auto& span : row.spans) {
+            const auto& strip = coarse ? span.coarse : span.fine;
             for (const auto& sample : strip) {
                 drawNormal(sample.front, panNormal);
                 drawNormal(sample.hinge, panNormal);
@@ -121,7 +121,8 @@ void drawSeatStrips(const SeatingRow& row) {
     }
 
     glColor3fv(&row.seatColor.x);
-    for (const auto& strip : row.strips) {
+    for (const auto& span : row.spans) {
+        const auto& strip = coarse ? span.coarse : span.fine;
         if (strip.empty()) continue;
         glBegin(GL_QUAD_STRIP);
         glNormal3fv(&panNormal.x);
@@ -158,7 +159,9 @@ void buildRow(SeatingRow& row, const StadiumLayout& layout, const SeatingSection
     for (std::size_t spanIndex = 0; spanIndex < spans.size(); ++spanIndex) {
         const auto span = spans[spanIndex];
         if (span.end <= span.start) continue;
-        buildSeatStrip(row.strips[spanIndex], span, radii, origin);
+        auto& seats = row.spans[spanIndex];
+        buildSeatStrip(seats.fine, span, radii, origin, 3.0f);
+        buildSeatStrip(seats.coarse, span, radii, origin, 6.0f);
         const int segments = static_cast<int>(std::ceil((span.end - span.start) / maxTreadSliceAngle));
         for (int i = 0; i < segments; ++i) {
             const float a = span.start + (span.end - span.start) * i / segments;
@@ -262,7 +265,8 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx) 
     for (const auto& section : bowl.sections) {
         for (const auto& row : section.rows) {
             vertices += 3 * row.tread.size();
-            for (const auto& strip : row.strips) {
+            for (const auto& span : row.spans) {
+                const auto& strip = span.fine;
                 // Feedback counts each of the two quads as two triangles.
                 if (!strip.empty()) vertices += 12 * (strip.size() - 1);
             }
@@ -272,7 +276,7 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx) 
     return bowl;
 }
 
-void drawSeatingBowl(const SeatingBowl& bowl) {
+void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips) {
     drawMesh(bowl.stairs, palette::concrete);
     drawMesh(bowl.rails, palette::steel);
     glPushAttrib(GL_LINE_BIT);
@@ -286,7 +290,7 @@ void drawSeatingBowl(const SeatingBowl& bowl) {
             glTranslatef(row.origin.x, row.origin.y, row.origin.z);
             drawMesh(row.tread, treadColor);
             const ScopedMaterial seatMaterial{semiGloss};
-            drawSeatStrips(row);
+            drawSeatStrips(row, coarseStrips);
         }
     }
     glPopAttrib();
