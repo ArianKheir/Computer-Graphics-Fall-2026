@@ -14,6 +14,6 @@ struct StadiumTextures {
 };
 
 StadiumTextures makeStadiumTextures(citylab::Context& ctx);
-void drawTexturedMesh(const Mesh& mesh, glm::vec3 fallbackColor, GLuint texture);
+void drawTexturedMesh(const Mesh& mesh, glm::vec3 fallbackColor, GLuint texture, glm::vec3 tint = glm::vec3{1.0f});
 
 }  // namespace team12

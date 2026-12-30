@@ -5,7 +5,7 @@
 namespace team12 {
 
 inline constexpr int basinSlices = 24;
-inline constexpr int canopySteps = 12;
+inline constexpr int canopySteps = 10;
 
 struct Canopy {
     Mesh cloth;

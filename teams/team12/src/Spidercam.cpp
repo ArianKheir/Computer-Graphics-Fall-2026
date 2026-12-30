@@ -120,7 +120,7 @@ void Spidercam::aim(const BezierPath::Pose& pose, glm::vec3 target) {
 
 void Spidercam::draw(bool showCurve) const {
     mountsList_.draw([&] { drawMounts(anchors_, scale_); });
-    glPushAttrib(GL_ENABLE_BIT | GL_LINE_BIT);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
     glDisable(GL_LIGHTING);
     glLineWidth(1.0f);
     glColor3f(0.40f, 0.45f, 0.50f);
@@ -149,7 +149,7 @@ void Spidercam::draw(bool showCurve) const {
 }
 
 void Spidercam::drawCurve() const {
-    glPushAttrib(GL_ENABLE_BIT | GL_LINE_BIT | GL_POINT_BIT);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT | GL_POINT_BIT);
     glDisable(GL_LIGHTING);
     glLineWidth(2.0f);
     glColor3f(0.20f, 0.96f, 1.0f);

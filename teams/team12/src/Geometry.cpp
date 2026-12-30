@@ -139,6 +139,7 @@ void drawBox(glm::vec3 center, glm::vec3 size, glm::vec3 color) {
     if (showingNormals()) {
         glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
         glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
         glColor3f(0.30f, 0.95f, 1.0f);
         glBegin(GL_LINES);
         for (int axis = 0; axis < 3; ++axis) {

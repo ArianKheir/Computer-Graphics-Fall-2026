@@ -327,6 +327,7 @@ void updateScoreboard(const StadiumRoof& roof, const StadiumCelebration& celebra
 }
 
 void drawScoreboardContent(const StadiumRoof& roof, const ScoreText& score, const ScoreText& announcement, bool active) {
+    if (showingNormals()) return;
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
     drawScoreText(roof.scoreFont,score,{.94f,.97f,1.0f});
@@ -447,9 +448,9 @@ void drawStadiumRoof(const StadiumRoof& roof) {
     glTranslatef(hinge.x, hinge.y, hinge.z);  // T(p): hinge at the entrance lintel.
     glRotatef(12.0f, 1.0f, 0.0f, 0.0f);  // R: static tilt about the hinge axis.
     glTranslatef(-hinge.x, -hinge.y, -hinge.z);  // T(-p): move the hinge to the origin.
-    drawBox({hinge.x, hinge.y, hinge.z - 1.3f}, {5.25f, 0.20f, 2.6f}, palette::steel);
+    drawBox({hinge.x, hinge.y, hinge.z + 1.3f}, {5.25f, 0.20f, 2.6f}, palette::steel);
     for (const float x : {-2.2f, 2.2f}) {
-        drawBox({hinge.x + x, hinge.y - 0.17f, hinge.z - 1.3f}, {0.15f, 0.14f, 2.6f}, palette::concrete);
+        drawBox({hinge.x + x, hinge.y - 0.17f, hinge.z + 1.3f}, {0.15f, 0.14f, 2.6f}, palette::concrete);
     }
 }
 
@@ -472,7 +473,8 @@ void RoofSignLists::draw(const StadiumRoof& roof, float nightLight,
     const float pulse = celebration.pulse();
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
-    const auto lampColor = glm::mix(glm::vec3{1.0f,.95f,.80f},
+    const auto lampColor = glm::mix(glm::mix(glm::vec3{.44f,.45f,.47f},
+                                             glm::vec3{1.0f,.95f,.80f}, nightLight),
                                    glm::mix(glm::vec3{1,.11f,.19f},glm::vec3{1},pulse),strength);
     drawMesh(roof.lampFaces,lampColor);
     glPopAttrib();

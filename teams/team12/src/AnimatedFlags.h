@@ -22,6 +22,7 @@ private:
         glm::vec2 origin;
         float outward;
         std::array<Column, columns + 1> wave;
+        Mesh primary, secondary;
     };
     std::array<Flag, 4> flags_{};
     float scale_ = 1.0f;

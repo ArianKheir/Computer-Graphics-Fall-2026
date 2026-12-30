@@ -72,7 +72,7 @@ StadiumTextures makeStadiumTextures(citylab::Context& ctx) {
             makeTexture(ctx, Pattern::Stone), makeTexture(ctx, Pattern::Cloth, false)};
 }
 
-void drawTexturedMesh(const Mesh& mesh, glm::vec3 fallbackColor, GLuint texture) {
+void drawTexturedMesh(const Mesh& mesh, glm::vec3 fallbackColor, GLuint texture, glm::vec3 tint) {
     if (texture == 0 || showingNormals()) {
         drawMesh(mesh, fallbackColor);
         return;
@@ -81,7 +81,7 @@ void drawTexturedMesh(const Mesh& mesh, glm::vec3 fallbackColor, GLuint texture)
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, texture);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-    drawMesh(mesh, glm::vec3{1.0f});
+    drawMesh(mesh, tint);
     glPopAttrib();
 }
 

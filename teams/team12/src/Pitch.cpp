@@ -65,7 +65,12 @@ void drawDugout() {
         addQuad(shell, {-h,a.y,a.x}, {h,a.y,a.x}, {h,b.y,b.x}, {-h,b.y,b.x});
         addQuad(shell, {-h,b.y - 0.07f,b.x}, {h,b.y - 0.07f,b.x},
                 {h,a.y - 0.07f,a.x}, {-h,a.y - 0.07f,a.x});
+        addQuad(shell, {-h,a.y,a.x}, {-h,b.y,b.x}, {-h,b.y-.07f,b.x}, {-h,a.y-.07f,a.x});
+        addQuad(shell, {h,b.y,b.x}, {h,a.y,a.x}, {h,a.y-.07f,a.x}, {h,b.y-.07f,b.x});
     }
+    const auto nose = profile[0], tail = profile[4];
+    addQuad(shell, {h,nose.y,nose.x}, {-h,nose.y,nose.x}, {-h,nose.y-.07f,nose.x}, {h,nose.y-.07f,nose.x});
+    addQuad(shell, {-h,tail.y,tail.x}, {h,tail.y,tail.x}, {h,tail.y-.07f,tail.x}, {-h,tail.y-.07f,tail.x});
     drawMesh(shell, canopy);
     drawBox({0.0f, 1.96f, 0.32f}, {2.0f * h, 0.12f, 0.10f}, frame);
     for (const float side : {-h + 0.06f, h - 0.06f}) {
@@ -144,12 +149,12 @@ void buildNet(PitchScene& scene) {
     const float rear = scene.rearDepth;
     const float upper = rear * 0.43f;
 
-    netPanel(scene.netLines, {0,y,-z}, {0,y,z}, {upper,y,z}, {upper,y,-z}, 22, 5);
-    netPanel(scene.rearNetLines, {upper,y,-z}, {upper,y,z}, {rear,0,z}, {rear,0,-z}, 22, 10);
+    netPanel(scene.netLines, {0,y,-z}, {0,y,z}, {upper,y,z}, {upper,y,-z}, 16, 4);
+    netPanel(scene.rearNetLines, {upper,y,-z}, {upper,y,z}, {rear,0,z}, {rear,0,-z}, 16, 7);
     netPanel(scene.responsiveRearNetLines, {upper,y,-z}, {upper,y,z}, {rear,0,z}, {rear,0,-z},
-             22, 10, 4);
+             16, 7, 3);
     for (const float side : {-z, z}) {
-        netPanel(scene.netLines, {0,y,side}, {upper,y,side}, {rear,0,side}, {0,0,side}, 9, 10);
+        netPanel(scene.netLines, {0,y,side}, {upper,y,side}, {rear,0,side}, {0,0,side}, 7, 7);
     }
 }
 
@@ -259,7 +264,7 @@ void drawPitch(const StadiumLayout& layout, const PitchScene& scene, GLuint turf
     applyPitchTransform(layout);
     drawMesh(scene.runoff, {0.13f, 0.34f, 0.16f});
     drawTexturedMesh(scene.grass[0], {0.15f, 0.44f, 0.19f}, turf);
-    drawTexturedMesh(scene.grass[1], {0.11f, 0.37f, 0.15f}, turf);
+    drawTexturedMesh(scene.grass[1], {0.11f, 0.37f, 0.15f}, turf, {0.82f, 0.85f, 0.82f});
     drawMesh(scene.markings, white);
     const float scale = std::min(scene.halfLength / 35.0f, layout.pitch.size.y / 36.0f);
     const float dugoutZ = -layout.pitch.size.y * 0.5f - layout.sidelineClearance - 1.1f * scale;

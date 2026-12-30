@@ -65,7 +65,7 @@ void drawBuildingWall(const SolidBox& wall, float scale, GLuint texture) {
     const glm::vec3 vertical{0, wall.size.y, 0};
     const glm::vec3 acrossX{wall.size.x, 0, 0};
     const glm::vec3 acrossZ{0, 0, wall.size.z};
-    const float spacing = 1.0f / scale;
+    const float spacing = 100.0f;
     const float repeats = scale / 3.0f;
     const glm::vec2 wallUV = glm::vec2{wall.size.x, wall.size.y} * repeats;
     Mesh mesh;
@@ -94,7 +94,7 @@ void addBoxCollider(citylab::Context& ctx, glm::vec3 origin, float scale, const 
 }
 
 void drawSignFace(glm::vec3 position, glm::vec2 size, float yawDegrees, GLuint texture) {
-    if (texture == 0) return;
+    if (showingNormals() || texture == 0) return;
 
     const ScopedMatrix sign;
     glTranslatef(position.x, position.y, position.z);
@@ -112,18 +112,24 @@ void drawSignFace(glm::vec3 position, glm::vec2 size, float yawDegrees, GLuint t
 void drawVerticalPanel(glm::vec3 center, float width, float height, glm::vec3 color);
 
 // Recessed-looking clerestory bands on the three secondary elevations.
-void drawClerestories(float halfWidth, float halfDepth, float height) {
+void drawClerestories(float halfWidth, float halfDepth, float height, bool ticketOffice = false) {
     for (int side : {-1,1,2}) {
         const ScopedMatrix wall;
         glRotatef(90.f*side,0,1,0);
-        const float span = side == 2 ? halfWidth : halfDepth;
+        const float span = side == 2 ? halfWidth : (ticketOffice ? 1.46f : halfDepth);
         const float z = side == 2 ? halfDepth : halfWidth;
         const int bays = std::max(2,int(span));
         const float pitch = (2*span-.64f)/bays;
-        drawVerticalPanel({0,height,z+.012f},pitch*bays,.96f,graphite);
-        drawVerticalPanel({0,height-.53f,z+.014f},pitch*bays,.10f,deepRed);
+        if (!(ticketOffice && side == 2)) {
+            drawVerticalPanel({0,height,z+.012f},pitch*bays,.96f,graphite);
+            drawVerticalPanel({0,height-.53f,z+.014f},pitch*bays,.10f,deepRed);
+        }
         for (int i=0; i<bays; ++i) {
             const float x = pitch*(i+.5f-.5f*bays);
+            if (ticketOffice && side == 2) {
+                if (std::abs(x) < pitch * .5f + .55f) continue;
+                drawVerticalPanel({x,height,z+.012f},pitch,.96f,graphite);
+            }
             drawVerticalPanel({x,height,z+.023f},pitch-.10f,.80f,windowGlass);
             drawVerticalPanel({x,height+.31f,z+.031f},pitch-.10f,.08f,glassHighlight);
         }
@@ -137,7 +143,7 @@ void drawTicketOffice(const Footprint& office, GLuint sign) {
     const float scale = office.size.x / ticketOfficeSize.x;
     glScalef(scale, scale, scale);
 
-    drawClerestories(2.6f,1.70f,2.02f);
+    drawClerestories(2.6f,1.70f,2.02f,true);
     drawBox({0,0.09f,0}, {5.2f,0.18f,3.4f}, palette::concrete);
     drawBox({0,1.58f,-1.59f}, {5.2f,2.80f,0.22f}, palette::facadeWhite);
     for (const float x : {-2.49f, 2.49f}) {
@@ -229,32 +235,36 @@ void drawJersey(float x, float y, glm::vec3 fabric, glm::vec3 trim, float z = 4.
 void drawShopBall(float x, float y, float z) {
     const ScopedMatrix ball;
     glTranslatef(x,y,z);
-    constexpr float golden = 1.618034f;
-    constexpr float unit = .0894f;
-    constexpr glm::vec3 vertices[]{
-        {0,-1,-golden},{0,-1,golden},{0,1,-golden},{0,1,golden},
-        {-1,-golden,0},{-1,golden,0},{1,-golden,0},{1,golden,0},
-        {-golden,0,-1},{golden,0,-1},{-golden,0,1},{golden,0,1}
-    };
-    const auto adjacent = [&](int i,int j) {
-        const auto d = vertices[i]-vertices[j];
-        return std::abs(glm::dot(d,d)-4.0f) < .001f;
-    };
-    Mesh light, dark;
-    for (int i = 0; i < 12; ++i) {
-        for (int j = i+1; j < 12; ++j) {
-            if (!adjacent(i,j)) continue;
-            for (int k = j+1; k < 12; ++k) {
-                if (!adjacent(i,k) || !adjacent(j,k)) continue;
-                const auto a = vertices[i]*unit;
-                auto b = vertices[j]*unit, c = vertices[k]*unit;
-                if (glm::dot(glm::cross(b-a,c-a),a) < 0) std::swap(b,c);
-                addTriangle((i+j+k)%5 == 0 ? dark : light,a,b,c);
+    static const auto panels = [] {
+        constexpr float golden = 1.618034f;
+        constexpr float unit = .0894f;
+        constexpr glm::vec3 vertices[]{
+            {0,-1,-golden},{0,-1,golden},{0,1,-golden},{0,1,golden},
+            {-1,-golden,0},{-1,golden,0},{1,-golden,0},{1,golden,0},
+            {-golden,0,-1},{golden,0,-1},{-golden,0,1},{golden,0,1}
+        };
+        const auto adjacent = [&](int i,int j) {
+            const auto d = vertices[i]-vertices[j];
+            return std::abs(glm::dot(d,d)-4.0f) < .001f;
+        };
+        Mesh light, dark;
+        for (int i = 0; i < 12; ++i) {
+            for (int j = i+1; j < 12; ++j) {
+                if (!adjacent(i,j)) continue;
+                for (int k = j+1; k < 12; ++k) {
+                    if (!adjacent(i,k) || !adjacent(j,k)) continue;
+                    const auto a = vertices[i]*unit;
+                    auto b = vertices[j]*unit, c = vertices[k]*unit;
+                    if (glm::dot(glm::cross(b-a,c-a),a) < 0) std::swap(b,c);
+                    addTriangle((i+j+k)%5 == 0 ? dark : light,a,b,c);
+                }
             }
         }
-    }
-    drawMesh(light,white);
-    drawMesh(dark,graphite);
+        return std::array<Mesh, 2>{std::move(light), std::move(dark)};
+    }();
+    const ScopedMaterial finish{semiGloss};
+    drawMesh(panels[0],white);
+    drawMesh(panels[1],graphite);
 }
 
 void drawVerticalPanel(glm::vec3 center, float width, float height, glm::vec3 color) {
@@ -325,17 +335,6 @@ void drawShopEntry(GLuint signs) {
         drawVerticalPanel({leaf,.205f,0},1.20f,.10f,graphite);
         drawVerticalPanel({leaf*2,1.52f,0},.072f,2.56f,metal);
         drawBox({leaf*1.81f,1.17f,.042f},{.055f,.31f,.066f},metal);
-        glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glEnable(GL_BLEND);
-        glDisable(GL_LIGHTING);
-        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-        glDepthMask(GL_FALSE);
-        glColor4f(.50f,.68f,.78f,.21f);
-        glBegin(GL_QUADS);
-        glVertex3f(0,.25f,.003f); glVertex3f(-side*1.16f,.25f,.003f);
-        glVertex3f(-side*1.16f,2.75f,.003f); glVertex3f(0,2.75f,.003f);
-        glEnd();
-        glPopAttrib();
     }
     drawBox({0,2.947f,5.08f},{2.5f,.045f,.24f},white);
     drawWayfinding(signs,Wayfinding::Hours,{1.71f,2.38f,front+.008f},.69f,.31f);
@@ -502,27 +501,30 @@ glm::vec2 parkingSpot(const Footprint& parking, int row, int stall) {
 }
 
 void drawWheel(float x, float z, float side) {
-    constexpr float r = .28f;
-    Mesh tire, hub;
-    const auto point = [=](int j, float offset, float radius) {
-        const auto p = ovalPoint({radius,radius},glm::two_pi<float>()*j/6.0f);
-        return glm::vec3{x+offset,.28f+p.x,z+p.y};
+    constexpr int sides = 10;
+    constexpr float radius = .28f;
+    Mesh rubber, rim;
+    const auto point = [&](int i, float offset, float r) {
+        const auto p = ovalPoint({r, r}, glm::two_pi<float>() * (i % sides) / sides);
+        return glm::vec3{x + offset, radius + p.x, z + p.y};
     };
-    // The upper tread is inside the wheel well and the underside is in
-    // shadow against the pavement. Keep the visible front and back faces.
-    const auto face = [&](Mesh& mesh, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
-        if (side > 0) addQuad(mesh, a, b, c, d);
-        else addQuad(mesh, d, c, b, a);
+    const auto triangle = [&](Mesh& mesh, glm::vec3 a, glm::vec3 b, glm::vec3 c) {
+        if (side > 0) addTriangle(mesh, a, b, c);
+        else addTriangle(mesh, a, c, b);
     };
-    for (int i : {1, 4}) {
-        face(tire, point(i + 1, 0, r), point(i, 0, r),
-             point(i, -.16f * side, r), point(i + 1, -.16f * side, r));
+    for (int i = 0; i < sides; ++i) {
+        const auto a = point(i+1, 0, radius), b = point(i, 0, radius);
+        const auto c = point(i, -.16f*side, radius), d = point(i+1, -.16f*side, radius);
+        triangle(rubber, a, b, c);
+        triangle(rubber, a, c, d);
+        triangle(rubber, {x,radius,z}, b, a);
+        triangle(rubber, {x-.16f*side,radius,z}, d, c);
     }
-    face(hub, point(0,0,r),point(1,0,r),point(2,0,r),point(3,0,r));
-    face(hub, point(0,0,r),point(3,0,r),point(4,0,r),point(5,0,r));
-    drawMesh(tire,graphite);
-    drawMesh(hub,{.16f,.18f,.21f});
-
+    for (int i = 1; i < sides - 1; ++i)
+        triangle(rim, point(0,.002f*side,.18f), point(i,.002f*side,.18f), point(i+1,.002f*side,.18f));
+    drawMesh(rubber, graphite);
+    const ScopedMaterial finish{polished};
+    drawMesh(rim, {.60f,.64f,.69f});
 }
 
 void drawCar(const CarModel& model, glm::vec3 paint) {
@@ -550,24 +552,32 @@ void drawCar(const CarModel& model, glm::vec3 paint) {
         addQuad(cabin,{x*.905f,window[0].y,-.19f},{x*.905f,window[0].y,-.11f},
                 {x*.715f,roof[0].y,-.15f},{x*.715f,roof[0].y,-.23f});
         const glm::vec3 mirror{x*1.10f,window[0].y+.09f,l*.38f};
-        const auto inboard = mirror-glm::vec3{side*.19f,.065f,0};
-        addTriangle(mirrors,mirror+glm::vec3{0,.025f,.070f},inboard,
-                    mirror+glm::vec3{0,.034f,-.076f});
-        addTriangle(mirrors,mirror+glm::vec3{0,-.045f,.061f},
-                    mirror+glm::vec3{0,.025f,.070f},mirror+glm::vec3{0,.034f,-.076f});
+        const auto inner = mirror - glm::vec3{side*.19f,.065f,0};
+        const std::array<glm::vec3, 4> points{{inner, mirror+glm::vec3{0,.025f,.070f},
+            mirror+glm::vec3{0,.034f,-.076f}, mirror+glm::vec3{0,-.045f,.013f}}};
+        for (int i = 0; i < 4; ++i) {
+            auto a = points[(i+1)%4], b = points[(i+2)%4], c = points[(i+3)%4];
+            if (glm::dot(glm::cross(b-a,c-a),points[i]-a) > 0) std::swap(b,c);
+            addTriangle(mirrors,a,b,c);
+        }
         const float sillX = side*w*1.003f;
-        glColor3f(.15f,.17f,.20f);
-        glBegin(GL_LINE_STRIP);
-        glVertex3f(sillX,belt[0].y-.03f,l*.44f);
-        glVertex3f(sillX,belt[0].y-.30f,l*.32f);
-        glVertex3f(sillX,belt[0].y-.30f,-l*.42f);
-        glVertex3f(sillX,belt[0].y-.03f,-l*.53f);
-        glEnd();
-        glColor3f(.71f,.74f,.79f);
-        glBegin(GL_LINES);
-        glVertex3f(sillX,belt[0].y-.11f,-l*.18f);
-        glVertex3f(sillX,belt[0].y-.11f,-l*.29f);
-        glEnd();
+        if (!showingNormals()) {
+            glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+            glDisable(GL_LIGHTING);
+            glColor3f(.15f,.17f,.20f);
+            glBegin(GL_LINE_STRIP);
+            glVertex3f(sillX,belt[0].y-.03f,l*.44f);
+            glVertex3f(sillX,belt[0].y-.30f,l*.32f);
+            glVertex3f(sillX,belt[0].y-.30f,-l*.42f);
+            glVertex3f(sillX,belt[0].y-.03f,-l*.53f);
+            glEnd();
+            glColor3f(.71f,.74f,.79f);
+            glBegin(GL_LINES);
+            glVertex3f(sillX,belt[0].y-.11f,-l*.18f);
+            glVertex3f(sillX,belt[0].y-.11f,-l*.29f);
+            glEnd();
+            glPopAttrib();
+        }
         for (float z : {-l*.61f,l*.61f}) drawWheel(x+.015f*side,z,side);
         const float lo = side < 0 ? -.92f : .45f, hi = side < 0 ? -.45f : .92f;
         const float y = belt[0].y-.13f;
@@ -676,7 +686,7 @@ void drawAccessRoad(GLuint signs, float scale) {
     drawPaving({{58,-9.5f},{26,2}},.126f,palette::paving);
     drawPaving({{77.95f,-9.5f},{1.9f,2}},.143f,palette::paving);
     drawPaving({{78.45f,-5.75f},{.9f,5.5f}},.143f,palette::paving);
-    for (int i=0;i<8;++i) drawPaving({{71.45f+.73f*i,-9.5f},{.36f,2}},.154f,white);
+    for (int i=0;i<8;++i) drawPaving({{71.45f+.73f*i,-9.5f},{.36f,2}},.134f,white);
     for (int i=0;i<14;++i) {
         drawPaving({{11+4.f*i,43},{2,.10f}},.14f,white);
         if (i != 1) drawPaving({{74,-14+3.7f*i},{.10f,1.8f}},.14f,white);
@@ -884,6 +894,7 @@ StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& 
     const auto meter = parkingCenter + glm::vec2{20.75f,18}*parkingScale;
     ctx.addCollider({meter.x-.23f,0,meter.y-.17f},{meter.x+.23f,1.34f,meter.y+.17f});
     addBoxCollider(ctx,{0,0,0},parkingScale,{{8.5f,1.1f,47.5f},{.15f,2.2f,.15f},graphite});
+    addBoxCollider(ctx,{0,0,0},parkingScale,{{69.25f,1.1f,-16.f},{.15f,2.2f,.15f},graphite});
     for (const auto& car : parkedCars) {
         const auto spot = parkingSpot(layout.parking,car.row,car.stall);
         const auto model = carModels[car.model];
@@ -955,11 +966,21 @@ void drawFacilityGlass(const StadiumLayout& layout, glm::vec3 camera) {
         std::array<glm::vec3, 4> corners;
         float opacity;
     };
-    std::array<Pane, 3> panes{{
+    std::array<Pane, 5> panes{{
         {{{{-7.88f,1.14f,5.02f},{-1.42f,1.14f,5.02f},{-1.42f,2.95f,5.02f},{-7.88f,2.95f,5.02f}}}, .17f},
         {{{{1.42f,1.14f,5.02f},{7.88f,1.14f,5.02f},{7.88f,2.95f,5.02f},{1.42f,2.95f,5.02f}}}, .17f},
         {{{{5.82f,.76f,1.55f},{5.82f,.76f,2.35f},{5.82f,2.12f,2.35f},{5.82f,2.12f,1.55f}}}, .22f},
     }};
+    for (int i = 0; i < 2; ++i) {
+        const float side = i == 0 ? -1.0f : 1.0f;
+        const float yaw = glm::radians(side * 85.0f);
+        const auto corner = [&](float x, float y) {
+            return glm::vec3{side * 1.32f + std::cos(yaw) * x + std::sin(yaw) * .003f, y,
+                             4.89f - std::sin(yaw) * x + std::cos(yaw) * .003f};
+        };
+        panes[3 + i] = {{corner(0,.25f), corner(-side*1.16f,.25f),
+                         corner(-side*1.16f,2.75f), corner(0,2.75f)}, .21f};
+    }
     const auto distance = [&](const Pane& pane) {
         const auto offset = (pane.corners[0] + pane.corners[2]) * 0.5f - eye;
         return glm::dot(offset, offset);

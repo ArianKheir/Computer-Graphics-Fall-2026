@@ -34,6 +34,8 @@ void AnimatedFlags::init(const StadiumLayout& layout) {
     flags_[3].origin = {22*scale_,front-2*scale_};
     for (auto& flag : flags_) {
         flag.outward = std::copysign(1.0f, flag.origin.x);
+        flag.primary.reserve(4 * columns * rows);
+        flag.secondary.reserve(4 * columns * rows);
     }
     poleList_.compile(drawPole);
     reset();
@@ -52,6 +54,37 @@ void AnimatedFlags::update(double time) {
             flag.wave[col] = {amplitude * u * sine,
                               glm::normalize(glm::vec3{-flag.outward * slope, 0.0f, 1.0f})};
         }
+        const auto vertex = [&](int c, int r, float side) {
+            const auto& column = flag.wave[c];
+            const float x = flag.outward * width * c / columns;
+            const float y = top - height * r / rows;
+            return SurfaceVertex{{x, y, column.offset}, side * column.normal};
+        };
+        const int right = flag.outward > 0.0f ? 1 : 0;
+        const int left = 1 - right;
+        flag.primary.clear();
+        flag.secondary.clear();
+        for (int row = 0; row < rows; ++row) {
+            for (int col = 0; col < columns; ++col) {
+                for (float side : {1.0f, -1.0f}) {
+                    const auto a = vertex(col + left, row, side);
+                    const auto b = vertex(col + left, row + 1, side);
+                    const auto c = vertex(col + right, row + 1, side);
+                    const auto d = vertex(col + right, row, side);
+                    const bool diagonal = i == 1 || i == 2;
+                    auto& first = (!diagonal && row == 1) ? flag.secondary : flag.primary;
+                    auto& second = (diagonal || row == 1) ? flag.secondary : flag.primary;
+                    if (side > 0.0f) {
+                        addSmoothTriangle(first, a, b, c);
+                        addSmoothTriangle(second, a, c, d);
+                    } else {
+                        addSmoothTriangle(first, a, c, b);
+                        addSmoothTriangle(second, a, d, c);
+                    }
+                }
+            }
+        }
+
     }
 }
 
@@ -63,43 +96,12 @@ void AnimatedFlags::draw() const {
         glScalef(scale_, scale_, scale_);
         poleList_.draw(drawPole);
 
-        const auto vertex = [&](int c, int r, float side) {
-            const auto& column = flag.wave[c];
-            const float x = flag.outward * width * c / columns;
-            const float y = top - height * r / rows;
-            return SurfaceVertex{{x, y, column.offset}, side * column.normal};
-        };
-        const int right = flag.outward > 0.0f ? 1 : 0;
-        const int left = 1 - right;
-        Mesh primary, secondary;
-        primary.reserve(4 * columns * rows);
-        secondary.reserve(2 * columns * rows);
-        for (int row = 0; row < rows; ++row) {
-            for (int col = 0; col < columns; ++col) {
-                for (float side : {1.0f, -1.0f}) {
-                    const auto a = vertex(col + left, row, side);
-                    const auto b = vertex(col + left, row + 1, side);
-                    const auto c = vertex(col + right, row + 1, side);
-                    const auto d = vertex(col + right, row, side);
-                    const bool diagonal = i == 1 || i == 2;
-                    auto& first = (!diagonal && row == 1) ? secondary : primary;
-                    auto& second = (diagonal || row == 1) ? secondary : primary;
-                    if (side > 0.0f) {
-                        addSmoothTriangle(first, a, b, c);
-                        addSmoothTriangle(second, a, c, d);
-                    } else {
-                        addSmoothTriangle(first, a, c, b);
-                        addSmoothTriangle(second, a, d, c);
-                    }
-                }
-            }
-        }
         // Exactly coincident layers require culling to select the observer-facing side.
         glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
         glEnable(GL_CULL_FACE);
         glCullFace(GL_BACK);
-        drawMesh(primary, i == 1 ? blue : red);
-        drawMesh(secondary, white);
+        drawMesh(flag.primary, i == 1 ? blue : red);
+        drawMesh(flag.secondary, white);
         glPopAttrib();
     }
 }

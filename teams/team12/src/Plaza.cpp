@@ -61,15 +61,16 @@ void drawPortal(const StadiumLayout& layout, GLuint texture, const Canopy& canop
     drawTexturedMesh(canopy.cloth, deepRed, cloth);
     glPopAttrib();
     if (showingNormals()) drawSurfaceMarker(canopy.midpoint);
-    drawBox({0,4.14f,-.2f}, {portal.size.x-.92f,.075f,portal.size.y-.52f}, metal);
-    drawBox({0,4.31f,d-.14f}, {8.20f,1.03f,.36f}, graphite);
-    drawWayfinding(texture, Wayfinding::Arena, {0,4.31f,d+.046f}, 7.7f,.91f);
+    drawBox({0,3.37f,d+.14f}, {8.20f,1.03f,.36f}, graphite);
+    drawWayfinding(texture, Wayfinding::Arena, {0,3.37f,d+.325f}, 7.7f,.91f);
     for (float side : {-1.0f,1.0f}) {
         const float x = side*4.54f;
+        drawBox({side * 5.5f, 3.69f, 0}, {.19f, .53f, portal.size.y}, metal);
+        drawBox({side * 3.94f, 4.19f, d + .14f}, {.085f, .62f, .085f}, metal);
         Mesh badge, diamond;
-        addQuad(badge, {x-.29f,4.30f,d}, {x,4.01f,d}, {x+.29f,4.30f,d}, {x,4.59f,d});
-        addQuad(diamond, {x-.12f,4.30f,d+.01f}, {x,4.11f,d+.01f},
-                {x+.12f,4.30f,d+.01f}, {x,4.49f,d+.01f});
+        addQuad(badge, {x-.29f,3.37f,d+.32f}, {x,3.08f,d+.32f}, {x+.29f,3.37f,d+.32f}, {x,3.66f,d+.32f});
+        addQuad(diamond, {x-.12f,3.37f,d+.32f+.01f}, {x,3.18f,d+.32f+.01f},
+                {x+.12f,3.37f,d+.32f+.01f}, {x,3.56f,d+.32f+.01f});
         drawMesh(badge, white);
         drawMesh(diamond, blue);
         drawBox({side*2.7f,3.76f,0}, {3.8f,.06f,.085f}, white);
@@ -135,7 +136,7 @@ GLuint makeWayfinding(citylab::Context& ctx) {
 }
 
 void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float width, float height) {
-    if (!texture) return;
+    if (showingNormals() || !texture) return;
     glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
     glEnable(GL_TEXTURE_2D);
