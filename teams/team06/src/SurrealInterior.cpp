@@ -15,7 +15,8 @@ constexpr Vec kWood{0.20f, 0.075f, 0.042f};
 void point(const Vec& p) { glVertex3f(p.x, p.y, p.z); }
 
 void face(const Vec& a, const Vec& b, const Vec& c, const Vec& d) {
-    const Vec n = glm::normalize(glm::cross(b - a, c - a));
+    // The diagonal cross includes both triangles of a warped quad.
+    const Vec n = glm::normalize(glm::cross(c - a, d - b));
     glNormal3f(n.x, n.y, n.z);
     point(a); point(b); point(c); point(d);
 }
@@ -81,6 +82,7 @@ void cushion(const Vec& center, const Vec& size) {
 } // namespace
 
 void velvetCurtain(float width, float height) {
+    Finish velvet(Vec{0}, 0);
     const int folds = static_cast<int>(std::ceil(width / 0.55f));
     const float pitch = width / folds;
     // Each pleat is a closed triangular prism, with its ridge toward the visitor.
@@ -153,6 +155,7 @@ void loungeTable() {
 }
 
 void figureSculpture() {
+    Finish stoneFinish(Vec{0}, 0);
     constexpr Vec stone{0.79f,0.77f,0.68f};
     // An original faceted, draped figure, modelled from an asymmetric torso profile.
     constexpr std::array<Vec,8> rings{{
@@ -313,11 +316,11 @@ void narrowingGallery() {
     for(int band=0;band<bands;++band) {
         color(band%2 ? kIvory : kBlack);
         for(int column=0;column<roofColumns;++column)
-            face(roof(column,band),roof(column+1,band),roof(column+1,band+1),roof(column,band+1));
+            face(roof(column,band),roof(column,band+1),roof(column+1,band+1),roof(column+1,band));
         for(int column : {0,roofColumns}) {
             const Vec a=roof(column,band), b=roof(column,band+1);
-            if(column==0) face({a.x,0,a.z},a,b,{b.x,0,b.z});
-            else face({b.x,0,b.z},b,a,{a.x,0,a.z});
+            if(column==0) face({b.x,0,b.z},b,a,{a.x,0,a.z});
+            else face({a.x,0,a.z},a,b,{b.x,0,b.z});
         }
     }
     glEnd();
@@ -382,11 +385,9 @@ void facetedCeiling() {
             glScalef(0.19f,0.10f,0.19f);
             ceramicVessel(9,palette::bronze,palette::sand);
             glTranslatef(0,1.61f,0);
-            glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-            glDisable(GL_LIGHTING);
+            Finish bulb(Vec{0}, 0, {0.62f, 0.54f, 0.36f});
             color({1.0f,0.95f,0.77f});
             citylab::shapes::disk(0.30f,9);
-            glPopAttrib();
         }
     }
 }
@@ -447,7 +448,6 @@ void framedImage(GLuint texture, float width, float height) {
     block({0,0,-0.05f},{width+0.18f,height+0.18f,0.12f},kBlack);
     if(!texture) return;
     glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
-    glDisable(GL_LIGHTING);
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D,texture);
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);

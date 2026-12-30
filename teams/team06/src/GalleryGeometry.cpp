@@ -18,7 +18,8 @@ void normal(const Vec& a, const Vec& b, const Vec& c) {
 }
 
 void quad(const Vec& a, const Vec& b, const Vec& c, const Vec& d) {
-    normal(a, b, c);
+    const Vec n = glm::normalize(glm::cross(c - a, d - b));
+    glNormal3f(n.x, n.y, n.z);
     vertex(a);
     vertex(b);
     vertex(c);
@@ -94,7 +95,16 @@ void taperedBark(const Branch& shape, bool trunk) {
         const Vec outward = shape.across(t) * std::cos(a) - Vec{0, 0, std::sin(a)};
         const float shade = 0.83f + 0.07f * (side % sides % 3) + 0.10f * t;
         color(kBark * shade);
-        glNormal3f(outward.x, outward.y, outward.z);
+        // The taper tilts the side normal towards the growing tip.
+        const auto first = ring == 0 ? 0 : ring - 1;
+        const auto last = ring + 1 < levels.size() ? ring + 1 : ring;
+        const auto onRing = [&](std::size_t level) {
+            const Vec radial = shape.across(levels[level]) * std::cos(a) - Vec{0, 0, std::sin(a)};
+            return shape.center(levels[level]) + radial * (shape.radius * radii[level]);
+        };
+        const Vec tangent = -shape.across(t) * std::sin(a) - Vec{0, 0, std::cos(a)};
+        const Vec n = glm::normalize(glm::cross(tangent, onRing(last) - onRing(first)));
+        glNormal3f(n.x, n.y, n.z);
         vertex(shape.center(t) + outward * (shape.radius * radii[ring]));
     };
     for (std::size_t ring = 0; ring + 1 < levels.size(); ++ring) {
@@ -269,6 +279,7 @@ void artwork(int edition) {
 }
 
 void seat() {
+    Finish hardwood({0.12f, 0.09f, 0.06f}, 10);
     for (const float x : {-0.96f, 0.96f}) {
         block({x, 0.22f, 0.0f}, {0.22f, 0.44f, 0.68f}, ink);
     }
@@ -285,11 +296,29 @@ void bollard() {
     block({0.0f, 0.81f, 0.0f}, {0.24f, 0.06f, 0.24f}, bronze);
 }
 
-void galleryDoor() {
+void normalLine(const Vec& origin, const Vec& normal) {
+    vertex(origin);
+    vertex(origin + 0.32f * normal);
+}
+
+void galleryDoor(bool normalsOnly) {
     constexpr std::array<glm::vec2, 6> outline{{
         {-1.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 2.50f}, {0.70f, 2.80f},
         {-0.70f, 2.80f}, {-1.0f, 2.50f},
     }};
+    if (normalsOnly) {
+        glBegin(GL_LINES);
+        for (std::size_t i = 0; i < outline.size(); ++i) {
+            const auto edge = outline[(i + 1) % outline.size()] - outline[i];
+            const Vec mid{outline[i] + edge * 0.5f, 0};
+            normalLine(mid, glm::normalize(Vec{edge.y, -edge.x, 0}));
+            normalLine({mid.x, mid.y, 0.075f}, {0, 0, 1});
+            normalLine({mid.x, mid.y, -0.075f}, {0, 0, -1});
+        }
+        glEnd();
+        return;
+    }
+    Finish paint(Vec{0.23f}, 18);
     color(teal);
     extrusion(outline, 0.075f);
     for (const float face : {-1.0f, 1.0f}) {
@@ -328,6 +357,7 @@ void foldedRoof(const Vec& accent) {
 }
 
 void ribbon() {
+    Finish metal({0.91f, 0.78f, 0.57f}, 84);
     constexpr std::array<Vec, 4> faces{clay, bronze, amber, porcelain};
     glBegin(GL_QUADS);
     for (int i = 0; i < kRibbonSections; ++i) {

@@ -36,6 +36,22 @@ struct Placement {
     void apply() const;
 };
 
+// Ambient and diffuse track the vertex tint via the city's GL_COLOR_MATERIAL.
+class Finish {
+public:
+    Finish(Vec specular, float exponent, Vec emission = Vec{0.0f}) {
+        glPushAttrib(GL_LIGHTING_BIT | GL_CURRENT_BIT);
+        const GLfloat highlight[]{specular.r, specular.g, specular.b, 1};
+        const GLfloat glow[]{emission.r, emission.g, emission.b, 1};
+        glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, highlight);
+        glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, exponent);
+        glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, glow);
+    }
+    ~Finish() { glPopAttrib(); }
+    Finish(const Finish&) = delete;
+    Finish& operator=(const Finish&) = delete;
+};
+
 void color(const Vec& rgb);
 void block(const Vec& center, const Vec& size, const Vec& rgb);
 void beam(const Vec& from, const Vec& to, float width, float depth, const Vec& rgb);
@@ -44,7 +60,8 @@ void medallion(float x, float y, float z, float radius, const Vec& rgb, int slic
 void artwork(int edition);
 void seat();
 void bollard();
-void galleryDoor();
+void normalLine(const Vec& origin, const Vec& normal);
+void galleryDoor(bool normalsOnly = false);
 void foldedRoof(const Vec& accent);
 void paperSail(const Vec& tint);
 void ribbon();

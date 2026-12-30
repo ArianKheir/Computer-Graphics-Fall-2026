@@ -156,10 +156,6 @@ void wordmark() {
     MatrixFrame name;
     glScalef(1.05f,1.05f,1.0f);
     label({0,0.43f,0},"SADYKHEIR",ink);
-    MatrixFrame subtitle;
-    glTranslatef(0,-0.57f,0);
-    glScalef(0.56f,0.56f,1);
-    label({},"ART GALLERY",ink);
 }
 
 void display(const Placement& pose, int edition) {
@@ -168,7 +164,7 @@ void display(const Placement& pose, int edition) {
     artwork(edition);
 }
 
-void openDoor(GLuint mesh, const Vec& center, float hingeX, float degrees) {
+void openDoor(GLuint mesh, const Vec& center, float hingeX, float degrees, bool normalsOnly = false) {
     MatrixFrame leaf;
     glTranslatef(center.x, center.y, center.z);
     // The hinge is on the outer jamb in the door leaf's local coordinates.
@@ -176,7 +172,7 @@ void openDoor(GLuint mesh, const Vec& center, float hingeX, float degrees) {
     glRotatef(degrees, 0.0f, 1.0f, 0.0f);           // R
     glTranslatef(-hingeX, 0.0f, 0.0f);              // T(-p)
     if(mesh) glCallList(mesh);
-    else galleryDoor();
+    else galleryDoor(normalsOnly);
 }
 
 void hallRoof() {
@@ -285,6 +281,82 @@ void surrealInterior(const Colliders& hall, const InteriorImages& images) {
     hall.box({15.7f,1.65f,-8.95f},{3.6f,3.0f,0.20f});
 }
 
+// Cubic Bernstein weights and their derivatives on [0,1].
+glm::vec4 basis(float t) {
+    const float s = 1 - t;
+    return {s*s*s, 3*s*s*t, 3*s*t*t, t*t*t};
+}
+
+glm::vec4 derivative(float t) {
+    const float s = 1 - t;
+    return {-3*s*s, 3*s*s - 6*s*t, 6*s*t - 3*t*t, 3*t*t};
+}
+
+void entranceAwning(bool normalsOnly = false) {
+    // Each row runs across the entrance. The back edge embeds in the fascia.
+    constexpr Vec net[4][4] = {
+        {{-4,5,15.92f}, {-1.4f,5,15.92f}, {1.4f,5,15.92f}, {4,5,15.92f}},
+        {{-4,5,16.65f}, {-2,5.3f,16.65f}, {2,5.7f,16.65f}, {4,5,16.65f}},
+        {{-4.4f,4.6f,17.3f}, {-2,5.65f,17.55f}, {2,5.95f,17.55f}, {4.4f,4.6f,17.3f}},
+        {{-4.7f,4.5f,17.9f}, {-2,5.9f,18.25f}, {2,5.9f,18.25f}, {4.7f,4.5f,17.9f}}
+    };
+    constexpr int columns = 12, rows = 10;
+    struct Sample { Vec position, normal; };
+    Sample mesh[rows + 1][columns + 1];
+    for (int j = 0; j <= rows; ++j) {
+        const float v = static_cast<float>(j) / rows;
+        const auto bv = basis(v), dv = derivative(v);
+        for (int i = 0; i <= columns; ++i) {
+            const float u = static_cast<float>(i) / columns;
+            const auto bu = basis(u), du = derivative(u);
+            Vec p{0}, su{0}, sv{0};
+            for (int r = 0; r < 4; ++r) {
+                for (int c = 0; c < 4; ++c) {
+                    p += net[r][c] * (bu[c] * bv[r]);
+                    su += net[r][c] * (du[c] * bv[r]);
+                    sv += net[r][c] * (bu[c] * dv[r]);
+                }
+            }
+            mesh[j][i] = {p, glm::normalize(glm::cross(sv, su))};
+        }
+    }
+
+    if (normalsOnly) {
+        glBegin(GL_LINES);
+        for (const auto& row : mesh)
+            for (const auto& sample : row)
+                normalLine(sample.position, sample.normal);
+        glEnd();
+        return;
+    }
+
+    Finish enamel({0.36f, 0.41f, 0.42f}, 28);
+    glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    for (int sign : {1, -1}) {
+        const auto emit = [&](int i, int j) {
+            const auto& sample = mesh[j][i];
+            const Vec n = static_cast<float>(sign) * sample.normal;
+            glNormal3f(n.x, n.y, n.z);
+            glVertex3f(sample.position.x, sample.position.y, sample.position.z);
+        };
+        glBegin(GL_QUADS);
+        for (int j = 0; j < rows; ++j) {
+            color(j == rows - 1 ? bronze : (sign == 1 ? teal : glaze));
+            for (int i = 0; i < columns; ++i) {
+                const int start = sign == 1 ? i : i + 1;
+                emit(start, j);
+                emit(start, j + 1);
+                emit(start + sign, j + 1);
+                emit(start + sign, j);
+            }
+        }
+        glEnd();
+    }
+    glPopAttrib();
+}
+
 void exhibitionHall(const Colliders& site, const InteriorImages& images = {}) {
     MatrixFrame hall;
     kHall.apply();
@@ -322,6 +394,7 @@ void exhibitionHall(const Colliders& site, const InteriorImages& images = {}) {
         block({middle,5.05f,13.66f},{width,0.39f,4.68f},porcelain);
         block({middle,4.89f,15.95f},{width,0.13f,0.12f},bronze);
     }
+    entranceAwning();
     block({13.5f,6.54f,12.16f},{27.0f,2.98f,0.65f},limestone);
     block({-1.5f,6.54f,12.16f},{3.0f,2.98f,0.65f},limestone);
     block({0, 8.14f, 12.18f}, {55.3f, 0.34f, 0.85f}, porcelain);
@@ -332,10 +405,16 @@ void exhibitionHall(const Colliders& site, const InteriorImages& images = {}) {
     }
     {
         MatrixFrame sign;
-        glTranslatef(0, 7.01f, 12.58f);
+        glTranslatef(0, 7.11f, 12.64f);
         wordmark();
     }
     block({0, 3.55f, 12.19f}, {6.0f, 1.47f, 0.64f}, ink);
+    {
+        MatrixFrame subtitle;
+        glTranslatef(0, 3.65f, 12.6f);
+        glScalef(0.56f, 0.56f, 1);
+        label({}, "ART GALLERY", porcelain);
+    }
     block({0, 2.94f, 12.56f}, {6.0f, 0.095f, 0.11f}, bronze);
     // Keep collision on the fixed jambs. The SDK registers static boxes,
     // while the two leaves sweep away from the permanent central passage.
@@ -548,13 +627,12 @@ void backroomsWall(const Colliders& site, const InteriorImages& images,
 
 void fluorescent(float x,float y,float z,float width,float depth) {
     block({x,y+0.035f,z},{width+0.08f,0.07f,depth+0.08f},{0.48f,0.46f,0.30f});
-    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-    glDisable(GL_LIGHTING);
+    Finish diffuser(Vec{0}, 0, {0.50f, 0.53f, 0.35f});
     surface(x,y-0.007f,z,width,depth,{0.96f,1.0f,0.80f});
-    glPopAttrib();
 }
 
 void woodenFurniture(int type) {
+    Finish woodFinish(Vec{0.12f}, 12);
     const Vec wood{0.34f,0.19f,0.075f}, edge{0.48f,0.29f,0.12f};
     if(type==0) {
         block({0,0.47f,0},{0.66f,0.12f,0.65f},edge);
@@ -988,14 +1066,18 @@ public:
         doorElapsed_=0;
         doorTargetOpen_=false;
         doorHeldOpen_=false;
+        showNormals_=false;
     }
 
     void onKey(int key) override {
+        if(key=='n') showNormals_=!showNormals_;
         if(key=='o') doorHeldOpen_=!doorHeldOpen_;
         if(key=='p') sculpture_.toggleGuide();
     }
 
     void draw(const Context& context) const override {
+        glPushAttrib(GL_CURRENT_BIT | GL_LIGHTING_BIT | GL_ENABLE_BIT | GL_TEXTURE_BIT);
+        glEnable(GL_NORMALIZE);
         if (scenery_) glCallList(scenery_);
         else drawSite(context.plot(), nullptr, images_);
         drawFallingChair(chairOffset_);
@@ -1006,6 +1088,17 @@ public:
         kHall.apply();
         openDoor(doorAndFloorLists_,kLeftDoor,-1.0f,-kDoorSwing*doorOpening_);
         openDoor(doorAndFloorLists_,kRightDoor,1.0f,kDoorSwing*doorOpening_);
+        if (showNormals_) {
+            glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+            glDisable(GL_LIGHTING);
+            glNormal3f(0, 0, 1);
+            color({0.08f, 0.96f, 0.88f});
+            entranceAwning(true);
+            color({1, 0.46f, 0.08f});
+            openDoor(0, kLeftDoor, -1, -kDoorSwing * doorOpening_, true);
+            openDoor(0, kRightDoor, 1, kDoorSwing * doorOpening_, true);
+            glPopAttrib();
+        }
         drawPortraitCurtains(curtainOpening_);
         {
             MatrixFrame tree;
@@ -1022,6 +1115,7 @@ public:
         constexpr Vec location{0,kFloor+0.16f,-6.0f};
         glTranslatef(location.x,location.y,location.z);
         mirrorSculpture(images_.mirror,context.frame().cameraPosition-kHall.position-location);
+        glPopAttrib();
     }
 
 private:
@@ -1089,6 +1183,7 @@ private:
     GLuint scenery_ = 0;
     GLuint treeLists_ = 0;
     GLuint doorAndFloorLists_ = 0;
+    bool showNormals_ = false;
     InteriorImages images_;
     CourtyardSculpture sculpture_;
     CourtyardFountain fountain_;
