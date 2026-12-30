@@ -16,44 +16,22 @@ struct RowSpan {
 using RowSpans = std::array<RowSpan, 2>;
 RowSpans seatingSpans(const StadiumLayout& layout, int sector, glm::vec2 radii, float depth);
 
-enum class SeatPattern { WhiteBands, SolidRed };
-inline constexpr SeatPattern seatPattern = SeatPattern::WhiteBands;
-
-struct SeatStripSample {
-    float u;
-    glm::vec3 front;
-    glm::vec3 hinge;
-    glm::vec3 top;
-    glm::vec3 hingeNormal;
-    glm::vec3 topNormal;
-};
-
-using SeatStrip = std::vector<SeatStripSample>;
-
-struct SeatingSpan {
-    SeatStrip fine;
-    SeatStrip coarse;
-};
-
-struct SeatingRow {
+struct GrandstandSector {
     glm::vec3 origin;
-    Mesh tread;
-    glm::vec3 seatColor;
-    std::array<SeatingSpan, std::tuple_size_v<RowSpans>> spans;
+    std::array<Mesh,2> bands;
 };
 
-struct SeatingSection {
-    glm::vec3 origin;
-    int tier;
-    std::vector<SeatingRow> rows;
+struct GrandstandTier {
+    float base;
+    std::vector<GrandstandSector> sectors;
 };
 
 struct SeatingBowl {
-    std::vector<SeatingSection> sections;
+    std::array<GrandstandTier,3> grandstand;
     Mesh stairs;
     Mesh rails;
     std::array<Mesh, 8> spectators;
-    GLuint seatMask = 0;
+    GLuint seatAtlas = 0;
 };
 
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx);

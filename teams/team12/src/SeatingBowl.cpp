@@ -1,23 +1,23 @@
 #include "Materials.h"
 #include "Seating.h"
+#include "Roof.h"
+#include "Textures.h"
 
 #include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <random>
-#include <utility>
+#include <string_view>
 #include <glm/gtc/constants.hpp>
 
 namespace team12 {
 namespace {
 
-constexpr float panBackOffset = 0.15f;
 constexpr std::array<glm::vec3, 8> spectatorColors{{
     {0.82f, 0.065f, 0.13f}, {0.57f, 0.025f, 0.09f}, {0.85f, 0.83f, 0.77f},
     {0.14f, 0.20f, 0.29f}, {0.30f, 0.27f, 0.29f},
     {0.81f, 0.60f, 0.46f}, {0.57f, 0.37f, 0.25f}, {0.38f, 0.24f, 0.17f},
 }};
-constexpr glm::vec3 panNormal{0.0f, 1.0f, 0.0f};
 constexpr float maxTreadSliceAngle = 0.28f;
 
 void registerTread(citylab::Context& ctx, const StadiumLayout& layout,
@@ -69,150 +69,175 @@ void registerTread(citylab::Context& ctx, const StadiumLayout& layout,
     }
 }
 
-glm::vec3 seatColor(int tier, int row) {
-    constexpr glm::vec3 red{0.70f, 0.035f, 0.09f};
-    constexpr glm::vec3 darkRed{0.48f, 0.025f, 0.07f};
-    const bool whiteBand = seatPattern == SeatPattern::WhiteBands && tier == 1 && row == 1;
-    return whiteBand ? palette::facadeWhite : (row == 0 ? darkRed : red);
+struct DeckProfile {
+    float front, back, base, crest;
+};
+
+constexpr std::array<DeckProfile,3> deckProfiles{{
+    {.16f,6.30f,.58f,4.52f},
+    {2.35f,7.15f,6.50f,11.40f},
+    {3.15f,7.62f,12.70f,18.05f},
+}};
+
+constexpr int atlasWidth = 1024;
+constexpr int atlasHeight = 512;
+constexpr int tileHeight = 168;
+constexpr int tilePadding = 3;
+constexpr int seatRows = 10;
+constexpr int seatColumns = 128;
+
+bool hasAisle(float u) {
+    return u < .027f || u > .973f || std::abs(u-.145f) < .017f || std::abs(u-.855f) < .017f;
 }
 
-void buildSeatStrip(SeatStrip& strip, RowSpan span, glm::vec2 radii, glm::vec3 origin, float segmentLength) {
-    constexpr float frontOffset = -0.22f;
-    constexpr float topOffset = 0.22f;
-    constexpr float backrestHeight = 0.35f;
-    const auto backRadii = radii + glm::vec2{topOffset};
-    const float sweep = span.end - span.start;
-    const float width = sweep * (radii.x + radii.y) * .5f;
-    const float repeats = std::max(1.0f, std::round(width / .62f));
-    const auto speed = [&](float angle) {
-        const auto p = ovalPoint({1,1},angle);
-        return glm::length(glm::vec2{-backRadii.x*p.y,backRadii.y*p.x});
-    };
-    const float maxStep = segmentLength / std::min(backRadii.x,backRadii.y);
-    for (float angle = span.start;;) {
-        const auto axis = ovalPoint({1.0f, 1.0f}, angle);
-        const auto vertex = [&](float offset, float y) {
-            const auto p = (radii + glm::vec2{offset}) * axis;
-            return glm::vec3{p.x - origin.x, y, p.y - origin.z};
-        };
-        const glm::vec3 rise{(topOffset - panBackOffset) * axis.x, backrestHeight,
-                             (topOffset - panBackOffset) * axis.y};
-        const auto backNormal = [&](float offset) {
-            const auto edgeRadii = radii + glm::vec2{offset};
-            const glm::vec3 tangent{-edgeRadii.x * axis.y, 0.0f, edgeRadii.y * axis.x};
-            return glm::normalize(glm::cross(tangent, rise));
-        };
-        strip.push_back({repeats * (angle-span.start)/sweep, vertex(frontOffset, 0.0f), vertex(panBackOffset, 0.0f),
-                         vertex(topOffset, backrestHeight), backNormal(panBackOffset),
-                         backNormal(topOffset)});
-        if (angle == span.end) break;
-        // Speed is monotone over each quadrant, so either endpoint bounds
-        // the arc traveled by the next segment.
-        const float bound = std::min(span.end,angle+maxStep);
-        angle = std::min(span.end,angle+segmentLength/std::max(speed(angle),speed(bound)));
-    }
+bool hasDoor(float u, float v) {
+    const bool nearDoor = std::min(std::abs(u-.145f),std::abs(u-.855f)) < .027f;
+    return nearDoor && v > .18f && v < .38f;
 }
 
-void drawSeatStrips(const SeatingRow& row, bool coarse, GLuint seatMask) {
-    if (showingNormals()) {
-        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-        glDisable(GL_LIGHTING);
-        glColor3f(0.30f, 0.95f, 1.0f);
-        glBegin(GL_LINES);
-        for (const auto& span : row.spans) {
-            const auto& strip = coarse ? span.coarse : span.fine;
-            for (const auto& sample : strip) {
-                drawNormal(sample.front, panNormal);
-                drawNormal(sample.hinge, panNormal);
-                drawNormal(sample.hinge, sample.hingeNormal);
-                drawNormal(sample.top, sample.topNormal);
+GLuint makeSeatAtlas(citylab::Context& ctx) {
+    const std::array<std::string_view,3> titles{"M@NCHEN","BAYERN","FC"};
+    std::vector<unsigned char> pixels(atlasWidth*atlasHeight*4,255);
+    for (int y = 0; y < atlasHeight; ++y) {
+        const int deck = std::min(y/tileHeight,2);
+        const auto text = titles[deck];
+        const float v = std::clamp(float(y-deck*tileHeight-tilePadding)/(tileHeight-2*tilePadding-1),0.f,1.f);
+        const int cellWidth = 12;
+        const int cellHeight = 16;
+        const int left = (atlasWidth-int(6*text.size()-1)*cellWidth)/2;
+        const int letterY = int(v*(tileHeight-2*tilePadding-1)) - 26;
+        for (int x = 0; x < atlasWidth; ++x) {
+            const float u = (x+.5f)/atlasWidth;
+            const int letterX = x-left;
+            bool lettering = false;
+            if (letterX >= 0 && letterX < int(6*text.size()-1)*cellWidth &&
+                letterY >= 0 && letterY < 7*cellHeight) {
+                const auto glyph = stadiumGlyph(text[letterX/(6*cellWidth)]);
+                const int column = (letterX/cellWidth)%6;
+                lettering = column < 5 && (glyph[6-letterY/cellHeight] & (16u >> column));
+            }
+            const float row = v*seatRows-std::floor(v*seatRows);
+            const int cushion = x%(atlasWidth/seatColumns);
+            const bool edge = cushion == 0 || cushion == 7 || row < .18f;
+            glm::vec3 color = lettering ? glm::vec3{.93f,.93f,.90f} : glm::vec3{.78f,.064f,.113f};
+            color *= edge ? .46f : .91f + .07f*row;
+            if (hasAisle(u)) color = row < .17f ? glm::vec3{.39f,.050f,.056f} : glm::vec3{.68f,.108f,.13f};
+            if (hasDoor(u,v)) {
+                const bool frame = v < .201f || v > .358f ||
+                    std::min(std::abs(u-.145f),std::abs(u-.855f)) > .022f;
+                color = frame ? glm::vec3{.82f,.092f,.12f} : glm::vec3{.07f,.037f,.043f};
+            }
+            const auto offset = 4*(y*atlasWidth+x);
+            for (int channel = 0; channel < 3; ++channel) {
+                pixels[offset+channel] = static_cast<unsigned char>(255.f*color[channel]+.5f);
             }
         }
-        glEnd();
-        glPopAttrib();
-        return;
     }
-
-    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
-    if (seatMask != 0) {
-        glEnable(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, seatMask);
-        glEnable(GL_ALPHA_TEST);
-        glAlphaFunc(GL_GREATER, .48f);
-    }
-    glColor3fv(&row.seatColor.x);
-    for (const auto& span : row.spans) {
-        const auto& strip = coarse ? span.coarse : span.fine;
-        if (strip.empty()) continue;
-        glBegin(GL_QUAD_STRIP);
-        glNormal3fv(&panNormal.x);
-        for (const auto& sample : strip) {
-            glTexCoord2f(sample.u, 0.5f);
-            glVertex3fv(&sample.hinge.x);
-            glTexCoord2f(sample.u, 0.0f);
-            glVertex3fv(&sample.front.x);
-        }
-        glEnd();
-        glBegin(GL_QUAD_STRIP);
-        for (const auto& sample : strip) {
-            glTexCoord2f(sample.u, 1.0f);
-            glNormal3fv(&sample.topNormal.x);
-            glVertex3fv(&sample.top.x);
-            glTexCoord2f(sample.u, 0.5f);
-            glNormal3fv(&sample.hingeNormal.x);
-            glVertex3fv(&sample.hinge.x);
-        }
-        glEnd();
-    }
-    glPopAttrib();
+    return ctx.createTexture(atlasWidth,atlasHeight,pixels.data(),{false,true,false});
 }
 
-void addSpectators(std::array<Mesh, 8>& spectators, RowSpan span, glm::vec2 radii, float height,
-                   std::mt19937& random) {
-    constexpr float spacing = 12.5f;
-    const int count = static_cast<int>(std::round((span.end - span.start) *
-                                                  (radii.x + radii.y) * 0.5f / spacing));
-    for (int i = 0; i < count; ++i) {
-        const float jitter = std::uniform_real_distribution<float>(-0.32f, 0.32f)(random);
-        const float angle = glm::mix(span.start, span.end, (i + 0.5f + jitter) / count);
-        const auto point = ovalPoint(radii + glm::vec2{0.05f}, angle);
-        const auto horizontal = glm::normalize(glm::vec2{-std::sin(angle) * radii.x,
-                                                        std::cos(angle) * radii.y});
-        const float scale = std::uniform_real_distribution<float>(0.83f, 1.10f)(random);
-        const glm::vec2 inward{-horizontal.y,horizontal.x};
-        const auto vertex = [&](float x, float y, float depth) {
-            const auto p = point + (horizontal*x+inward*depth)*scale;
-            return glm::vec3{p.x, height + y * scale, p.y};
-        };
-        auto& batch = spectators[std::uniform_int_distribution<int>(0, 7)(random)];
-        addQuad(batch,vertex(-.18f,.04f,.16f),vertex(.18f,.04f,.16f),
-                vertex(.21f,.54f,.11f),vertex(-.21f,.54f,.11f));
-    }
-}
-
-void buildRow(SeatingRow& row, const StadiumLayout& layout, const SeatingSection& section,
-              int rowIndex, int sector, citylab::Context& ctx,
-              std::array<Mesh, 8>& spectators, std::mt19937& random) {
-    const auto& tier = layout.tiers[section.tier];
-    const auto radii = tier.firstRowRadii + glm::vec2{rowIndex * tier.rowDepth};
-    const float height = tier.firstRowHeight + rowIndex * tier.risePerRow;
-    const float tread = height - seatHeight;
-    const auto center = ovalPoint(radii, (sector + 0.5f) * glm::half_pi<float>());
-    const glm::vec3 origin{center.x, height, center.y};
-    row.origin = origin - section.origin;
-    row.seatColor = seatColor(section.tier, rowIndex);
-
-    const auto inner = radii - glm::vec2{tier.rowDepth * 0.5f};
-    const auto outer = radii + glm::vec2{tier.rowDepth * 0.5f};
-    const auto spans = seatingSpans(layout, sector, radii, tier.rowDepth);
-    for (std::size_t spanIndex = 0; spanIndex < spans.size(); ++spanIndex) {
-        const auto span = spans[spanIndex];
+void buildGrandstandSector(GrandstandTier& tier, const StadiumLayout& layout, int tierIndex, int sector) {
+    constexpr float quarter = glm::half_pi<float>();
+    const auto& profile = deckProfiles[tierIndex];
+    const auto inner = layout.innerSize*.5f;
+    const auto radii = [&](float offset) { return inner+glm::vec2{offset}; };
+    const auto center = ovalPoint(radii((profile.front+profile.back)*.5f),(sector+.5f)*quarter);
+    const glm::vec3 origin{center.x,0,center.y};
+    auto& stand = tier.sectors.emplace_back(GrandstandSector{origin,{}});
+    tier.base = profile.base;
+    const auto spans = tierIndex == 0
+        ? seatingSpans(layout,sector,radii((profile.front+profile.back)*.5f),profile.back-profile.front)
+        : RowSpans{{{sector*quarter,(sector+1)*quarter},{}}};
+    for (const auto span : spans) {
         if (span.end <= span.start) continue;
-        auto& seats = row.spans[spanIndex];
-        buildSeatStrip(seats.fine, span, radii, origin, 3.0f);
-        buildSeatStrip(seats.coarse, span, radii, origin, 6.0f);
-        addSpectators(spectators, span, radii, height, random);
-        const int segments = static_cast<int>(std::ceil((span.end - span.start) / (section.tier == 0 ? maxTreadSliceAngle : 0.22f)));
+        for (std::size_t level = 0; level < stand.bands.size(); ++level) {
+            auto& mesh = stand.bands[level];
+            const float length = (span.end-span.start)*glm::length(inner)*.72f;
+            const int segments = std::max(3,int(std::ceil(length/(level == 0 ? 5.f : 9.f))));
+            const auto point = [&](float angle, float offset, float y) {
+                const auto p = ovalPoint(radii(offset),angle);
+                return glm::vec3{p.x,y,p.y}-origin;
+            };
+            for (int i = 0; i < segments; ++i) {
+                const float a = glm::mix(span.start,span.end,float(i)/segments);
+                const float b = glm::mix(span.start,span.end,float(i+1)/segments);
+                const float height = profile.crest-profile.base;
+                const auto low = point(a,profile.front,0);
+                const auto nextLow = point(b,profile.front,0);
+                const auto high = point(a,profile.back,height);
+                const auto nextHigh = point(b,profile.back,height);
+                const auto n = glm::normalize(glm::cross(nextLow-low,high-low));
+                const float u = a/quarter-sector, nextU = b/quarter-sector;
+                const float bottom = (tierIndex*tileHeight+tilePadding+.5f)/atlasHeight;
+                const float top = ((tierIndex+1)*tileHeight-tilePadding-.5f)/atlasHeight;
+                addSmoothTriangle(mesh,{low,n,{u,bottom}},{nextLow,n,{nextU,bottom}},{nextHigh,n,{nextU,top}});
+                addSmoothTriangle(mesh,{low,n,{u,bottom}},{nextHigh,n,{nextU,top}},{high,n,{u,top}});
+            }
+        }
+    }
+}
+
+void drawGrandstand(const SeatingBowl& bowl, bool coarse) {
+    const ScopedMaterial finish{semiGloss};
+    for (const auto& tier : bowl.grandstand) {
+        const ScopedMatrix deck;
+        glTranslatef(0,tier.base,0);
+        for (const auto& stand : tier.sectors) {
+            const ScopedMatrix sector;
+            glTranslatef(stand.origin.x,0,stand.origin.z);
+            drawTexturedMesh(stand.bands[coarse],palette::facadeRed,bowl.seatAtlas);
+        }
+    }
+}
+
+void addSpectators(SeatingBowl& bowl, const StadiumLayout& layout, int tier, int sector,
+                   std::mt19937& random) {
+    constexpr float quarter = glm::half_pi<float>();
+    const auto& deck = deckProfiles[tier];
+    const auto inner = layout.innerSize*.5f;
+    const auto spans = tier == 0
+        ? seatingSpans(layout,sector,inner+glm::vec2{(deck.front+deck.back)*.5f},deck.back-deck.front)
+        : RowSpans{{{sector*quarter,(sector+1)*quarter},{}}};
+    for (const auto span : spans) {
+        if (span.end <= span.start) continue;
+        const int rows = tier == 0 ? 5 : 4;
+        for (int row = 0; row < rows; ++row) {
+            const float v = (row+.6f)/rows;
+            const auto radii = inner+glm::vec2{glm::mix(deck.front,deck.back,v)-.11f};
+            const float height = glm::mix(deck.base,deck.crest,v);
+            const float spacing = tier == 0 ? 8.5f : 7.5f;
+            const int count = int(std::round((span.end-span.start)*(radii.x+radii.y)*.5f/spacing));
+            for (int i = 0; i < count; ++i) {
+                const float jitter = std::uniform_real_distribution<float>(-.32f,.32f)(random);
+                const float angle = glm::mix(span.start,span.end,(i+.5f+jitter)/count);
+                const float u = angle/quarter-sector;
+                if (hasAisle(u) || hasDoor(u,v)) continue;
+                const auto point = ovalPoint(radii,angle);
+                const auto tangent = glm::normalize(glm::vec2{-std::sin(angle)*radii.x,std::cos(angle)*radii.y});
+                const auto vertex = [&](float offset, float y) {
+                    const auto p = point+offset*tangent;
+                    return glm::vec3{p.x,height+y,p.y};
+                };
+                const float size = std::uniform_real_distribution<float>(.82f,1.12f)(random);
+                auto& mesh = bowl.spectators[std::uniform_int_distribution<int>(0,7)(random)];
+                addQuad(mesh,vertex(-.18f*size,.02f),vertex(.18f*size,.02f),
+                        vertex(.21f*size,.54f*size),vertex(-.21f*size,.54f*size));
+            }
+        }
+    }
+}
+
+// Retain the stepped lower collision floor independently of the continuous seat skin.
+void registerBowlRow(const StadiumLayout& layout, int tierIndex, int rowIndex, int sector,
+                     citylab::Context& ctx) {
+    const auto& tier = layout.tiers[tierIndex];
+    const auto radii = tier.firstRowRadii+glm::vec2{rowIndex*tier.rowDepth};
+    const auto inner = radii-glm::vec2{tier.rowDepth*.5f};
+    const auto outer = radii+glm::vec2{tier.rowDepth*.5f};
+    const float tread = tier.firstRowHeight+rowIndex*tier.risePerRow-seatHeight;
+    for (const auto span : seatingSpans(layout,sector,radii,tier.rowDepth)) {
+        if (span.end <= span.start) continue;
+        const int segments = static_cast<int>(std::ceil((span.end - span.start) / (tierIndex == 0 ? maxTreadSliceAngle : 0.22f)));
         const auto angle = [&](int i) { return span.start + (span.end - span.start) * i / segments; };
         const auto outlineOf = [&](int first, int last) -> std::array<glm::vec2, 4> {
             const float a = angle(first), b = angle(last);
@@ -234,21 +259,6 @@ void buildRow(SeatingRow& row, const StadiumLayout& layout, const SeatingSection
                 } else {
                     registerTread(ctx, layout, merged, tread);
                 }
-            }
-            const auto vertex = [&](int corner, float y) {
-                const auto p = outline[corner];
-                return glm::vec3{p.x, y, p.y} - origin;
-            };
-            addQuad(row.tread, vertex(0, tread), vertex(1, tread), vertex(2, tread), vertex(3, tread));
-            addQuad(row.tread, vertex(1, tread), vertex(1, 0.0f), vertex(2, 0.0f), vertex(2, tread));
-            if (rowIndex == tier.rows - 1) {
-                addQuad(row.tread, vertex(3, tread), vertex(3, 0.0f), vertex(0, 0.0f), vertex(0, tread));
-            }
-            if (i == 0) {
-                addQuad(row.tread, vertex(0, tread), vertex(0, 0.0f), vertex(1, 0.0f), vertex(1, tread));
-            }
-            if (i == segments - 1) {
-                addQuad(row.tread, vertex(2, tread), vertex(2, 0.0f), vertex(3, 0.0f), vertex(3, tread));
             }
         }
     }
@@ -316,41 +326,24 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx) {
     SeatingBowl bowl;
     std::mt19937 random{1203};
-    // One repeating seat silhouette with a narrow gap and rounded corners.
-    std::array<unsigned char,32*32*4> mask{};
-    for (int y = 0; y < 32; ++y) {
-        for (int x = 0; x < 32; ++x) {
-            const int inset = 3 + std::max(0, std::abs(y-16)-12);
-            const int p = (32*y+x)*4;
-            mask[p] = mask[p+1] = mask[p+2] = 255;
-            mask[p+3] = x >= inset && x < 32-inset ? 255 : 0;
-        }
-    }
-    bowl.seatMask = ctx.createTexture(32,32,mask.data(),{true,true,false});
-
+    bowl.seatAtlas = makeSeatAtlas(ctx);
     for (int tier = 0; tier < static_cast<int>(layout.tiers.size()); ++tier) {
         for (int sector = 0; sector < seatingSectors; ++sector) {
-            const auto center = ovalPoint(layout.tiers[tier].firstRowRadii,
-                                          (sector + 0.5f) * glm::half_pi<float>());
-            SeatingSection section{{center.x, 0.0f, center.y}, tier, {}};
             for (int row = 0; row < layout.tiers[tier].rows; ++row) {
-                buildRow(section.rows.emplace_back(), layout, section, row, sector, ctx, bowl.spectators, random);
+                registerBowlRow(layout,tier,row,sector,ctx);
             }
-            bowl.sections.push_back(std::move(section));
+        }
+    }
+    for (int tier = 0; tier < static_cast<int>(bowl.grandstand.size()); ++tier) {
+        for (int sector = 0; sector < seatingSectors; ++sector) {
+            buildGrandstandSector(bowl.grandstand[tier],layout,tier,sector);
+            addSpectators(bowl,layout,tier,sector,random);
         }
     }
     buildStairs(bowl, layout, ctx);
-    [[maybe_unused]] std::size_t vertices = 3 * (bowl.stairs.size() + bowl.rails.size());
-    for (const auto& section : bowl.sections) {
-        for (const auto& row : section.rows) {
-            vertices += 3 * row.tread.size();
-            for (const auto& span : row.spans) {
-                const auto& strip = span.fine;
-                // Feedback counts each of the two quads as two triangles.
-                if (!strip.empty()) vertices += 12 * (strip.size() - 1);
-            }
-        }
-    }
+    [[maybe_unused]] std::size_t vertices = 3*(bowl.stairs.size()+bowl.rails.size());
+    for (const auto& tier : bowl.grandstand)
+        for (const auto& sector : tier.sectors) vertices += 3 * sector.bands[0].size();
     for (const auto& mesh : bowl.spectators) vertices += 3 * mesh.size();
     assert(vertices <= vertexBudget::seating);
     return bowl;
@@ -359,21 +352,8 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx) 
 void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips) {
     drawMesh(bowl.stairs, palette::concrete);
     { const ScopedMaterial finish{polished}; drawMesh(bowl.rails, palette::steel); }
-    glPushAttrib(GL_LINE_BIT);
-    glLineWidth(2.0f);
-    for (const auto& section : bowl.sections) {
-        const ScopedMatrix sectionFrame;
-        glTranslatef(section.origin.x, section.origin.y, section.origin.z);
-        const auto treadColor = section.tier == 0 ? glm::vec3{0.38f, 0.38f, 0.40f} : glm::vec3{0.44f, 0.42f, 0.44f};
-        for (const auto& row : section.rows) {
-            const ScopedMatrix rowFrame;
-            glTranslatef(row.origin.x, row.origin.y, row.origin.z);
-            drawMesh(row.tread, treadColor);
-            const ScopedMaterial seatMaterial{semiGloss};
-            drawSeatStrips(row, coarseStrips, bowl.seatMask);
-        }
-    }
-    glPopAttrib();
+    drawGrandstand(bowl,coarseStrips);
+
 }
 
 void drawSpectators(const SeatingBowl& bowl) {
