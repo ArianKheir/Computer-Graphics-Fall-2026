@@ -111,7 +111,8 @@ void drawSignFace(glm::vec3 position, glm::vec2 size, float yawDegrees, GLuint t
 void drawVerticalPanel(glm::vec3 center, float width, float height, glm::vec3 color);
 
 // Recessed-looking clerestory bands on the three secondary elevations.
-void drawClerestories(float halfWidth, float halfDepth, float height, bool ticketOffice = false) {
+void drawClerestories(float halfWidth, float halfDepth, float height,
+                      bool ticketOffice = false, bool litPanes = false) {
     for (int side : {-1,1,2}) {
         const ScopedMatrix wall;
         glRotatef(90.f*side,0,1,0);
@@ -119,16 +120,19 @@ void drawClerestories(float halfWidth, float halfDepth, float height, bool ticke
         const float z = side == 2 ? halfDepth : halfWidth;
         const int bays = ticketOffice && side==2 ? 4 : std::max(2,int(span));
         const float pitch = (2*span-.64f)/bays;
-        if (!(ticketOffice && side == 2)) {
+        if (!litPanes && !(ticketOffice && side == 2)) {
             drawVerticalPanel({0,height,z+.012f},pitch*bays,.96f,graphite);
             drawVerticalPanel({0,height-.53f,z+.014f},pitch*bays,.10f,deepRed);
         }
         for (int i=0; i<bays; ++i) {
             const float x = pitch*(i+.5f-.5f*bays);
-            if (ticketOffice && side == 2) {
-                if (std::abs(x) < pitch * .5f + .55f) continue;
-                drawVerticalPanel({x,height,z+.012f},pitch,.96f,graphite);
+            const bool rearTicketBay = ticketOffice && side == 2;
+            if (rearTicketBay && std::abs(x) < pitch * .5f + .55f) continue;
+            if (litPanes) {
+                drawVerticalPanel({x,height,z+.027f},pitch-.12f,.78f,{.09f,.07f,.05f});
+                continue;
             }
+            if (rearTicketBay) drawVerticalPanel({x,height,z+.012f},pitch,.96f,graphite);
             {
                 const ScopedMaterial finish{polished};
                 drawVerticalPanel({x,height,z+.023f},pitch-.10f,.80f,windowGlass);
@@ -138,7 +142,7 @@ void drawClerestories(float halfWidth, float halfDepth, float height, bool ticke
     }
 }
 
-void drawTicketOffice(const Footprint& office, GLuint sign, GLuint wood) {
+void drawTicketOffice(const Footprint& office, GLuint sign, GLuint wood, GLuint concrete) {
     const ScopedMatrix booth;
     glTranslatef(office.center.x, 0.0f, office.center.y);
     glRotatef(ticketOfficeYaw, 0.0f, 1.0f, 0.0f);
@@ -147,9 +151,9 @@ void drawTicketOffice(const Footprint& office, GLuint sign, GLuint wood) {
 
     drawClerestories(2.6f,1.70f,2.02f,true);
     drawBox({0,0.09f,0}, {5.2f,0.18f,3.4f}, palette::concrete);
-    drawBox({0,1.58f,-1.59f}, {5.2f,2.80f,0.22f}, palette::facadeWhite);
+    drawTexturedBox({0,1.58f,-1.59f}, {5.2f,2.80f,0.22f}, palette::facadeWhite, concrete, 3.f);
     for (const float x : {-2.49f, 2.49f}) {
-        drawBox({x,1.58f,-0.01f}, {0.22f,2.80f,2.94f}, palette::facadeWhite);
+        drawTexturedBox({x,1.58f,-0.01f}, {0.22f,2.80f,2.94f}, palette::facadeWhite, concrete, 3.f);
     }
 
     // Break the storefront wall at the two recessed sales windows.
@@ -168,6 +172,8 @@ void drawTicketOffice(const Footprint& office, GLuint sign, GLuint wood) {
         drawWayfinding(sign, x < 0 ? Wayfinding::TicketOne : Wayfinding::TicketTwo,
                        {x,2.24f,1.72f}, 1.44f,.24f);
         drawTexturedBox({x,0.99f,1.69f}, {2.13f,0.12f,0.42f}, palette::facadeWhite, wood, 1.6f);
+        const ScopedMaterial finish{polished};
+        drawBox({x,1.066f,1.76f},{.42f,.032f,.24f},{.43f,.49f,.54f});
     }
     drawBox({0,1.29f,-1.72f}, {1.17f,2.22f,0.10f}, palette::steel);
     drawBox({0,1.26f,-1.78f}, {1.00f,2.10f,0.04f}, palette::facadeRed);
@@ -553,7 +559,8 @@ void drawWheel(float x, float z, float side) {
     drawMesh(rim, {.60f,.64f,.69f});
 }
 
-void drawCar(const CarModel& model, glm::vec3 paint) {
+void drawCar(int modelIndex, glm::vec3 paint) {
+    const auto& model = carModels[modelIndex];
     const float w = model.width*.5f, l = model.length*.5f;
     Mesh body, cabin, glazing, bumper, mirrors, plates;
     auto ring = [](float width, float y, float rear, float front) -> std::array<glm::vec3,4> {
@@ -641,6 +648,15 @@ void drawCar(const CarModel& model, glm::vec3 paint) {
         drawMesh(body, paint);
         drawMesh(cabin, paint);
         drawMesh(mirrors, paint);
+        if (modelIndex == 3) {
+            drawBox({0,belt[0].y+.12f,-l*.85f},{w*1.76f,.26f,.064f},graphite);
+            drawBox({0,belt[0].y+.264f,-l*.85f},{w*1.84f,.051f,.22f},paint);
+        } else if (modelIndex == 2) {
+            for (float side : {-1.f,1.f}) {
+                drawBox({side*w*.55f,roof[0].y+.034f,(roof[0].z+roof[2].z)*.5f},
+                        {.063f,.068f,(roof[2].z-roof[0].z)*.89f},{.62f,.67f,.71f});
+            }
+        }
     }
     { const ScopedMaterial finish{polished}; drawMesh(glazing, {.11f, .18f, .23f}); }
     drawMesh(bumper, graphite);
@@ -826,7 +842,9 @@ void drawParking(const Footprint& parking, GLuint signs) {
         glTranslatef(p.x,.143f,p.y);
         glRotatef(car.row > 0 ? 0.0f : 180.0f,0,1,0);
         glScalef(scale,scale,scale);
-        drawCar(carModels[car.model],car.color);
+        const auto& model = carModels[car.model];
+        drawUnderbodyShade(.0015f/scale,{model.width*.91f,model.length*.91f});
+        drawCar(car.model,car.color);
     }
     for (int row : {-1,1}) {
         for (int stall = 0; stall < 6; ++stall) {
@@ -1000,7 +1018,7 @@ void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facili
     drawParking(layout.parking, facilities.wayfinding);
     drawOperationsCenter(layout.operationsCenter, textures);
     drawFanShop(layout.fanShop, facilities.wayfinding, textures);
-    drawTicketOffice(layout.ticketOffice, facilities.wayfinding, textures.wood);
+    drawTicketOffice(layout.ticketOffice, facilities.wayfinding, textures.wood, textures.concrete);
     drawPlaza(layout, facilities.wayfinding, facilities.entranceCanopy, textures.cloth, textures.wood);
     for (const auto& gate : layout.turnstiles) {
         drawWayfinding(facilities.wayfinding,Wayfinding::Validate,
@@ -1098,6 +1116,27 @@ void drawFacilityLights(const StadiumLayout& layout, float night) {
     drawBox(lamp + glm::vec3{0.25f, 0.16f, 0.27f}, {0.84f, 0.18f, 0.72f}, palette::steel);
     const auto shop = layout.fanShop;
     const auto front = shop.center.y + shop.size.y * 0.5f;
+    if (night > 0 && !showingNormals()) {
+        const ScopedMaterial windows{emissive, glm::vec3{.24f,.18f,.10f} * night};
+        const auto clerestoryGlow = [](const Footprint& building, float halfWidth, float halfDepth) {
+            const ScopedMatrix walls;
+            glTranslatef(building.center.x,0,building.center.y);
+            const float scale = building.size.x / (2*halfWidth);
+            glScalef(scale,scale,scale);
+            drawClerestories(halfWidth,halfDepth,2.55f,false,true);
+        };
+        clerestoryGlow(shop,8,5);
+        clerestoryGlow(layout.operationsCenter,6,4);
+        const auto& office = layout.ticketOffice;
+        const ScopedMatrix booth;
+        glTranslatef(office.center.x,0,office.center.y);
+        glRotatef(ticketOfficeYaw,0,1,0);
+        const float scale = office.size.x / ticketOfficeSize.x;
+        glScalef(scale,scale,scale);
+        drawClerestories(2.6f,1.70f,2.02f,true,true);
+        for (float x : {-1.215f,1.215f})
+            drawVerticalPanel({x,1.575f,1.6215f},1.91f,.92f,{.09f,.07f,.05f});
+    }
     const ScopedMaterial glow{emissive, glm::vec3{0.9f, 0.52f, 0.23f} * night};
     drawBox(lamp, {0.41f, 0.14f, 0.34f}, {0.79f, 0.72f, 0.58f});
     for (float side : {-1.0f, 1.0f}) {
@@ -1115,14 +1154,17 @@ void drawFacilityLights(const StadiumLayout& layout, float night) {
     for (const auto offset : parkingLampOffsets) {
         const auto p = layout.parking.center + offset * parkingScale;
         drawBox({p.x,3.242f,p.y}, {.38f,.036f,.22f}, white);
+        drawLampPool({p.x,asphaltHeight+.004f,p.y},2.6f,night);
     }
     const ScopedMatrix booth;
     glTranslatef(layout.ticketOffice.center.x,0,layout.ticketOffice.center.y);
     glRotatef(ticketOfficeYaw,0,1,0);
     const float boothScale = layout.ticketOffice.size.x / ticketOfficeSize.x;
     glScalef(boothScale,boothScale,boothScale);
-    for (float x : {-1.215f,1.215f})
+    for (float x : {-1.215f,1.215f}) {
         drawBox({x,3.012f,2.33f}, {1.58f,.035f,.14f}, white);
+        drawLampPool({x,.128f/boothScale,2.67f},2.6f,night);
+    }
 }
 
 void drawPlayerTunnel(const StadiumLayout& layout, GLuint concrete) {

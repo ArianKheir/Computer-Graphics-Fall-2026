@@ -62,8 +62,9 @@ void drawPortal(const StadiumLayout& layout, GLuint texture, const Canopy& canop
     glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
-    drawTexturedMesh(canopy.clothFront, deepRed, cloth);
-    if (!showingNormals()) drawTexturedMesh(canopy.clothBack, deepRed, cloth);
+    constexpr glm::vec3 canopyRed{.68f,.045f,.133f};
+    drawTexturedMesh(canopy.clothFront, deepRed, cloth, canopyRed);
+    if (!showingNormals()) drawTexturedMesh(canopy.clothBack, deepRed, cloth, canopyRed);
     glPopAttrib();
     if (showingNormals()) drawSurfaceMarker(canopy.midpoint);
     drawBox({0,3.37f,d+.14f}, {8.20f,1.03f,.36f}, graphite);

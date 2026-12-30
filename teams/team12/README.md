@@ -416,4 +416,18 @@ The lawn grid is finer near the light pools. The tree crowns, round goals, colla
 
 [Daylight portal and cables](report/phase3/final-portal.jpg) · [Night plaza](report/phase3/final-night.jpg) · [Fan shop](report/phase3/final-shop.jpg) · [Pitch and scoreboard](report/phase3/final-pitch.jpg) · [Fountain](report/phase3/final-fountain.jpg)
 
+### Second polish pass
+
+| CityLab Release checkpoint | Vertices | Mean draw | Textures |
+| --- | ---: | ---: | ---: |
+| Before the second pass | 92,127 | 2.76 ms | 16 |
+| 1. Crowd density and texture reuse | 92,502 | 1.82 ms | 16 |
+| 2. Night atmosphere and reader feedback | 92,502 | 1.79 ms | 16 |
+| 3. Keepers and architectural details | 93,486 | 1.79 ms | 16 |
+| 4. Final budget audit | 93,486 | 1.76 ms | 16 |
+
+The crowd grew from 83 to 137 figures at 30 vertices per spectator. The fine bowl measures 16,290 vertices with the crowd, and the coarse bowl measures 12,822. A full-day sweep at one-minute intervals across four animation states sampled 96,084 vertices at 05:06. The peak leaves 3,916 vertices of headroom. Subtracting the fine bowl gives the 79,794 vertices recorded in `vertexBudget::measuredOutsideBowl`. The final checker passed with zero failures, warnings or lint issues. It measured 329 colliders and zero team lights by day and four at night. The 10 m gate passed.
+
+The dugout seats reuse the cushion texture, the supporter panels reuse the neutral woven cloth, and the office walls and player route reuse concrete. The monument reuses the fountain stone. Window emission, lamp pools, the Spidercam beam and the reader flash draw per frame. The keepers track passes and dive on shots using elapsed time. **G** triggers the reader flash, **H** shows normals, and **F8** restores both keepers and the turnstiles.
+
 Existing team credits and visual references appear in the earlier report. Phase 3 uses the CityLab SDK, the course constraints in the Phase 3 plan supplied by Mahan, and procedural texture pixels. OpenAI Codex assisted with C++ implementation, image conversion and capture, verification, and the report. Phase 3 member contributions, instructor feedback on the first two phases, and the submission date await team confirmation.

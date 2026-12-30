@@ -209,6 +209,12 @@ void addFloodlightMasts(StadiumRoof& roof, const StadiumLayout& layout) {
             addSteelMember(mast, top, lower, 0.125f);
             addSteelMember(mast, foot, lower, 0.16f);
             addSteelMember(mast, foot, crown - side * right * 0.48f, 0.085f);
+            for (float spread : {.14f,.245f}) {
+                const auto p = ovalPoint(layout.innerSize*.5f+glm::vec2{2.2f},
+                                         end*glm::half_pi<float>() + side*spread);
+                roof.mastStays.push_back(top);
+                roof.mastStays.push_back({p.x,layout.roofHeight+.018f,p.y});
+            }
         }
         addSteelMember(mast, crown - right * 0.48f, crown + right * 0.48f, 0.11f);
         addSteelMember(mast, lightBar - right * 1.32f, lightBar + right * 1.32f, 0.13f);
@@ -440,6 +446,7 @@ void drawStadiumRoof(const StadiumRoof& roof) {
     drawMesh(roof.roofRing, palette::steel);
     drawMesh(roof.lampHousings, {0.16f, 0.18f, 0.22f});
     drawMesh(roof.floodlightMasts, {0.35f, 0.40f, 0.46f});
+    drawSteelLines(roof.mastStays,{.36f,.42f,.48f});
     for (const auto& support : roof.supports) {
         const auto top = support.columnTop;
         drawBox({top.x, top.y * 0.5f, top.z}, {0.22f, top.y, 0.22f}, palette::concrete);

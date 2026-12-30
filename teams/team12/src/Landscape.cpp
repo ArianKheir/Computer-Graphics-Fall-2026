@@ -99,31 +99,38 @@ void roundFootballPanels(Mesh& panels) {
     panels.swap(curved);
 }
 
-void drawMonument(const StadiumLayout& layout, const StadiumGrounds& grounds) {
+void drawMonument(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint stone) {
     const ScopedMatrix monument;
     glTranslatef(layout.monument.center.x,.12f,layout.monument.center.y);
     const float scale = layout.monument.size.x / 5.0f;
     glScalef(scale,1,scale);
     // Revolve the stepped stone rim, planted ring and tapered support together.
-    const auto ring = [](float r0,float y0,float r1,float y1,glm::vec3 color) {
+    const auto ring = [stone](float r0,float y0,float r1,float y1,glm::vec3 color,bool stoneBand = false) {
         Mesh band;
         const auto point = [](int i,float radius,float height) {
             const auto v = ovalPoint({radius,radius},glm::two_pi<float>()*i/20);
             return glm::vec3{v.x,height,v.y};
         };
         for (int i=0; i<20; ++i) {
-            addQuad(band,point(i,r0,y0),point(i,r1,y1),point(i+1,r1,y1),point(i+1,r0,y0));
+            const auto a = point(i,r0,y0), b = point(i,r1,y1);
+            const auto c = point(i+1,r1,y1), d = point(i+1,r0,y0);
+            const auto normal = glm::normalize(glm::cross(b-a,d-a));
+            const float repeat = std::max(1.f,std::round(glm::pi<float>()*(r0+r1)/1.5f));
+            const float u = repeat*i/20.f, next = repeat*(i+1)/20.f;
+            const float v = std::hypot(r1-r0,y1-y0);
+            addSmoothTriangle(band,{a,normal,{u,0}},{b,normal,{u,v}},{c,normal,{next,v}});
+            addSmoothTriangle(band,{a,normal,{u,0}},{c,normal,{next,v}},{d,normal,{next,0}});
         }
-        drawMesh(band,color);
+        drawTexturedMesh(band,color,stoneBand ? stone : 0);
     };
-    ring(2.4f,0,2.4f,.32f,palette::steel);
-    ring(2.4f,.32f,2.16f,.32f,ivory);
+    ring(2.4f,0,2.4f,.32f,palette::steel,true);
+    ring(2.4f,.32f,2.16f,.32f,ivory,true);
     ring(2.16f,.32f,1.8f,.55f,foliage);
     ring(1.8f,.55f,1.15f,.45f,lawn);
-    ring(1.15f,.45f,.85f,.67f,ivory);
+    ring(1.15f,.45f,.85f,.67f,ivory,true);
     ring(.85f,.67f,.54f,1.88f,palette::facadeRed);
     ring(.54f,1.88f,.84f,2.05f,palette::steel);
-    ring(.84f,2.05f,.35f,2.16f,ivory);
+    ring(.84f,2.05f,.35f,2.16f,ivory,true);
     const ScopedMatrix ball;
     glTranslatef(0.0f, 3.27f, 0.0f);
     glRotatef(18.0f, 0.0f, 0.0f, 1.0f);
@@ -182,6 +189,59 @@ void drawTree(const LandscapeTree& tree) {
     drawMesh(trunk, wood);
     drawMesh(crown, foliage + glm::vec3{.015f,.026f,.008f}*(tree.height-4.0f));
 
+}
+
+void drawBicycle(glm::vec3 paint) {
+    if (showingNormals()) return;
+    constexpr float radius = .31f;
+    constexpr float wheelbase = 1.08f;
+    constexpr int sides = 10;
+    const glm::vec3 rear{0,radius,-wheelbase*.5f}, front{0,radius,wheelbase*.5f};
+    constexpr glm::vec3 crank{0,.32f,-.09f}, seat{0,.79f,-.24f}, fork{0,.73f,.34f};
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glColor3f(.11f,.13f,.16f);
+    glLineWidth(2.f);
+    for (const auto hub : {rear,front}) {
+        glBegin(GL_LINE_LOOP);
+        for (int i = 0; i < sides; ++i) {
+            const auto rim = ovalPoint(glm::vec2{radius},glm::two_pi<float>()*i/sides);
+            glVertex3f(hub.x,hub.y-rim.x,hub.z+rim.y);
+        }
+        glEnd();
+    }
+    glColor3fv(&paint.x);
+    glBegin(GL_LINES);
+    for (const auto p : {rear,seat, seat,fork, fork,crank, crank,seat, rear,crank, fork,front})
+        glVertex3fv(&p.x);
+    glEnd();
+    glColor3f(.49f,.54f,.58f);
+    glLineWidth(1.f);
+    glBegin(GL_LINES);
+    for (const auto hub : {rear,front}) {
+        for (int i = 0; i < sides; i += 2) {
+            const auto rim = ovalPoint(glm::vec2{radius},glm::two_pi<float>()*i/sides);
+            glVertex3fv(&hub.x);
+            glVertex3f(hub.x,hub.y-rim.x,hub.z+rim.y);
+        }
+    }
+    glVertex3fv(&fork.x);
+    glVertex3f(0,.91f,.37f);
+    glVertex3f(-.23f,.91f,.42f);
+    glVertex3f(.23f,.91f,.42f);
+    glVertex3f(0,.91f,.37f);
+    glVertex3f(0,.91f,.42f);
+    glVertex3f(0,seat.y-.03f,seat.z);
+    glVertex3f(0,seat.y+.08f,seat.z-.03f);
+    glEnd();
+    glColor3f(.12f,.14f,.16f);
+    glLineWidth(3.f);
+    glBegin(GL_LINES);
+    glVertex3f(0,seat.y+.08f,seat.z-.16f);
+    glVertex3f(0,seat.y+.08f,seat.z+.04f);
+    glEnd();
+    glPopAttrib();
 }
 
 void drawLamp() {
@@ -320,7 +380,7 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
     return grounds;
 }
 
-void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint pavingTexture, GLuint lawnTexture) {
+void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint pavingTexture, GLuint lawnTexture, GLuint concrete) {
     const float halfWidth = layout.plot.width*.5f, halfDepth = layout.plot.depth*.5f;
     const float splitX = -halfWidth*.38f, splitZ = halfDepth*.30f;
     Mesh grass;
@@ -342,7 +402,7 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
         const float spacing = i == 4 ? 1.45f : i == 0 || i == 1 || i == 2 || i == 5 ? 2.5f : 200.0f;
         drawTiledGround(path, height, palette::paving, pavingTexture, 2.0f, spacing);
     }
-    drawPad(layout.playerRoute, 0.12f, palette::concrete);
+    drawTiledGround(layout.playerRoute, .12f, palette::concrete, concrete, 3.f, 200.f);
     const float scale = layout.outerSize.x/112.0f;
     const auto plaza = [&](float x,float z,float w,float d,float y,glm::vec3 color) {
         const float spacing = (z > 28.0f && z < 30.0f) ? 1.5f : z == 33.5f ? 2.4f : 200.0f;
@@ -396,7 +456,7 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     drawPaving({bikeCourt, glm::vec2{6.5f, 1.45f} * scale}, .12f, palette::paving);
 }
 
-void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint wood) {
+void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint wood, GLuint stone) {
     for (const auto& tree : grounds.trees) {
         for (const auto& path : layout.paths) {
             const auto d = glm::abs(tree.position-path.center);
@@ -429,6 +489,12 @@ void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, G
         glTranslatef(bikeCourt.x+x*scale,.12f,bikeCourt.y);
         for (float z : {-.31f,.31f}) drawBox({0,.31f,z},{.06f,.62f,.06f},plazaPalette::metal);
         drawBox({0,.62f,0},{.065f,.07f,.67f},plazaPalette::metal);
+        if (x == -2.25f || x == .75f) {
+            glTranslatef(.16f,0,0);
+            glScalef(scale,scale,scale);
+            glRotatef(12.f,0,0,1);
+            drawBicycle(x < 0 ? glm::vec3{.85f,.085f,.11f} : glm::vec3{.07f,.48f,.67f});
+        }
     }
     for (float run : {.18f,.43f,.68f,.90f}) {
         const auto gatePath = layout.paths[0];
@@ -440,10 +506,40 @@ void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, G
                                                          i*glm::two_pi<float>()/3);
         drawBox({p.x,.51f,p.y},{.22f,.083f,.20f},palette::steel);
     }
-    drawMonument(layout, grounds);
+    drawMonument(layout, grounds, stone);
+}
+
+void drawLampPool(glm::vec3 center, float radius, float night) {
+    if (night <= 0 || showingNormals()) return;
+    constexpr int slices = 10;
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT | GL_LIGHTING_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glShadeModel(GL_SMOOTH);
+    glBegin(GL_TRIANGLE_FAN);
+    glColor4f(.98f,.66f,.34f,.18f*night);
+    glVertex3fv(&center.x);
+    glColor4f(.98f,.66f,.34f,0);
+    for (int i = 0; i <= slices; ++i) {
+        const auto p = ovalPoint(glm::vec2{radius},-i*glm::two_pi<float>()/slices);
+        glVertex3f(center.x+p.x,center.y,center.z+p.y);
+    }
+    glEnd();
+    glPopAttrib();
 }
 
 void drawLandscapeLights(const StadiumLayout& layout, const StadiumGrounds& grounds, float night) {
+    const float scale = layout.outerSize.x/112.0f;
+    for (const auto& lamp : grounds.lamps) {
+        const float yaw = glm::radians(lamp.yaw);
+        const auto p = lamp.position + .36f*lamp.scale*glm::vec2{std::sin(yaw),std::cos(yaw)};
+        // The promenade apron and the shop-side walkway have different surface heights.
+        const float paving = lamp.ground >= .09f ? .09f : .109f;
+        drawLampPool({p.x,paving+.004f,p.y},2.6f*scale,night);
+    }
     const ScopedMaterial glow{emissive, glm::vec3{.48f, .32f, .16f} * night};
     drawObjects(grounds.lamps, [] { drawBox({0,2.76f,.36f}, {.20f,.07f,.26f}, ivory); });
     for (float run : {.18f,.43f,.68f,.90f}) {

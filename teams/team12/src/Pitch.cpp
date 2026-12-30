@@ -61,7 +61,7 @@ void goalBar(glm::vec3 origin, float height, bool crossbar = false) {
     citylab::shapes::cylinder(goalPostWidth*.5f,height,8,false);
 }
 
-void drawDugout() {
+void drawDugout(GLuint cushions) {
     constexpr float h = dugoutHalfLength;
     constexpr glm::vec3 frame{0.16f, 0.18f, 0.21f};
     constexpr glm::vec3 canopy{0.37f, 0.41f, 0.46f};
@@ -95,8 +95,9 @@ void drawDugout() {
 
     drawBox({0,.30f,-1.08f},{2*h-.62f,.33f,.36f},frame);
     const auto seat = [&](float left, float right, float backHeight, glm::vec3 paint) {
-        drawBox({(left+right)*.5f,.50f,-.97f},{right-left,.12f,.48f},paint);
-        drawBox({(left+right)*.5f,.53f+backHeight*.5f,-1.18f},{right-left,backHeight,.14f},paint);
+        drawTexturedBox({(left+right)*.5f,.50f,-.97f},{right-left,.12f,.48f},paint,cushions,.52f,paint);
+        drawTexturedBox({(left+right)*.5f,.53f+backHeight*.5f,-1.18f},{right-left,backHeight,.14f},
+                        paint,cushions,.52f,paint);
     };
     seat(-h+.31f,-.27f,.57f,red);
     seat(-.25f,.25f,.69f,coachRed);
@@ -236,7 +237,7 @@ PitchScene makePitch(const StadiumLayout& layout) {
     for (float end : {-1.f,1.f}) {
         const float left = end < 0 ? -x : x-3.6f*scale;
         const float depth = 6.0f * scale;
-        addGrid(scene.goalWear,{left,.002f,depth},{3.6f*scale,0,0},{0,0,-2*depth},
+        addGrid(scene.goalWear,{left,.006f,depth},{3.6f*scale,0,0},{0,0,-2*depth},
                 2.6f,{left/4.f,-depth/4.f},{.9f*scale,.5f*depth});
     }
     // Continue the turf under the goal stays, inside the shared clearance envelope.
@@ -298,7 +299,7 @@ void applyPitchTransform(const StadiumLayout& layout) {
     glRotatef(layout.pitchYawDegrees, 0.0f, 1.0f, 0.0f);
 }
 
-void drawPitch(const StadiumLayout& layout, const PitchScene& scene, GLuint turf) {
+void drawPitch(const StadiumLayout& layout, const PitchScene& scene, GLuint turf, GLuint cushions) {
     const ScopedMatrix pitchFrame;
     applyPitchTransform(layout);
     drawTexturedMesh(scene.runoff, {0.13f, 0.34f, 0.16f}, turf, {.87f,.88f,.87f});
@@ -316,7 +317,7 @@ void drawPitch(const StadiumLayout& layout, const PitchScene& scene, GLuint turf
         const ScopedMatrix dugoutFrame;
         glTranslatef(sign * dugoutOffset * scale, 0.0f, dugoutZ);
         glScalef(scale, scale, scale);
-        drawDugout();
+        drawDugout(cushions);
     }
     for (const float sign : {-1.0f, 1.0f}) {
         const ScopedMatrix goalFrame;
