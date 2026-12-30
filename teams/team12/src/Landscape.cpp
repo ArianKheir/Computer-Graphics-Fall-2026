@@ -78,6 +78,27 @@ void buildFootball(Mesh& whitePanels, Mesh& blackPanels) {
 
 namespace {
 
+void roundFootballPanels(Mesh& panels) {
+    Mesh curved;
+    curved.reserve(panels.size() * 4);
+    for (const auto& face : panels) {
+        const auto& [a, b, c] = face.vertices;
+        const float radius = glm::length(a.position);
+        const auto project = [=](glm::vec3 point) -> SurfaceVertex {
+            const auto normal = glm::normalize(point);
+            return {normal * radius, normal};
+        };
+        const auto ab = project(a.position + b.position);
+        const auto bc = project(b.position + c.position);
+        const auto ca = project(c.position + a.position);
+        addSmoothTriangle(curved, project(a.position), ab, ca);
+        addSmoothTriangle(curved, ab, project(b.position), bc);
+        addSmoothTriangle(curved, ca, bc, project(c.position));
+        addSmoothTriangle(curved, ab, bc, ca);
+    }
+    panels.swap(curved);
+}
+
 void drawMonument(const StadiumLayout& layout, const StadiumGrounds& grounds) {
     const ScopedMatrix monument;
     glTranslatef(layout.monument.center.x, 0.02f, layout.monument.center.y);
@@ -152,8 +173,34 @@ void drawLamp() {
 
 void drawBollard() {
     drawBox({0,0.07f,0}, {0.30f,0.14f,0.30f}, palette::steel);
-    drawBox({0,0.43f,0}, {0.17f,0.70f,0.17f}, palette::concrete);
-    drawBox({0,0.77f,0}, {0.19f,0.09f,0.19f}, palette::facadeRed);
+    constexpr int sides = 10;
+    constexpr float base = 0.14f;
+    constexpr float shoulder = 0.72f;
+    constexpr float top = 0.815f;
+    Mesh shaft, cap;
+    const auto vertex = [](glm::vec2 radial, float y, float radius) -> SurfaceVertex {
+        return {{radial.x * radius, y, radial.y * radius}, {radial.x, 0, radial.y}};
+    };
+    for (int i = 0; i < sides; ++i) {
+        const auto a = ovalPoint({1, 1}, i * glm::two_pi<float>() / sides);
+        const auto b = i + 1 == sides ? glm::vec2{1, 0} :
+                       ovalPoint({1, 1}, (i + 1) * glm::two_pi<float>() / sides);
+        const auto wall = [&](Mesh& mesh, float bottom, float upper, float r0, float r1) {
+            auto loA = vertex(a, bottom, r0), loB = vertex(b, bottom, r0);
+            auto hiA = vertex(a, upper, r1), hiB = vertex(b, upper, r1);
+            const float slope = (r0 - r1) / (upper - bottom);
+            hiA.normal = loA.normal = glm::normalize(glm::vec3{a.x, slope, a.y});
+            hiB.normal = loB.normal = glm::normalize(glm::vec3{b.x, slope, b.y});
+            addSmoothTriangle(mesh, loA, hiA, hiB);
+            addSmoothTriangle(mesh, loA, hiB, loB);
+        };
+        wall(shaft, base, shoulder, 0.085f, 0.085f);
+        wall(cap, shoulder, top, 0.085f, 0.095f);
+        addTriangle(cap, {0, top, 0}, vertex(b, top, 0.095f).position, vertex(a, top, 0.095f).position);
+    }
+    drawMesh(shaft, {0.48f, 0.51f, 0.53f});
+    const ScopedMaterial finish{polished};
+    drawMesh(cap, palette::facadeRed);
 }
 
 void drawObjects(const std::vector<LandscapeObject>& objects, void (*draw)()) {
@@ -239,6 +286,8 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
     ctx.addCollider({monument.x - half.x, 0.0f, monument.y - half.y},
                     {monument.x + half.x, 3.0f, monument.y + half.y});
     buildFootball(grounds.whiteBallPanels, grounds.blackBallPanels);
+    roundFootballPanels(grounds.whiteBallPanels);
+    roundFootballPanels(grounds.blackBallPanels);
     return grounds;
 }
 
