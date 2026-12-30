@@ -12,21 +12,28 @@ Plot origin is at ground center. +Y is up, +Z faces the street. The SDK reports 
 | Shell and roof | Stadium origin | Plinth band to y = 4.4. Shell spring y = 20. Roof ridge y = 24, with an 82 × 51 rounded-rectangle opening |
 | Pitch | Stadium (0, 0), yaw 0° | 70 × 36. Goal lines at x = ±35 and sidelines at z = ±18 |
 | Goal and sideline reservations | Stadium-local | 3 m behind each goal line and 10 m wide around z = 0. 2 m runoff beside both sidelines within the ends of the pitch |
-| Lower tier | First row radii (48.55, 30.55) | Four rows at 0.82 radial spacing. Seat surface y = 1.00, 1.43, 1.86, 2.29. Treads y = 0.58, 1.01, 1.44, 1.87 |
-| Upper tier | First row radii (52.25, 34.25) | Three rows at 0.82 radial spacing. Seat surface y = 4.00, 4.44, 4.88. Treads y = 3.58, 4.02, 4.46 |
+| Lower deck | Inner ellipse plus 0.16–6.30 m | Seat skin rises from 0.58 to 4.52 m. Four aisle cuts and the tunnel split the visible band. |
+| Middle deck | Inner ellipse plus 2.35–7.15 m | Seat skin rises from 6.50 to 11.40 m. Blue fascia and a soffit cover the cantilever. |
+| Upper deck | Inner ellipse plus 3.15–7.62 m | Seat skin rises from 12.70 to 18.05 m. Blue fascia sits below the front edge. |
 | Spectator portals | Four cardinal points of the outer ellipse | 4.8 m nominal opening width. Main +Z portal 4 m high, others 3.5 m. Interior aisles 4 m wide. Stair runs occupy one side |
 | Player tunnel | Stadium z = -18, plot z = -23 | 3 m wide, 3.2 m high shell opening. Reserved stadium x = 36 to about 49.32. Exterior route continues to plot x = 47 |
-| Parking lot | Plot (59, -23) | 24 × 18. Two rows of six 3 × 5 m spaces with a central aisle and a west-side connection |
-| Ticket office | Plot (9, 46), beside the gate | 3.4 × 5.2. Windows face the gate path along −X |
-| شهر فرش billboard | Plot (−9.4, 46.5), beside the gate | 5.6 m wide frame. The supplied 893 × 531 artwork faces the street along +Z. Two steel posts carry the panel above eye level. |
+| Parking lot | Plot (57, -23) | 20 × 18. Two rows of six 3 × 5 m spaces with a central aisle and a west-side connection |
+| Ticket office | Plot (−14, 45.5), beside the gate | 5.2 × 3.4 in local coordinates. Windows face +X after the building rotates. |
+| شهر فرش billboard | Plot (−24, 46.5), beside the gate | 5.6 m wide frame. The supplied 893 × 531 artwork faces the street along +Z. Two steel posts carry the panel above eye level. |
 | Fan shop | Plot (59, 28) | 16 × 10. The +Z storefront has two merchandise displays and a 2.6 m entry between them |
-| Football monument | Plot (15, 40) | 5 × 5 reservation beside the gate approach |
+| Football monument | Plot (24.5, 29) | 5 × 5 reservation beside the gate approach |
 
-The 76 × 44 m pitch proposed in the plan crosses the chosen inner ellipse at its corners. The 70 × 36 m pitch fits the goal and sideline reservations above. Actual goals, nets, technical areas, tunnel finishing, and door colliders must be checked when Mahan integrates his geometry. The eastern 4 m spine joins the entrance plaza and all public approaches. The shell portal and clear bowl opening are available for the player route.
+The 76 × 44 m pitch proposed in the plan crosses the chosen inner ellipse at its corners. The 70 × 36 m pitch fits the goal and sideline reservations above. The route regression checks the tunnel, the four portals, and the paths around the pitch reservations. The eastern 4 m spine joins the entrance plaza and all public approaches. The shell portal and clear bowl opening are available for the player route.
 
-## Seat placement and ownership
+## Grandstand hierarchy and walking floor
 
-Four aisle cuts and the player tunnel define the ellipse spans shared by the concrete treads and seat strips. Each seating span uses two quad strips for the pan and backrest, with a conservative 3 m segment length. The strips attach to the same stadium, section and row frames as their treads. Each row keeps its original red or white color.
+The stadium frame parents three vertically translated deck frames. Each deck parents four sector frames, giving 12 seat bands. The raised sectors also own their blue fascia, fascia lettering, and underside mesh. The 1,024 × 512 seat atlas replaces the old mask and contains three padded strips for the seats, aisle steps, vomitory doors and deck lettering. **O** switches between fine and coarse angular tessellation. **F8** selects fine.
+
+The lower walking floor retains the two original tread groups and the independent stepped collision boxes. The street-facing stair reaches the 4.46 m landing. Aisle access on the other side remains at ground level. The two high decks cantilever above that envelope and have no public walking route. The lower tunnel retains its cut. The goal and runoff reservations still clip the stair and tread colliders.
+
+At roof level the four-faced scoreboard hangs below the opening on four cables. Its geometry and club names are static, with the match score, timer and goal text drawn per frame. The red radial ribs and inner rim replace the old roof truss set. Six hanging fixture bars share the existing floodlight placement and warm up with the night strength. The blue fascia reuses the pitch advertisement atlas. The six-sided tree crowns, parking bend receivers and triangular spray keep their existing placements and animations.
+
+## Historical implementation checkpoints
 
 | Owner | Module | Working cap | Stage vertices |
 | --- | --- | ---: | ---: |
@@ -43,7 +50,7 @@ The seating revision baseline was **89,414** checker-counted vertices and 379 of
 
 The interior decor revision brings the scene to **97,676** checker-counted vertices with the compact seats. It adds 1,500 for pitchside LEDs, 1,296 for wall ribbons, 1,866 for banners, 1,020 for flags, 960 for roof-mounted lamp assemblies, and 1,728 for steel trusses and the connecting ring. The original 108-vertex visible lamp was replaced by the roof assemblies. CityLab reported the same day and night light counts. The 2,324-vertex margin is shared by future crowd and facility work.
 
-## Implementation checklist and measured checkpoints
+### Phase 1 implementation checklist
 
 - [x] Bootstrap. Official template 180 vertices, revised preview 468. SDK lifecycle, double plot, and baseline setup verified.
 - [x] A1. Closed oval shell segments, 192 staggered cushions, structural portal jambs, and five ground-level openings. Shell checkpoint 13,284 vertices in the scene. Street view inspected. Final cushions use 12 noncoplanar polygon faces, represented by 16 triangles per cushion. CPU edge-pair checks passed for the cushions.

@@ -1,6 +1,6 @@
 # team12 · Football Stadium
 
-Amirabbas Entezari (40231006) and Mahan Zavari (40231027) are building a football stadium on CityLab's double plot SP-1 + SP-2 (160 × 100 m). The red-and-white Allianz Arena-inspired shell wraps an open pitch and two seating tiers. The street entrance has a شهر فرش billboard on the left and ticket windows on the right. From there, a paved approach leads to the spectator portal. A football monument marks the plaza. The east side has a walk-in fan shop with three jersey designs, a scarf, caps and a display ball, plus a parking lot with 12 marked spaces.
+Amirabbas Entezari (40231006) and Mahan Zavari (40231027) are building a football stadium on CityLab's double plot SP-1 + SP-2 (160 × 100 m). The red-and-white Allianz Arena-inspired shell wraps an open pitch and three seating tiers. The street entrance has a شهر فرش billboard on the left and ticket windows on the right. From there, a paved approach leads to the spectator portal. A football monument marks the plaza. The east side has a walk-in fan shop with three jersey designs, a scarf, caps and a display ball, plus a parking lot with 12 marked spaces.
 
 ## Setup
 
@@ -28,13 +28,13 @@ The [Phase 1 handout](../../docs/phases/phase1-build-the-plot.pdf) defines the r
 | Phase 1 minimum | Current scene | Implementation |
 | --- | --- | --- |
 | Ground and paths | Ground covers 160 × 100 m. Paved routes reach the stadium, booth, fan shop and parking lot. A Phase 3 footprint sweep verified the 20 × 20 m empty-area limit. | [`drawLandscape`](src/Landscape.cpp), [`makeStadiumLayout`](src/StadiumLayout.cpp) |
-| Four main structures with at least eight components each, one taller than 8 m or with two storeys | Three buildings are modeled. The 24 m stadium has more than eight components. The booth has 26 pieces, and the fan shop includes walls, roof, fascia, display bays, merchandise and an interior counter. A fourth main structure remains outstanding. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawTicketOffice` and `drawFanShop`](src/Facilities.cpp) |
+| Four main structures with at least eight components each, one taller than 8 m or with two storeys | The 24 m stadium, ticket office, fan shop and Operations Center each model at least eight components. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawTicketOffice` and `drawFanShop`](src/Facilities.cpp) |
 | Street-visible landmark at least 4 m tall, with at least five components | The football sits at a center height of 4.21 m above the plot on a five-piece plinth. | [`drawMonument`](src/Landscape.cpp) |
-| Translation, rotation and scaling, including at least three nonuniformly scaled parts and a non-Y rotation | Roof supports use separate width, height and length scale factors on every beam. The entrance canopy rotates about X and the football rotates about Z. | [`drawStadiumRoof`](src/Roof.cpp), [`drawMonument`](src/Landscape.cpp) |
-| Two rotations about off-center pivots | One implemented. The entrance canopy tilts 12° about its hinge at stadium-local (0, 4.8, 37.6) m. | [`drawStadiumRoof`](src/Roof.cpp) |
-| Three reusable models with at least five placements each | 24 trees, 11 lamps, five benches and eight bollards share their respective models. `drawObjects` applies placement, yaw and scale from the layout data. | [`makeGrounds` and `drawObjects`](src/Landscape.cpp) |
-| Two closed hand-built meshes, one with at least ten faces | The monument football has 32 polygon panels. Each closed tree crown has eight bottom triangles, two bands of eight quads, and eight top triangles. | [`buildFootball` and `drawTree`](src/Landscape.cpp) |
-| Three nested frames and at least 12 leaf components | Stadium → section → row. Each row has a tread and one or two seat-strip leaves, split at aisles and the tunnel. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawSeatingBowl`](src/SeatingBowl.cpp) |
+| Translation, rotation and scaling, including at least three nonuniformly scaled parts and a non-Y rotation | Each roof support uses explicit width, height and length. The stadium and fixtures use local translations and rotations. The entrance canopy rotates about X and the football rotates about Z. | [`drawStadiumRoof`](src/Roof.cpp), [`drawMonument`](src/Landscape.cpp) |
+| Two rotations about off-center pivots | The entrance canopy rotates 12° about its X hinge. The Operations Center door rotates 65° about its Y hinge. | [`drawStadiumRoof`](src/Roof.cpp) |
+| Three reusable models with at least five placements each | 26 trees, at least ten lamps, nine benches and multiple bollards share their respective models. `drawObjects` applies placement, yaw and scale from the layout data. | [`makeGrounds` and `drawObjects`](src/Landscape.cpp) |
+| Two closed hand-built meshes, one with at least ten faces | The monument football has 32 polygon panels. Each closed tree crown has six bottom triangles, two bands of six quads, and six top triangles. | [`buildFootball` and `drawTree`](src/Landscape.cpp) |
+| Three nested frames and at least 12 leaf components | Stadium → tier → sector. Three decks contain four sectors each, with seat bands and separate fascia and soffits. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawSeatingBowl`](src/SeatingBowl.cpp) |
 
 ### Math in code
 
@@ -67,13 +67,13 @@ The experiment draws a pink sphere of radius 0.075 m at that plot coordinate in 
 ```text
 Plot
 └── Stadium   T(stadiumCenter) · Ry(stadiumYawDegrees)
-    └── Section   T(section.origin)
-        └── Row   T(row.origin), relative to the section
-            ├── Concrete tread in row coordinates
-            └── Seat strips in row coordinates
+    └── Tier   T(0, tier.base, 0)
+        └── Sector   T(sector.origin)
+            ├── Sloped seat band
+            └── Fascia and soffit on the raised decks
 ```
 
-Each seat strip inherits the stadium, section and row transforms. The stadium transform in [`MyZone.cpp`](src/MyZone.cpp) also parents the roof, façade and pitch, so changing that drawing transform carries the whole stadium with it. [`drawSeatingBowl`](src/SeatingBowl.cpp) applies the three local seating frames and restores each parent frame on exit.
+Each grandstand sector inherits the stadium, tier and sector transforms. The same stadium transform parents the roof, façade and pitch. The stairs and handrails stay in stadium coordinates, with their stepped collision floor independent of the seat bands.
 
 ### Scene screenshots
 
@@ -91,7 +91,7 @@ The scene and experiment images use CityLab's screenshot command with fixed came
 
 ## Review benchmarks
 
-The roof uses 48 angular slices in its closed profile. The bowl uses fewer tread slices while retaining all 3,116 seat placements, aisle and tunnel cuts, and the original stair meshes. The façade cushions retain their original front facets and use a flat rear cap. The backing is one closed ring. Tree crowns use six slices, and the roof lettering combines adjacent painted cells.
+These historical review runs used the original seat placements and a capped façade backing. The [stadium vertex budget pass](#stadium-vertex-budget-pass) records the current three-tier build.
 
 | Release build | Checker vertices | Headroom | Mean draw time | Range of run averages |
 |---|---:|---:|---:|---:|
@@ -99,9 +99,9 @@ The roof uses 48 angular slices in its closed profile. The bowl uses fewer tread
 | Geometry changes with immediate rendering | 87,644 | 12,356 | 0.576 ms | 0.570–0.588 ms |
 | Geometry changes with display lists | 87,644 | 12,356 | 0.320 ms | 0.002–0.559 ms |
 
-Each row uses three CityLab checker runs on the same Windows MSVC/Ninja Release build configuration and RTX 3060 Laptop GPU. CityLab measures CPU time in `draw()`. Mean CPU draw time fell by about 50% from the local baseline, with substantial run-to-run variation after caching. All nine runs passed the 6 ms performance threshold. The course review measured 16.63 ms on its own setup. Geometry changes saved 10,032 vertices (10.3%). The review's proposed 85,000-vertex target remains 2,644 vertices away.
+Each row uses three CityLab checker runs on the same Windows MSVC/Ninja Release build configuration and RTX 3060 Laptop GPU. CityLab measures CPU time in `draw()`. Mean CPU draw time fell by about 50% from the local baseline, with substantial run-to-run variation after caching. All nine runs passed the 6 ms performance threshold. The course review measured 16.63 ms on its own setup. Geometry changes saved 10,032 vertices (10.3%). At that checkpoint the review's proposed 85,000-vertex target was 2,644 vertices away.
 
-[`StadiumZone::init`](src/MyZone.cpp) compiles the static grounds, façade, roof, signs, bowl, interior decorations and pitch. [`DisplayList`](src/Geometry.h) calls each list under the same modelview transforms as immediate rendering and falls back to direct drawing if allocation fails. The dynamic materials and lights are applied at draw time in [`Architecture.cpp`](src/Architecture.cpp), [`Roof.cpp`](src/Roof.cpp) and [`MyZone.cpp`](src/MyZone.cpp). CityLab's feedback checker counts 87,644 vertices with either rendering path.
+[`StadiumZone::init`](src/MyZone.cpp) compiles the static grounds, façade, roof, signs, bowl, interior decorations and pitch. [`DisplayList`](src/Geometry.h) calls each list under the same modelview transforms as immediate rendering and falls back to direct drawing if allocation fails. The dynamic materials and lights are applied at draw time in [`Architecture.cpp`](src/Architecture.cpp), [`Roof.cpp`](src/Roof.cpp) and [`MyZone.cpp`](src/MyZone.cpp). The historical 87,644-vertex checker count was the same in both rendering paths.
 
 For future work, use a `team12` branch on the fork following the [course workflow](../../docs/workflow.md#once-per-team).
 
@@ -211,7 +211,7 @@ In the runtime, 0.01 s Euler substeps keep the trajectory stable across frame ra
 
 The Stadium Operations Center adds a foundation, walls, roof, structural posts, windows, fascia, two doorways and storage. Its public approach branches from the parking footpath, and a 2.1 m paved corridor separates the front wall from the service cart lane. A rail separates the lane from the parking stalls. The finished player tunnel connects the pitch-side opening to the path west of the parking lot. The original stadium shell, scoreboard, dugouts, goals, spectator tiers and aisle routes remain in the scene. The Phase 1 review requested populated student identities, a team branch, fewer vertices and display lists for static geometry. Those changes are present in this branch. [Phase 1 review](https://github.com/MajidNami/Computer-Graphics-Fall-2026/pull/8#issuecomment-7260701315) · [Review follow-up](https://github.com/MajidNami/Computer-Graphics-Fall-2026/pull/14#issuecomment-7440167808)
 
-The entrance canopy rotates a fixed 12° about its X hinge. The Operations Center door adds a fixed 65° rotation about Y around the building-local point `(−5.12, 0, 3.78)`. Both use explicit `T(p) · R · T(−p)`. A plan-view arrangement sweep found that every axis-aligned 20 × 20 m square intersects designed terrain, a path or a structure footprint. All 3,116 spectator seats and the two pitch dugouts remain in place. [Canopy](src/Roof.cpp) · [Service door and tunnel](src/Facilities.cpp)
+The entrance canopy rotates a fixed 12° about its X hinge. The Operations Center door adds a fixed 65° rotation about Y around the building-local point `(−5.12, 0, 3.78)`. Both use explicit `T(p) · R · T(−p)`. A plan-view arrangement sweep found that every axis-aligned 20 × 20 m square intersects designed terrain, a path or a structure footprint. That Phase 2 build retained the original spectator placements and two pitch dugouts. [Canopy](src/Roof.cpp) · [Service door and tunnel](src/Facilities.cpp)
 
 ### F12 views
 
@@ -273,7 +273,7 @@ At night the entrance plaza and football monument share a warm light, the fan sh
 
 | Phase 3 item | What to inspect | Implementation |
 | --- | --- | --- |
-| Normals | Flat outward face normals, smooth normals on curved surfaces and flags, reversed backs on thin cloth. **H** shows flat normals at face centers and smooth normals at the vertices. | [`drawMesh`, `addTriangle` and `addGrid`](src/Geometry.cpp), [`drawSeatStrips`](src/SeatingBowl.cpp), [`AnimatedFlags::draw`](src/AnimatedFlags.cpp) |
+| Normals | Flat outward face normals, smooth normals on curved surfaces and flags, reversed backs on thin cloth. **H** shows flat normals at face centers and smooth normals at the vertices. | [`drawMesh`, `addTriangle` and `addGrid`](src/Geometry.cpp), [`buildGrandstandSector`](src/SeatingBowl.cpp), [`AnimatedFlags::draw`](src/AnimatedFlags.cpp) |
 | Revolution | Nine profile points and 24 angular slices. The seam repeats the first position and normal exactly. | [`makeFountainBasin`](src/Surfaces.cpp) |
 | Bicubic Bézier | Two joined patches, each sampled on a 10 × 10 grid. Both faces are drawn with back-face culling and opposite normals. | [`makeEntranceCanopy` and `samplePatch`](src/Surfaces.cpp) |
 | Lights | Four at night, zero by day. Separate specular and ambient terms, distance attenuation, two spotlights and a moving parent. | [`applyStadiumLights`](src/Lighting.cpp) |
@@ -281,7 +281,7 @@ At night the entrance plaza and football monument share a warm light, the fan sh
 | Shadows | The sun projects the stadium, buildings, trees, fixtures and cart. At night the plaza lamp projects nearby objects and the floodlight projects onto the pitch. Stencil limits blending to one application per light and pixel. | [`drawStadiumShadows` and `composite`](src/Shadows.cpp) |
 | Textures | The plot uses 16 texture handles, including the 256 × 256 procedural exterior lawn. | [`makeStadiumTextures`](src/Textures.cpp) |
 
-The first Phase 3 budget check reported 78,379 vertices, 316 colliders and 7.3 MB after simplifying the seats, merging tread colliders and converting report images to JPEG. The current seat pans and backs are continuous quad strips with segments at most 3 m long. Each strip uses the underlying tread’s ellipse spans, so aisles and the player tunnel remain clear. A footprint sweep covered the 160 × 100 m plot with paths, gardens, buildings and an inset approximation of the stadium ellipse. It tested the full range of origins for axis-aligned 20 × 20 m squares and found that each square touches at least one designed footprint, excluding the base ground plane from the calculation.
+The first Phase 3 budget check reported 78,379 vertices, 316 colliders and 7.3 MB after simplifying the seats, merging tread colliders and converting report images to JPEG. That build used 3 m seat strips. The current lower seat band retains the four aisle cuts and player tunnel opening. A footprint sweep covered the 160 × 100 m plot with paths, gardens, buildings and an inset approximation of the stadium ellipse. It tested the full range of origins for axis-aligned 20 × 20 m squares and found that each square touches at least one designed footprint, excluding the base ground plane from the calculation.
 
 ### Lights and materials
 
@@ -301,7 +301,7 @@ All four lights fade in as `daylight` falls from 0.26 to 0.04. Each has ambient 
 | Polished | 0.85 | 80 | Car paint and the monument football |
 | Emissive | 0 | 0 | Entrance fixture, shop strips and roof lamp faces. Emission increases with night strength. |
 
-For the backrest on the +X side of a row at angle zero, the along-row tangent is `T = (0, 0, r_z)` and the hinge-to-lip vector is `R = (0.07, 0.35, 0)`. The cross product `T × R = (−0.35 r_z, 0.07 r_z, 0)` gives the unit normal `(−0.9806, 0.1961, 0)`, which faces into the bowl. Each backrest edge uses its own ellipse tangent. The horizontal seat pan has normal `(0, 1, 0)`.
+For the first fine segment of the upper deck, $a=0$ and $b=\pi/26$. The front edge gives $T=(-0.373,0,3.996)$ and the rise to the back gives $R=(4.47,5.35,0)$. Their cross product is $(-21.377,17.861,-1.995)$, which normalizes to $(-0.7654,0.6395,-0.0714)$. The normal points up and into the bowl.
 
 For a nominal 0.70 paving sample at the monument court grid vertex $P=(20,0.109,29.714)$, the lamp offset is $(-1.5,6.091,2.486)$ and the distance is 6.748 m. The upward normal gives $N\cdot L=6.091/6.748=0.903$, and attenuation is $1/(1+6.748^2/256)=0.849$. With lamp diffuse RGB $(1.55,1.10,0.69)$, its diffuse contribution is approximately $(0.832,0.590,0.370)$ and its attenuated ambient contribution is $(0.069,0.049,0.031)$. Both calculations use the same 0.70 paving reflectance.
 
@@ -369,9 +369,9 @@ Before the crowd and masts were added, the seat-strip build passed the Release c
 
 ### Crowd, floodlight masts and seating comparison
 
-The first crowd build placed 464 flat spectators in varied shirt colors across both tiers. They sit inside the ellipse spans used by the seats, leaving the aisles and tunnel open. Two roof-mounted lattice masts carry banks of six lenses. The near bank is centered on the existing pitch spotlight, and both banks glow at night. The monument keeps its black and white panel pattern with subdivided, smoothly shaded surfaces. The nearby bollards have round shafts and caps. These additions use the existing collision layout.
+The first crowd build placed 464 flat spectators in varied shirt colors across both tiers. They sit inside the ellipse spans used by the seats, leaving the aisles and tunnel open. Two roof-mounted lattice masts carry banks of six lenses. The near bank is centered on the existing pitch spotlight, and both banks glow at night. The monument keeps its black and white panel pattern with subdivided, smoothly shaded surfaces. The nearby bollards have round shafts and caps. That build used the existing collision layout.
 
-Press **O** to compare seat strips with maximum segment lengths of 3 m and 6 m. **F8** restores 3 m. In OpenGL feedback measurements of the same night frame, the 3 m setting produced 90,349 vertices and the 6 m setting produced 86,197. The 6 m setting saved 4,152 vertices. At row height the longer segments are easier to see in the curves of the backrests. The pitch light pool looked similar in both wide views, so the shorter segments remain the default for the smoother silhouette.
+In this earlier build, **O** compared 3 m and 6 m seat strips. In feedback measurements of the same night frame, the 3 m setting produced 90,349 vertices and the 6 m setting produced 86,197. The 6 m setting saved 4,152 vertices. At row height the longer segments are easier to see in the curves of the backrests. The pitch light pool looked similar in both wide views, so the shorter segments remain the default for the smoother silhouette.
 
 | Fixed camera at 21:30 | 3 m strips | 6 m strips |
 | --- | --- | --- |
@@ -429,5 +429,25 @@ The lawn grid is finer near the light pools. The tree crowns, round goals, colla
 The crowd grew from 83 to 137 figures at 30 vertices per spectator. The fine bowl measures 16,290 vertices with the crowd, and the coarse bowl measures 12,822. A full-day sweep at one-minute intervals across four animation states sampled 96,084 vertices at 05:06. The peak leaves 3,916 vertices of headroom. Subtracting the fine bowl gives the 79,794 vertices recorded in `vertexBudget::measuredOutsideBowl`. The final checker passed with zero failures, warnings or lint issues. It measured 329 colliders and zero team lights by day and four at night. The 10 m gate passed.
 
 The dugout seats reuse the cushion texture, the supporter panels reuse the neutral woven cloth, and the office walls and player route reuse concrete. The monument reuses the fountain stone. Window emission, lamp pools, the Spidercam beam and the reader flash draw per frame. The keepers track passes and dive on shots using elapsed time. **G** triggers the reader flash, **H** shows normals, and **F8** restores both keepers and the turnstiles.
+
+### Stadium vertex budget pass
+
+| CityLab Release checkpoint | Vertices | Mean draw |
+| --- | ---: | ---: |
+| Before the stadium update | 93,486 | 1.76 ms |
+| Quick cuts | 84,570 | 1.77 ms |
+| Three-tier single-sector prototype | 82,260 | 1.82 ms |
+| Full bowl and seat atlas | 76,872 | 1.70 ms |
+| Fascia, roof rig and hanging screen | 73,304 | 1.76 ms |
+| Detail cuts and denser crowd | 71,789 | 1.84 ms |
+| Final audit with report captures | 71,789 | 1.72 ms |
+
+The full-day sweep sampled 74,279 vertices at 05:06 across four animation states, leaving 25,721 below the limit. The fine bowl accounts for 8,922 vertices with the crowd. The coarse setting uses 8,568. The outside-bowl count used by the seating assertion is 65,357. F3 showed 2.07 ms at 15:30 and 2.69 ms at 20:30 in the fixed comparison view. Those snapshots and the checker mean measure CPU draw time on the local Intel Iris Xe setup.
+
+The 1,024 × 512 atlas replaces the seat mask and paints the aisle steps, vomitory doors and FC / BAYERN / MÜNCHEN lettering. The crowd uses 736 single-quad spectators. The street-facing stairs retain a 4.46 m landing and climbed a measured maximum riser of 0.29 m. The two higher seating decks sit above the walkable lower bowl. The roof display faces four sides and keeps the live clock, score and goal messages. Six hanging fixture bars replace the floodlight masts while the four OpenGL light positions stay fixed to their existing mounts and animation paths.
+
+The gate, player tunnel, parking routes and main concourse passed the walking tests. The final checker passed with zero failures, warnings or lint issues. The team folder is 13.8 MB, with 329 colliders and 16 textures. The scene uses zero team lights by day and four at night. The two Bézier grids, 24-slice fountain basin and lamp-receiver subdivisions retain their previous resolution. The fountain renders all 160 particles as triangles.
+
+[Daylight grandstand](report/phase3/stadium-bowl-day.jpg) · [Night grandstand](report/phase3/stadium-bowl-night.jpg) · [Current layout and hierarchy](ARCHITECTURE.md)
 
 Existing team credits and visual references appear in the earlier report. Phase 3 uses the CityLab SDK, the course constraints in the Phase 3 plan supplied by Mahan, and procedural texture pixels. OpenAI Codex assisted with C++ implementation, image conversion and capture, verification, and the report. Phase 3 member contributions, instructor feedback on the first two phases, and the submission date await team confirmation.
