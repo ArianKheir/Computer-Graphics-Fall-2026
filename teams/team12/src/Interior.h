@@ -5,13 +5,6 @@
 
 namespace team12 {
 
-struct InteriorSurface {
-    Mesh mesh;
-    glm::vec3 color;
-    bool lettering = false;
-    bool woven = false;
-};
-
 struct StadiumInterior {
     struct LedBoard {
         Mesh frame;
@@ -22,13 +15,10 @@ struct StadiumInterior {
         bool normalTextured = true;
     };
     GLuint advertAtlas = 0;
-    GLuint cloth = 0;
     std::vector<LedBoard> boards;
-    std::vector<InteriorSurface> banners;
-    std::vector<InteriorSurface> flags;
 };
 
-StadiumInterior makeStadiumInterior(const StadiumLayout& layout, GLuint advertAtlas, GLuint cloth);
+StadiumInterior makeStadiumInterior(const StadiumLayout& layout, GLuint advertAtlas);
 void drawStadiumInterior(const StadiumInterior& interior);
 void drawInteriorLeds(const StadiumInterior& interior, const StadiumCelebration& celebration, float idlePhase);
 

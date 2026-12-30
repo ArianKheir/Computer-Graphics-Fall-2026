@@ -27,9 +27,9 @@ public:
         textures_ = makeStadiumTextures(ctx);
         pitch_ = makePitch(layout_);
         shell_ = makeStadiumShell(layout_, ctx, textures_.concrete, textures_.cushions);
-        roof_ = makeStadiumRoof(layout_, ctx, textures_.adverts, textures_.membrane);
-        interior_ = makeStadiumInterior(layout_, textures_.adverts, textures_.cloth);
-        bowl_ = makeSeatingBowl(layout_, ctx);
+        roof_ = makeStadiumRoof(layout_, ctx, textures_.membrane);
+        interior_ = makeStadiumInterior(layout_, textures_.adverts);
+        bowl_ = makeSeatingBowl(layout_, ctx, textures_.adverts);
         grounds_ = makeGrounds(layout_, ctx);
         facilities_ = makeFacilities(layout_, ctx);
         animatedFacilities_.init(ctx, layout_);
@@ -195,7 +195,7 @@ private:
         glRotatef(layout_.stadiumYawDegrees, 0.0f, 1.0f, 0.0f);
         facadeLists_.draw(shell_, nightLight, strength, celebration_.pulse());
         roofList_.draw([&] { drawStadiumRoof(roof_); });
-        roofSignLists_.draw(roof_, nightLight, celebration_);
+        roofSignLists_.draw(roof_, nightLight);
         drawScoreboardContent(roof_, score_, announcement_, celebration_.active());
         const auto& seats = coarseStrips_ ? coarseBowlList_ : bowlList_;
         seats.draw([&] { drawSeatingBowl(bowl_, coarseStrips_); });

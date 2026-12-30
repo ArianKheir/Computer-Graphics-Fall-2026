@@ -143,7 +143,7 @@ void buildGrandstandSector(GrandstandTier& tier, const StadiumLayout& layout, in
     const auto radii = [&](float offset) { return inner+glm::vec2{offset}; };
     const auto center = ovalPoint(radii((profile.front+profile.back)*.5f),(sector+.5f)*quarter);
     const glm::vec3 origin{center.x,0,center.y};
-    auto& stand = tier.sectors.emplace_back(GrandstandSector{origin,{}});
+    auto& stand = tier.sectors.emplace_back(GrandstandSector{origin,{},{},{},{}});
     tier.base = profile.base;
     const auto spans = tierIndex == 0
         ? seatingSpans(layout,sector,radii((profile.front+profile.back)*.5f),profile.back-profile.front)
@@ -175,6 +175,29 @@ void buildGrandstandSector(GrandstandTier& tier, const StadiumLayout& layout, in
             }
         }
     }
+    if (tierIndex == 0) return;
+    const auto& below = deckProfiles[tierIndex-1];
+    constexpr int fasciaSegments = 12;
+    const auto point = [&](float angle,float y,float inset = 0.f) {
+        const auto p = ovalPoint(radii(profile.front-inset),angle);
+        return glm::vec3{p.x,y,p.y}-origin;
+    };
+    constexpr float fasciaDepth = .86f;
+    for (int i = 0; i < fasciaSegments; ++i) {
+        const float a = (sector+float(i)/fasciaSegments)*quarter;
+        const float b = (sector+float(i+1)/fasciaSegments)*quarter;
+        const float soffitBack = below.crest-tier.base;
+        addQuad(stand.fascia,point(a,-fasciaDepth),point(b,-fasciaDepth),point(b,.08f),point(a,.08f));
+        addQuad(stand.soffit,point(b,-fasciaDepth),point(a,-fasciaDepth),
+                point(a,soffitBack,profile.front-below.back),point(b,soffitBack,profile.front-below.back));
+    }
+    for (float slot : {.25f,.75f}) {
+        const float centerAngle = (sector+slot)*quarter;
+        const auto position = [&](float angularOffset,float y,float depth) {
+            return point(centerAngle+angularOffset,y,depth);
+        };
+        addAdvertText(stand.fasciaWords,position,"ALLIANZ",.20f,.52f,-.37f,.14f);
+    }
 }
 
 void drawGrandstand(const SeatingBowl& bowl, bool coarse) {
@@ -186,6 +209,9 @@ void drawGrandstand(const SeatingBowl& bowl, bool coarse) {
             const ScopedMatrix sector;
             glTranslatef(stand.origin.x,0,stand.origin.z);
             drawTexturedMesh(stand.bands[coarse],palette::facadeRed,bowl.seatAtlas);
+            drawMesh(stand.soffit,{.092f,.105f,.134f});
+            drawMesh(stand.fascia,{.024f,.18f,.59f});
+            drawAdvert(stand.fasciaWords,bowl.adverts,{.92f,.96f,1.f});
         }
     }
 }
@@ -323,8 +349,9 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
 
 }  // namespace
 
-SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx) {
+SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, GLuint adverts) {
     SeatingBowl bowl;
+    bowl.adverts = adverts;
     std::mt19937 random{1203};
     bowl.seatAtlas = makeSeatAtlas(ctx);
     for (int tier = 0; tier < static_cast<int>(layout.tiers.size()); ++tier) {
@@ -343,7 +370,7 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx) 
     buildStairs(bowl, layout, ctx);
     [[maybe_unused]] std::size_t vertices = 3*(bowl.stairs.size()+bowl.rails.size());
     for (const auto& tier : bowl.grandstand)
-        for (const auto& sector : tier.sectors) vertices += 3 * sector.bands[0].size();
+        for (const auto& sector : tier.sectors) vertices += 3 * (sector.bands[0].size()+sector.fascia.size()+sector.soffit.size()+sector.fasciaWords.size());
     for (const auto& mesh : bowl.spectators) vertices += 3 * mesh.size();
     assert(vertices <= vertexBudget::seating);
     return bowl;

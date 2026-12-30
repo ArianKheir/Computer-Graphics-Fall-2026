@@ -291,9 +291,6 @@ void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& groun
         auto shell = ellipse({}, layout.outerSize*.5f, 24);
         for (auto& p : shell) p = stadiumPoint(p);
         addProxy(shadows, shell, layout.roofHeight, 0.0f, matrix, layout, light);
-        const auto mast = pitchFloodlightPosition(layout);
-        for (float end : {-1.f,1.f})
-            box({stadiumPoint({mast.x,mast.z*end}), {2.5f,1.4f}},layout.roofHeight+3.2f,layout.roofHeight);
         box(layout.fanShop, 4.2f*scale);
         box(layout.operationsCenter, 4.0f*scale);
         box(layout.ticketOffice, 3.0f*scale);

@@ -1,13 +1,8 @@
 #include "Textures.h"
 #include "Interior.h"
 
-#include <algorithm>
-#include <cmath>
 #include <string_view>
 #include <utility>
-#include <glm/gtc/constants.hpp>
-
-#include "Roof.h"
 
 namespace team12 {
 namespace {
@@ -16,7 +11,6 @@ constexpr glm::vec3 red{0.86f, 0.02f, 0.18f};
 constexpr glm::vec3 deepRed{0.60f, 0.0f, 0.13f};
 constexpr glm::vec3 white{1.0f, 1.0f, 1.0f};
 constexpr glm::vec3 graphite{0.145f, 0.16f, 0.20f};
-constexpr glm::vec3 blue{0.0f, 0.40f, 0.70f};
 
 struct Advert {
     std::string_view text;
@@ -92,181 +86,17 @@ void addPitchBoards(StadiumInterior& interior, const StadiumLayout& layout) {
     }
 }
 
-void addRibbons(StadiumInterior& interior, glm::vec2 outer) {
-    constexpr float quarter = glm::half_pi<float>();
-    struct Ribbon { float angle; Advert advert; };
-    constexpr std::array<Ribbon, 4> ribbons{{
-        {0.75f, allianz}, {quarter, bayern}, {glm::pi<float>(), telekom}, {3*quarter, mia}
-    }};
-    for (const auto& ribbon : ribbons) {
-        const auto point = [&](float u, float y, float d) {
-            const auto p = ovalPoint(outer - glm::vec2{1.56f+d}, ribbon.angle + u);
-            return glm::vec3{p.x, y, p.y};
-        };
-        Mesh frame, text, goal;
-        std::array<Mesh,2> screens;
-        constexpr int modules = 8;
-        for (int i=0; i<modules; ++i) {
-            const float a = -.24f + .06f*i;
-            patch(frame, point, a, a+.0594f, 7.10f, 7.87f, 0.0f);
-            patch(screens[i%2], point, a+.001f, a+.0584f, 7.17f, 7.79f, .022f);
-            if (i % 2 == 0) {
-                addQuad(frame, point(a,7.75f,0), point(a+.008f,7.75f,0),
-                        point(a+.008f,7.75f,-1.25f), point(a,7.75f,-1.25f));
-            }
-        }
-        addAdvertText(text, point, ribbon.advert.text, .017f*ribbon.advert.text.size(), .45f, 7.48f, .068f);
-        addAdvertText(goal, point, "GOAL!", .108f, .48f, 7.48f, .077f);
-        interior.boards.push_back({std::move(frame), std::move(screens), std::move(text),
-                                   std::move(goal), ribbon.advert.background});
-    }
-}
-
-enum class FabricPattern { Lettered, Horizontal, Vertical, Checker, Diamonds, Roundel };
-
-struct Fabric {
-    float angle;
-    float top;
-    float width;
-    float height;
-    float wave;
-    FabricPattern pattern;
-    std::string_view text{};
-};
-
-void addFabric(std::vector<InteriorSurface>& surfaces, glm::vec2 outer, const Fabric& design, bool flag) {
-    const float setback = flag ? 2.25f : 1.57f;
-    const auto radii = outer - glm::vec2{setback};
-    const float metresPerRadian = std::hypot(radii.x * std::sin(design.angle), radii.y * std::cos(design.angle));
-    const auto angleAt = [&](float x) { return design.angle + x / metresPerRadian; };
-    const auto point = [&](float x, float y, float depth) {
-        const float u = x / design.width + 0.5f;
-        const float v = -y / design.height;
-        const float fold = design.wave * std::sin(3.0f * glm::pi<float>() * u + design.angle) * (flag ? 0.25f + 0.75f*u : 0.3f + 0.7f*v);
-        const auto p = ovalPoint(radii - glm::vec2{fold + depth}, angleAt(x));
-        const float hem = 0.10f * std::sin(5.0f*u + design.angle) * v;
-        return glm::vec3{p.x, design.top + y + hem, p.y};
-    };
-
-    const float half = design.width * .5f;
-    Mesh primary, alternate, ink, mounts;
-    constexpr int columns = 6;
-    const int rows = (design.pattern == FabricPattern::Horizontal || design.pattern == FabricPattern::Checker) ? 3
-                   : (design.pattern == FabricPattern::Lettered ? 1 : 2);
-    for (int x=0; x<columns; ++x) {
-        const float a = -half + design.width * x / columns;
-        const float b = -half + design.width * (x+1) / columns;
-        for (int y=0; y<rows; ++y) {
-            const float bottom = -design.height*(y+1)/rows;
-            const float top = -design.height*y/rows;
-            const bool whiteCell = (design.pattern == FabricPattern::Horizontal && y%2 == 1)
-                || (design.pattern == FabricPattern::Vertical && (x/2)%2 == 1)
-                || (design.pattern == FabricPattern::Checker && (x/2+y)%2 == 1);
-            patch(whiteCell ? alternate : primary, point, a, b, bottom, top, 0);
-            if (design.pattern == FabricPattern::Diamonds) {
-                const auto middle = (a+b)*.5f;
-                const auto midY = (bottom+top)*.5f;
-                addQuad(alternate, point(a,midY,.025f), point(middle,bottom,.025f),
-                        point(b,midY,.025f), point(middle,top,.025f));
-            }
-        }
-    }
-    if (design.pattern == FabricPattern::Roundel) {
-        const float r = design.height*.32f;
-        for (int i=0; i<12; ++i) {
-            const auto a = ovalPoint({r,r}, glm::two_pi<float>()*i/12.0f);
-            const auto b = ovalPoint({r,r}, glm::two_pi<float>()*(i+1)/12.0f);
-            addTriangle(alternate, point(0,-design.height*.5f,.045f),
-                        point(a.x,a.y-design.height*.5f,.045f),
-                        point(b.x,b.y-design.height*.5f,.045f));
-        }
-    }
-    if (!design.text.empty()) {
-        const float width = design.width * .84f;
-        addAdvertText(ink, point, design.text, width,
-                  std::min(design.height * .52f, 1.4f * width / design.text.size()),
-                  -design.height * .50f, .085f);
-    }
-
-    for (const float x : {-half, half}) {
-        if (flag && x > 0) continue;
-        const auto a = point(x, 0, 0);
-        const auto b = ovalPoint(outer - glm::vec2{0.37f}, angleAt(x));
-        const glm::vec3 wallAnchor{b.x,a.y+.20f,b.y};
-        constexpr glm::vec3 bar{0,.055f,0};
-        addQuad(mounts, a, wallAnchor, wallAnchor + bar, a + bar);
-    }
-    if (flag) {
-        patch(mounts, point, -half-.055f, -half+.025f, -design.height-.17f, .13f, .01f);
-    } else {
-        for (int i=0; i<columns; ++i) {
-            const float a = -half + design.width*i/columns;
-            const float b = -half + design.width*(i+1)/columns;
-            patch(mounts, point, a, b, -.055f, .04f, .019f);
-        }
-    }
-    const auto base = design.pattern == FabricPattern::Diamonds ? blue : (flag ? red : deepRed);
-    const bool woven = design.pattern != FabricPattern::Lettered;
-    if (woven) {
-        for (auto* fabric : {&primary,&alternate}) {
-            for (auto& triangle : *fabric) for (auto& vertex : triangle.vertices) {
-                const auto p = vertex.position;
-                const float angle = std::atan2(p.z/radii.y,p.x/radii.x);
-                const float offset = std::remainder(angle-design.angle,glm::two_pi<float>());
-                vertex.uv = {offset*metresPerRadian/design.width+.5f,(design.top-p.y)/design.height};
-            }
-        }
-    }
-    surfaces.push_back({std::move(primary), base, false, woven});
-    surfaces.push_back({std::move(alternate), white, false, woven});
-    surfaces.push_back({std::move(ink), white, true});
-    surfaces.push_back({std::move(mounts), palette::steel});
-}
-
-void addSupporterDecor(StadiumInterior& interior, glm::vec2 outer) {
-    using Pattern = FabricPattern;
-    constexpr Fabric banners[] = {
-        {3.14f, 12.8f, 13.0f, 2.1f, .13f, Pattern::Lettered, "S@DKURVE M@NCHEN"},
-        {2.76f, 12.1f, 6.2f, 1.45f, .09f, Pattern::Lettered, "SEIT 1900"},
-        {3.48f, 11.4f, 7.7f, 1.65f, .12f, Pattern::Lettered, "ROT UND WEISS"},
-        {0.68f, 12.6f, 3.1f, 3.0f, .10f, Pattern::Diamonds},
-        {5.63f, 11.9f, 6.7f, 1.4f, .10f, Pattern::Lettered, "NUR DER FCB"},
-        {2.88f, 6.34f, 4.9f, .83f, .05f, Pattern::Horizontal}
-    };
-    constexpr Fabric flags[] = {
-        {2.68f, 15.9f, 3.8f, 2.3f, .19f, Pattern::Horizontal},
-        {3.04f, 16.5f, 4.5f, 2.4f, .22f, Pattern::Lettered, "FCB"},
-        {3.38f, 15.8f, 3.9f, 2.1f, .23f, Pattern::Checker},
-        {3.58f, 14.7f, 3.1f, 1.8f, .16f, Pattern::Roundel},
-        {0.52f, 17.5f, 3.2f, 2.1f, .19f, Pattern::Vertical},
-        {5.75f, 16.8f, 4.0f, 1.9f, .20f, Pattern::Lettered, "MIA SAN MIA"},
-        {2.06f, 7.0f, 2.6f, 1.3f, .11f, Pattern::Diamonds}
-    };
-    for (const auto& banner : banners) addFabric(interior.banners, outer, banner, false);
-    for (const auto& flag : flags) addFabric(interior.flags, outer, flag, true);
-}
-
 }  // namespace
 
-StadiumInterior makeStadiumInterior(const StadiumLayout& layout, GLuint advertAtlas, GLuint cloth) {
+StadiumInterior makeStadiumInterior(const StadiumLayout& layout, GLuint advertAtlas) {
     StadiumInterior interior;
     interior.advertAtlas = advertAtlas;
-    interior.cloth = cloth;
     addPitchBoards(interior, layout);
-    addRibbons(interior, layout.outerSize * 0.5f);
-    addSupporterDecor(interior, layout.outerSize * 0.5f);
     return interior;
 }
 
 void drawStadiumInterior(const StadiumInterior& interior) {
     for (const auto& board : interior.boards) drawMesh(board.frame, graphite);
-    for (const auto* group : {&interior.banners,&interior.flags}) {
-        for (const auto& surface : *group) {
-            if (surface.lettering) drawAdvert(surface.mesh, interior.advertAtlas, surface.color);
-            else if (surface.woven) drawTexturedMesh(surface.mesh, surface.color, interior.cloth, surface.color);
-            else drawMesh(surface.mesh, surface.color);
-        }
-    }
 }
 
 void drawInteriorLeds(const StadiumInterior& interior, const StadiumCelebration& celebration, float idlePhase) {
