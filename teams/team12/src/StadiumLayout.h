@@ -19,7 +19,7 @@ inline constexpr glm::vec2 fanShopSize{16.0f, 10.0f};
 inline constexpr glm::vec2 operationsCenterSize{12.0f, 8.0f};
 inline constexpr glm::vec2 serviceLaneSize{19.0f, 3.2f};
 
-struct SeatingTier {
+struct LowerTreadGroup {
     int rows;
     float rowDepth;
     float firstRowHeight;
@@ -73,7 +73,7 @@ struct StadiumLayout {
     Footprint pitch;
     float pitchYawDegrees;
     Footprint playerTunnel;
-    std::array<SeatingTier, 2> tiers;
+    std::array<LowerTreadGroup, 2> lowerTreadGroups;
     glm::vec2 mainEntrance;  // Stadium-local (x, z), on the street-facing shell.
     std::array<Footprint, 4> spectatorCorridors;
 

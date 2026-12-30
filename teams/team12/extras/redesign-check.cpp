@@ -291,6 +291,16 @@ int main() try {
     auto zone = factory();
     zone->init(ctx);
     require(ctx.world.size() <= 400,"collider budget");
+    // Climb the stair side of the street-facing aisle from the apron.
+    glm::vec3 feet = layout.stadiumCenter + glm::vec3{-1.10f,0.f,28.30f};
+    float landingHeight = 0.f;
+    for (int step = 0; step < 103; ++step) {
+        const auto next = ctx.world.move(feet,{0,.079f});
+        require(next.y-feet.y <= citylab::CollisionWorld::kStepHeight,"grandstand riser");
+        feet = next;
+        landingHeight = std::max(landingHeight,feet.y);
+    }
+    require(std::abs(landingHeight-4.46f) < .02f,"grandstand stair landing");
     walk(ctx,{{-3,54},{-3,37.55f},{-18,37.55f},{-18,23}});
     walk(ctx,{{-3,42},{-3,36},{59,36},{59,28},{57.5f,28}});
     walk(ctx,{{-3,42},{-3,36},{43,36},{43,-23},{48.7f,-23}});

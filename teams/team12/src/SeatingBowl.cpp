@@ -226,12 +226,12 @@ void addSpectators(SeatingBowl& bowl, const StadiumLayout& layout, int tier, int
         : RowSpans{{{sector*quarter,(sector+1)*quarter},{}}};
     for (const auto span : spans) {
         if (span.end <= span.start) continue;
-        const int rows = tier == 0 ? 5 : 4;
+        const int rows = tier == 0 ? 6 : 5;
         for (int row = 0; row < rows; ++row) {
             const float v = (row+.6f)/rows;
             const auto radii = inner+glm::vec2{glm::mix(deck.front,deck.back,v)-.11f};
             const float height = glm::mix(deck.base,deck.crest,v);
-            const float spacing = tier == 0 ? 8.5f : 7.5f;
+            const float spacing = tier == 0 ? 5.2f : 5.f;
             const int count = int(std::round((span.end-span.start)*(radii.x+radii.y)*.5f/spacing));
             for (int i = 0; i < count; ++i) {
                 const float jitter = std::uniform_real_distribution<float>(-.32f,.32f)(random);
@@ -256,7 +256,7 @@ void addSpectators(SeatingBowl& bowl, const StadiumLayout& layout, int tier, int
 // Retain the stepped lower collision floor independently of the continuous seat skin.
 void registerBowlRow(const StadiumLayout& layout, int tierIndex, int rowIndex, int sector,
                      citylab::Context& ctx) {
-    const auto& tier = layout.tiers[tierIndex];
+    const auto& tier = layout.lowerTreadGroups[tierIndex];
     const auto radii = tier.firstRowRadii+glm::vec2{rowIndex*tier.rowDepth};
     const auto inner = radii-glm::vec2{tier.rowDepth*.5f};
     const auto outer = radii+glm::vec2{tier.rowDepth*.5f};
@@ -310,7 +310,7 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
         };
         float start = firstDistance;
         float base = 0.0f;
-        for (const auto& tier : layout.tiers) {
+        for (const auto& tier : layout.lowerTreadGroups) {
             for (int row = 0; row < tier.rows; ++row) {
                 const float landing = tier.firstRowRadii.x - inner.x + (row + 0.5f) * tier.rowDepth;
                 const float height = tier.firstRowHeight + row * tier.risePerRow - seatHeight;
@@ -354,9 +354,9 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, 
     bowl.adverts = adverts;
     std::mt19937 random{1203};
     bowl.seatAtlas = makeSeatAtlas(ctx);
-    for (int tier = 0; tier < static_cast<int>(layout.tiers.size()); ++tier) {
+    for (int tier = 0; tier < static_cast<int>(layout.lowerTreadGroups.size()); ++tier) {
         for (int sector = 0; sector < seatingSectors; ++sector) {
-            for (int row = 0; row < layout.tiers[tier].rows; ++row) {
+            for (int row = 0; row < layout.lowerTreadGroups[tier].rows; ++row) {
                 registerBowlRow(layout,tier,row,sector,ctx);
             }
         }

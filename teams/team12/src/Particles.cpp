@@ -187,17 +187,16 @@ void ParticleFountain::drawSpray(glm::vec3 observer) const {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
-    glBegin(GL_QUADS);
+    glBegin(GL_TRIANGLES);
     for (const auto& droplet : droplets_) {
         const float age = droplet.age / droplet.lifetime;
         const float size = glm::mix(0.065f, 0.030f, age);
         const auto vertex = [&](glm::vec3 p) { glVertex3f(p.x, p.y, p.z); };
         glColor4f(glm::mix(0.76f, 0.34f, age), glm::mix(0.93f, 0.67f, age), 1.0f,
                   glm::mix(0.92f, 0.38f, age));
-        vertex(droplet.position - right * size);
-        vertex(droplet.position - up * (size * 1.65f));
-        vertex(droplet.position + right * size);
-        vertex(droplet.position + up * (size * 1.65f));
+        vertex(droplet.position-right*size-up*.65f*size);
+        vertex(droplet.position+right*size-up*.65f*size);
+        vertex(droplet.position+up*1.65f*size);
     }
     glEnd();
     glPopAttrib();

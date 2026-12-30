@@ -5,6 +5,8 @@
 
 namespace team12 {
 
+inline constexpr int parkingBendSegments = 6;
+
 struct StadiumFacilities {
     GLuint wayfinding;
     GLuint entranceBillboardImage;

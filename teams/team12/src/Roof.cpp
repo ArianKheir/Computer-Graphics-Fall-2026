@@ -128,7 +128,7 @@ void drawScreenFaces(const StadiumRoof& roof,const Draw& draw) {
         glRotatef(90.f*side,0,1,0);
         glTranslatef(0,roof.screenBottom-8.f*faceScaleY,halfScreen+.015f);
         glScalef(faceScaleX,faceScaleY,1);
-        draw();
+        draw(side);
     }
 }
 
@@ -153,6 +153,7 @@ void addScoreboard(StadiumRoof& roof, const StadiumLayout& layout, glm::vec2 ope
         else addQuad(roof.jersey,outer(2.02f,6.67f),outer(1.3f,6.42f),
                      outer(1.3f,7.58f),outer(1.82f,7.27f));
     }
+    for (float x : {-1.0f,1.0f}) rect(roof.jersey,x-.018f,x+.018f,7.57f,8.02f,.034f);
     addScoreboardText(roof.jerseyNumber,.052f,"5",0,.080f,5.25f,7.30f);
     addScoreboardText(roof.teamNames,.03f,homeName,-.273f,.31f,12.95f,15.95f);
     addScoreboardText(roof.teamNames,.03f,awayName,.273f,.31f,12.95f,15.95f);
@@ -213,7 +214,7 @@ void buildRigging(StadiumRoof& roof,const StadiumLayout& layout,glm::vec2 openin
     }
 }
 
-void drawScoreboardFace(const StadiumRoof& roof) {
+void drawScoreboardFace(const StadiumRoof& roof,int side) {
     drawMesh(roof.scoreboard, {0.025f, 0.035f, 0.052f});
     {
         const ScopedMaterial finish{semiGloss};
@@ -222,11 +223,20 @@ void drawScoreboardFace(const StadiumRoof& roof) {
     drawMesh(roof.scoreboardCrests[0],{.78f,.045f,.12f});
     drawMesh(roof.scoreboardCrests[1],{.06f,.17f,.46f});
     drawMesh(roof.scoreboardCrests[2],{.48f,.035f,.16f});
-    drawMesh(roof.jersey,{.73f,.045f,.095f});
+    if (side % 2 == 0) {
+        glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT | GL_CURRENT_BIT);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        drawMesh(roof.jersey,{.73f,.045f,.095f});
+        if (!showingNormals()) {
+            glDisable(GL_LIGHTING);
+            drawScoreText(roof.scoreFont,roof.jerseyNumber,{.95f,.95f,.92f});
+        }
+        glPopAttrib();
+    }
     if (showingNormals()) return;
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
-    drawScoreText(roof.scoreFont,roof.jerseyNumber,{.95f,.95f,.92f});
     drawMesh(roof.clockText,{.80f,.48f,.12f});
     drawScoreText(roof.scoreFont,roof.teamNames,{.86f,.89f,.94f});
     glPopAttrib();
@@ -267,7 +277,7 @@ void updateScoreClock(StadiumRoof& roof, int seconds) {
 
 void drawScoreboardContent(const StadiumRoof& roof, const ScoreText& score, const ScoreText& announcement, bool active) {
     if (showingNormals()) return;
-    drawScreenFaces(roof,[&] {
+    drawScreenFaces(roof,[&](int) {
         glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
         glDisable(GL_LIGHTING);
         drawScoreText(roof.scoreFont,score,{.94f,.97f,1.0f});
@@ -342,6 +352,23 @@ StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx, 
     return roof;
 }
 
+namespace {
+
+void drawOpenSupport(glm::vec3 size, glm::vec3 color) {
+    const auto h = size*.5f;
+    const std::array<glm::vec3,4> lower{{{-h.x,-h.y,h.z},{h.x,-h.y,h.z},
+                                        {h.x,-h.y,-h.z},{-h.x,-h.y,-h.z}}};
+    const glm::vec3 up{0,size.y,0};
+    Mesh sides;
+    for (std::size_t i = 0; i < lower.size(); ++i) {
+        const auto next = (i+1)%lower.size();
+        addQuad(sides,lower[i],lower[next],lower[next]+up,lower[i]+up);
+    }
+    drawMesh(sides,color);
+}
+
+}  // namespace
+
 void drawStadiumRoof(const StadiumRoof& roof) {
     drawTexturedMesh(roof.membrane, {0.78f, 0.80f, 0.83f}, roof.membraneTexture);
     drawTexturedMesh(roof.liner, {0.88f, 0.91f, 0.93f}, roof.membraneTexture);
@@ -355,14 +382,18 @@ void drawStadiumRoof(const StadiumRoof& roof) {
             {2*halfScreen,9.f*faceScaleY,2*halfScreen},{.084f,.095f,.124f});
     for (const auto& support : roof.supports) {
         const auto top = support.columnTop;
-        drawBox({top.x, top.y * 0.5f, top.z}, {0.22f, top.y, 0.22f}, palette::concrete);
+        {
+            const ScopedMatrix column;
+            glTranslatef(top.x,top.y*.5f,top.z);
+            drawOpenSupport({.22f,top.y,.22f},palette::concrete);
+        }
         const ScopedMatrix beam;
         const auto center = support.beamCenter;
         glTranslatef(center.x, center.y, center.z);
         glRotatef(support.yaw, 0.0f, 1.0f, 0.0f);
         glRotatef(support.pitch, 1.0f, 0.0f, 0.0f);
-        glScalef(0.30f, 0.34f, support.beamLength);
-        drawBox({}, {1.0f, 1.0f, 1.0f}, palette::steel);
+        glRotatef(90.f,1,0,0);
+        drawOpenSupport({.30f,support.beamLength,.34f},palette::steel);
     }
 
     const ScopedMatrix canopy;
@@ -378,7 +409,7 @@ void drawStadiumRoof(const StadiumRoof& roof) {
 
 void RoofSignLists::compile(const StadiumRoof& roof) {
     floodlightLenses_.compile([&] { drawMesh(roof.floodlightLenses,{.76f,.81f,.86f}); });
-    scoreboard_.compile([&] { drawScreenFaces(roof,[&] { drawScoreboardFace(roof); }); });
+    scoreboard_.compile([&] { drawScreenFaces(roof,[&](int side) { drawScoreboardFace(roof,side); }); });
 }
 
 void RoofSignLists::draw(const StadiumRoof& roof, float nightLight) const {
@@ -386,7 +417,7 @@ void RoofSignLists::draw(const StadiumRoof& roof, float nightLight) const {
         const ScopedMaterial glow{emissive, glm::vec3{.70f,.88f,1.f}*nightLight};
         floodlightLenses_.draw([&] { drawMesh(roof.floodlightLenses,{.76f,.81f,.86f}); });
     }
-    scoreboard_.draw([&] { drawScreenFaces(roof,[&] { drawScoreboardFace(roof); }); });
+    scoreboard_.draw([&] { drawScreenFaces(roof,[&](int side) { drawScoreboardFace(roof,side); }); });
 }
 
 }  // namespace team12

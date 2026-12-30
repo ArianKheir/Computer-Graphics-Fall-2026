@@ -189,13 +189,10 @@ void drawPaving(Footprint area, float height, glm::vec3 paint) {
 
 void drawPlazaBench(GLuint wood) {
     const ScopedMaterial finish{semiGloss};
-    drawBox({0,.47f,0}, {1.78f,.085f,.47f}, {.25f,.17f,.12f});
-    drawBox({0,.82f,-.23f}, {1.76f,.26f,.075f}, {.30f,.20f,.13f});
-    drawTexturedBox({0,.94f,-.23f}, {1.75f,.045f,.084f}, deepRed, wood, 1.6f);
-    for (float side : {-1.0f,1.0f}) {
-        drawBox({side*.69f,.22f,0}, {.095f,.44f,.42f}, graphite);
-        drawBox({side*.69f,.62f,-.23f}, {.086f,.64f,.08f}, metal);
-    }
+    drawTexturedBox({0,.47f,0},{1.78f,.085f,.47f},deepRed,wood,1.6f);
+    drawTexturedBox({0,.714f,-.198f},{1.76f,.42f,.075f},deepRed,wood,1.6f);
+    for (float side : {-1.f,1.f})
+        drawBox({side*.69f,.22f,0},{.095f,.44f,.42f},graphite);
 }
 
 void drawPlazaPlanter() {

@@ -377,7 +377,7 @@ void drawShopDisplays(GLuint signs) {
     drawJersey(-5.47f,1.87f,red,white,-4.07f);
     drawJersey(-3.10f,1.87f,white,red,-4.07f);
     drawJersey(-.75f,1.87f,blue,white,-4.07f);
-    for (float x : {-5.6f,-4.99f,-3.39f,-2.76f,-1.27f,-.64f}) {
+    for (float x : {-5.1f,-3.1f,-1.1f}) {
         drawFoldedKit(x,1.054f,-4.13f,x < -3 ? red : white);
     }
     drawWayfinding(signs,Wayfinding::JerseyPrice,{-4.53f,1.03f,-3.846f},.70f,.16f);
@@ -385,7 +385,7 @@ void drawShopDisplays(GLuint signs) {
         drawBox({x,1.41f,.4f},{.055f,1.07f,.055f},metal);
     }
     drawBox({-3.1f,1.96f,.40f},{1.78f,.055f,.065f},metal);
-    drawJersey(-3.09f,1.47f,red,white,.43f);
+    drawFoldedKit(-3.09f,.995f,.43f,red);
     drawPaving({{-3.1f,.40f},{2.36f,1.15f}},.99f,white);
 
     {
@@ -394,7 +394,7 @@ void drawShopDisplays(GLuint signs) {
         glRotatef(90,0,1,0);
         drawBox({0,1.96f,0},{2.30f,.065f,.08f},metal);
         drawWayfinding(signs,Wayfinding::Scarves,{0,2.25f,.10f},1.42f,.27f);
-        for (float x : {-.73f,0.0f,.73f}) drawShopScarf(x,1.54f,.045f);
+        for (float x : {-.63f,.63f}) drawShopScarf(x,1.54f,.045f);
         drawWayfinding(signs,Wayfinding::ScarfPrice,{.52f,1.0f,.568f},.57f,.15f);
     }
 
@@ -405,11 +405,6 @@ void drawShopDisplays(GLuint signs) {
     drawCap(3.13f,1.05f,.52f);
     drawBox({3.83f,1.16f,.46f},{.36f,.22f,.30f},deepRed);
     drawBox({3.83f,1.24f,.615f},{.22f,.06f,.012f},white);
-    for (float x : {2.52f,3.39f}) {
-        drawBox({x,1.30f,.03f},{.026f,.49f,.026f},metal);
-        drawBox({x+.14f,1.47f,.03f},{.28f,.17f,.028f},red);
-        drawBox({x+.14f,1.47f,.05f},{.28f,.052f,.016f},white);
-    }
 
     drawBox({6.57f,.44f,1.95f},{1.55f,.64f,.85f},graphite);
     drawBox({6.57f,2.23f,1.95f},{1.62f,.22f,.92f},metal);
@@ -417,35 +412,13 @@ void drawShopDisplays(GLuint signs) {
     drawBox({7.31f,1.49f,1.95f},{.06f,1.47f,.84f},graphite);
     for (float y : {1.12f,1.61f}) {
         drawBox({6.57f,y,1.95f},{1.49f,.05f,.79f},metal);
-        drawShopBall(6.15f,y+.195f,1.82f);
+        if (y > 1.5f) drawShopBall(6.15f,y+.195f,1.82f);
     }
     for (float z : {1.54f,2.36f}) {
         drawBox({5.82f,1.49f,z},{.06f,1.47f,.06f},metal);
     }
 
-    // An oval two-tone stadium souvenir on its plinth.
-    {
-        const ScopedMatrix souvenir;
-        glTranslatef(6.73f,1.15f,2.04f);
-        glScalef(.25f,.10f,.14f);
-        glColor3f(red.r,red.g,red.b);
-        citylab::shapes::cylinder(.82f,.8f,8);
-        glTranslatef(0,.8f,0);
-        glColor3f(white.r,white.g,white.b);
-        citylab::shapes::cylinder(.92f,.26f,8);
-    }
 
-    drawBox({4.65f,1.25f,-2.90f},{3.92f,.10f,.98f},white);
-    drawWayfinding(signs,Wayfinding::Checkout,{4.65f,.91f,-2.463f},1.65f,.27f);
-    drawBox({4.8f,1.36f,-2.93f},{.52f,.13f,.35f},graphite);
-    drawBox({4.8f,1.55f,-3.04f},{.46f,.28f,.08f},graphite);
-    drawVerticalPanel({4.8f,1.55f,-2.989f},.38f,.19f,windowGlass);
-    drawVerticalPanel({4.8f,1.57f,-2.987f},.29f,.025f,{.59f,.93f,.70f});
-    drawPaving({{4.8f,-2.81f},{.37f,.14f}},1.428f,metal);
-    for (float x : {5.76f,6.12f}) {
-        drawBox({x,1.48f,-2.91f},{.25f,.36f,.16f},red);
-        drawBox({x,1.69f,-2.91f},{.14f,.10f,.027f},metal);
-    }
 }
 
 void drawFanShop(const Footprint& shop, GLuint signs, const StadiumTextures& textures) {
@@ -716,14 +689,15 @@ void drawAccessRoad(GLuint signs, float scale, GLuint asphalt) {
     strip(37.5f,43,59,6);
     strip(74,10,6,52);
     const auto bend = [asphalt](glm::vec2 center,float radius,float start) {
-        std::array<glm::vec2,13> outer{},inner{};
+        std::array<glm::vec2,parkingBendSegments+1> outer{},inner{};
         Mesh surface;
         const auto at = [](glm::vec2 p) { return glm::vec3{p.x,asphaltHeight,p.y}; };
-        for (int i=0;i<=12;++i) {
-            const float a = glm::radians(start+7.5f*i);
+        for (int i=0;i<=parkingBendSegments;++i) {
+            const float a = glm::radians(start+90.f*i/parkingBendSegments);
             outer[i] = center + ovalPoint(glm::vec2{radius+3},a);
-            inner[12-i] = center + ovalPoint(glm::vec2{radius-3},a);
-            if (i) addQuad(surface,at(outer[i-1]),at(inner[13-i]),at(inner[12-i]),at(outer[i]));
+            inner[parkingBendSegments-i] = center + ovalPoint(glm::vec2{radius-3},a);
+            if (i) addQuad(surface,at(outer[i-1]),at(inner[parkingBendSegments+1-i]),
+                           at(inner[parkingBendSegments-i]),at(outer[i]));
         }
         mapGroundUv(surface, 4.0f);
         drawTexturedMesh(surface,parkingAsphalt,asphalt);

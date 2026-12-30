@@ -199,9 +199,9 @@ std::vector<Receiver> pavingReceivers(const StadiumLayout& layout, const Stadium
     // Clip the three bends against their asphalt bands, leaving the curbs outside.
     const auto bend = [&](glm::vec2 center, float r, float start) {
         const auto point = [&](int i, float radius) {
-            return scale*(center + ovalPoint(glm::vec2{radius}, glm::radians(start+7.5f*i)));
+            return scale*(center + ovalPoint(glm::vec2{radius}, glm::radians(start+90.f*i/parkingBendSegments)));
         };
-        for (int i = 0; i < 12; ++i) {
+        for (int i = 0; i < parkingBendSegments; ++i) {
             result.push_back(receiver({point(i,r-3), point(i,r+3), point(i+1,r+3), point(i+1,r-3)}));
         }
     };
