@@ -101,16 +101,31 @@ void roundFootballPanels(Mesh& panels) {
 
 void drawMonument(const StadiumLayout& layout, const StadiumGrounds& grounds) {
     const ScopedMatrix monument;
-    glTranslatef(layout.monument.center.x, 0.02f, layout.monument.center.y);
+    glTranslatef(layout.monument.center.x,.12f,layout.monument.center.y);
     const float scale = layout.monument.size.x / 5.0f;
-    glScalef(scale, 1.0f, scale);
-    drawBox({0,0.16f,0}, {4.6f,0.32f,4.6f}, palette::concrete);
-    drawBox({0,0.40f,0}, {3.9f,0.19f,3.9f}, palette::steel);
-    drawBox({0,1.70f,0}, {1.85f,2.43f,1.85f}, palette::facadeRed);
-    drawBox({0,2.98f,0}, {2.2f,0.18f,2.2f}, ivory);
-    drawBox({0,1.30f,0.94f}, {1.55f,0.50f,0.08f}, palette::steel);
+    glScalef(scale,1,scale);
+    // Revolve the stepped stone rim, planted ring and tapered support together.
+    const auto ring = [](float r0,float y0,float r1,float y1,glm::vec3 color) {
+        Mesh band;
+        const auto point = [](int i,float radius,float height) {
+            const auto v = ovalPoint({radius,radius},glm::two_pi<float>()*i/20);
+            return glm::vec3{v.x,height,v.y};
+        };
+        for (int i=0; i<20; ++i) {
+            addQuad(band,point(i,r0,y0),point(i,r1,y1),point(i+1,r1,y1),point(i+1,r0,y0));
+        }
+        drawMesh(band,color);
+    };
+    ring(2.4f,0,2.4f,.32f,palette::steel);
+    ring(2.4f,.32f,2.16f,.32f,ivory);
+    ring(2.16f,.32f,1.8f,.55f,foliage);
+    ring(1.8f,.55f,1.15f,.45f,lawn);
+    ring(1.15f,.45f,.85f,.67f,ivory);
+    ring(.85f,.67f,.54f,1.88f,palette::facadeRed);
+    ring(.54f,1.88f,.84f,2.05f,palette::steel);
+    ring(.84f,2.05f,.35f,2.16f,ivory);
     const ScopedMatrix ball;
-    glTranslatef(0.0f, 4.19f, 0.0f);
+    glTranslatef(0.0f, 3.27f, 0.0f);
     glRotatef(18.0f, 0.0f, 0.0f, 1.0f);
     glScalef(0.75f, 0.75f, 0.75f);
     const ScopedMaterial finish{polished};
@@ -219,21 +234,22 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
     StadiumGrounds grounds;
     const float scale = layout.outerSize.x / 112.0f;
     const auto apron = layout.paths[1];
-    grounds.plazaApron = {{apron.center.x, apron.center.y + 0.85f * apron.size.y},
-                          {apron.size.x * 0.82f, apron.size.y * 0.68f}};
+    grounds.plazaApron = {{19*scale,39.05f*scale},{86*scale,1.5f*scale}};
     const auto garden = [&](glm::vec2 center, glm::vec2 size) {
         grounds.gardens.push_back({center * scale, size * scale});
     };
-    garden({-18,-46.5f}, {117,4});
-    garden({-77,0}, {4,89});
-    garden({76,0}, {5,91});
-    garden({-50,39}, {51,15});
-    garden({28,44}, {17,9});
-    garden({34,-35}, {12,12});
+    garden({-18,-48.65f}, {116,2});
+    garden({-77,-31}, {4,29});
+    garden({-77,23.5f}, {4,17});
+    garden({76,-36.5f}, {5,16});
+    garden({78.6f,18}, {2,40});
+    garden({-51,40}, {51,14});
+    garden({48,48}, {42,2.8f});
+    garden({32,-36}, {14,12});
     garden({-64,-36}, {11,6});
-    garden({-68,28}, {9,5});
-    // The eastern lawn stops short of the parking drive's west curb.
-    garden({59.8f,4}, {14.4f,17});
+    garden({-68,26}, {9,5});
+    garden({58.5f,-4.5f}, {22,7});
+    garden({57,12}, {19,15});
 
     struct TreeSize { float height, width, base, trunk; };
     constexpr TreeSize decorative[]{
@@ -249,40 +265,44 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
                                   size.base*scale,size.trunk*scale,static_cast<float>((index*53)%360)});
     };
     for (const float x : {-71.0f,-51.0f,-31.0f,-11.0f,9.0f,29.0f}) {
-        plant({x,-46.3f},perimeter);
+        plant({x,-48.65f},perimeter);
     }
-    for (const float z : {-33.0f,-17.0f,-1.0f,15.0f,30.0f}) {
-        plant({-77.0f,z},perimeter);
-        plant({76.0f,z},perimeter);
-    }
-    for (const glm::vec2 position : {glm::vec2{-66,40}, {-54,40}, {-43,40}, {-33,42},
-                                    {34,44}, {36,-35.7f}, {-65,-36}, {-68,28}, {55,2}, {64.8f,6}}) {
+    for (float z : {-38.f,-22.f,22.f,29.f}) plant({-77,z},perimeter);
+    for (float z : {-37.f,-30.f}) plant({76,z},perimeter);
+    for (const glm::vec2 position : {glm::vec2{-66,40}, {-54,40}, {-43,40}, {-33,40},
+                                    {36,48}, {32,-36}, {-64,-36}, {-68,26}, {52,-4.5f}, {66,-4.5f},
+                                    {52,12}, {64,12}, {49,48}, {61,48}}) {
         plant(position,decorative);
     }
-    for (const float x : {-24.0f,-12.0f,18.0f,23.0f,35.0f,48.0f,60.0f}) {
-        grounds.lamps.push_back({glm::vec2{x,38.8f} * scale, 180.0f, (x < 0 ? 1.0f : 0.88f) * scale});
+    for (const float x : {-23.f,-8.f,17.f,36.f,46.f,61.f}) {
+        grounds.lamps.push_back({glm::vec2{x,38.8f} * scale, 180.0f, (x < 0 ? 1.0f : 0.88f) * scale,.09f});
     }
     for (const float z : {-18.0f,-3.0f,13.0f,27.0f}) {
         grounds.lamps.push_back({glm::vec2{45.8f,z} * scale, -90.0f, 0.92f * scale});
     }
-    for (const float x : {-28.0f,21.0f,31.0f,51.0f}) {
-        grounds.benches.push_back({glm::vec2{x,39.9f} * scale, x < 0 ? 150.0f : 180.0f, scale});
+    for (const float x : {-21.f,21.f,32.f,49.f}) {
+        grounds.benches.push_back({glm::vec2{x,39.05f} * scale, 180.0f, scale,.09f});
     }
-    const glm::vec2 benchPosition{-16.05f*scale,40.2f*scale};
+    const glm::vec2 benchPosition{-22.9f*scale,40.2f*scale};
     const float promenadeEdge = apron.center.y + apron.size.y*.5f;
     const float bayEnd = benchPosition.y + 1.20f*scale;
     grounds.entranceBenchBay = {{benchPosition.x,(promenadeEdge+bayEnd)*.5f},
                                  {2.7f*scale,bayEnd-promenadeEdge}};
     constexpr float benchPavingHeight = .121f;
     grounds.benches.push_back({benchPosition,180.0f,scale,benchPavingHeight});
-    ctx.addCollider({benchPosition.x-.90f*scale,benchPavingHeight,benchPosition.y-.27f*scale},
-                    {benchPosition.x+.90f*scale,benchPavingHeight+.98f*scale,benchPosition.y+.27f*scale});
-    for (const float x : {-17.0f, -14.0f, -11.0f, 19.0f, 22.0f, 25.0f, 31.0f}) {
-        grounds.bollards.push_back({glm::vec2{x,42.2f} * scale, x < 0.0f ? 0.0f : 20.0f,
-                                    (x < 0.0f ? 0.92f : 1.0f) * scale});
+    for (float x : {18.f,31.f}) {
+        grounds.benches.push_back({{x*scale,29.f*scale},x < 19 ? 90.f : -90.f,scale,.12f});
+    }
+    for (const auto& bench : grounds.benches) {
+        const auto half = (bench.yaw == 180.f ? glm::vec2{.9f,.27f} : glm::vec2{.27f,.9f})*scale;
+        const auto p = bench.position;
+        ctx.addCollider({p.x-half.x,0,p.y-half.y},{p.x+half.x,1,p.y+half.y});
+    }
+    for (float x : {21.0f, 24.5f, 28.0f}) {
+        grounds.bollards.push_back({glm::vec2{x, 33.65f} * scale, 0.0f, scale, .12f});
     }
     const auto monument = layout.monument.center;
-    const auto half = layout.monument.size * 0.46f;
+    const auto half = layout.monument.size * 0.48f;
     ctx.addCollider({monument.x - half.x, 0.0f, monument.y - half.y},
                     {monument.x + half.x, 3.0f, monument.y + half.y});
     buildFootball(grounds.whiteBallPanels, grounds.blackBallPanels);
@@ -312,20 +332,54 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
         }
     }
     drawPad(layout.playerRoute, 0.12f, palette::concrete);
+    const float scale = layout.outerSize.x/112.0f;
+    const auto plaza = [&](float x,float z,float w,float d,float y,glm::vec3 color) {
+        drawPaving({glm::vec2{x,z}*scale,glm::vec2{w,d}*scale},y,color);
+    };
+    // Continuous ring serves all four spectator portals.
+    Mesh loop;
+    const auto edge = [&](int i,float offset) {
+        const auto p = ovalPoint(layout.outerSize*.5f+glm::vec2{offset*scale},
+                                 glm::two_pi<float>()*i/80);
+        return layout.stadiumCenter + glm::vec3{p.x,.105f,p.y};
+    };
+    for (int i=0;i<80;++i) addQuad(loop,edge(i,-.3f),edge(i+1,-.3f),edge(i+1,4.45f),edge(i,4.45f));
+    drawMesh(loop,palette::paving);
+    plaza(-21.5f,36.15f,3,4.3f,.112f,palette::paving);
+    // Fill the wedge between the curved concourse and the straight promenade.
+    Mesh forecourt;
+    const auto ground = [scale](float x,float z) { return glm::vec3{x*scale,.115f,z*scale}; };
+    addQuad(forecourt,ground(-4,34),ground(17,34),ground(17,26),ground(-4,32));
+    drawMesh(forecourt,palette::paving);
+    plaza(40.5f,-5,1,3.8f,.114f,palette::paving);
+    plaza(24.5f,29,15,10,.12f,palette::paving);
+    plaza(36.5f,28.5f,9,11,.112f,palette::paving);
+    plaza(56.1f,2,22.2f,3.6f,.113f,palette::paving);
+    plaza(69,19,3.6f,37.6f,.114f,palette::paving);
+    plaza(64.1f,35.9f,6.2f,3.8f,.116f,palette::paving);
+    plaza(59.1f,33.5f,16.2f,1,.115f,palette::paving);
+    plaza(56,-12.25f,22,3.5f,.108f,palette::paving);
     drawPad(grounds.plazaApron, 0.09f, {0.53f,0.51f,0.48f});
     drawPaving(grounds.entranceBenchBay, .121f, {.68f,.70f,.71f});
-    const float scale = layout.outerSize.x/112.0f;
-    const auto bikeCourt = layout.fanShop.center + glm::vec2{-4.8f,10.8f}*scale;
-    drawPaving({bikeCourt,glm::vec2{6.5f,1.9f}*scale},.12f,palette::paving);
+    const auto bikeCourt = layout.fanShop.center + glm::vec2{-4.8f, 11.05f} * scale;
+    drawPaving({bikeCourt, glm::vec2{6.5f, 1.45f} * scale}, .12f, palette::paving);
 }
 
 void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds) {
     for (const auto& tree : grounds.trees) drawTree(tree);
+    const float scale = layout.outerSize.x / 112.0f;
+    // Low clipped planting frames the two courts without narrowing the walk.
+    for (float x : {18.f,31.f}) {
+        for (float z : {25.6f,32.4f}) {
+            if (x < 20 && z < 29) continue;  // Keep the curved approach open.
+            drawBox({x*scale,.255f,z*scale},{1.4f*scale,.27f,2.4f*scale},palette::steel);
+            drawBox({x*scale,.55f,z*scale},{1.27f*scale,.32f,2.27f*scale},foliage);
+        }
+    }
     drawObjects(grounds.lamps, drawLamp);
     drawObjects(grounds.benches, drawPlazaBench);
     drawObjects(grounds.bollards, drawBollard);
-    const float scale = layout.outerSize.x / 112.0f;
-    const auto bikeCourt = layout.fanShop.center + glm::vec2{-4.8f, 10.8f} * scale;
+    const auto bikeCourt = layout.fanShop.center + glm::vec2{-4.8f, 11.05f} * scale;
     for (float x : {-2.25f,-.75f,.75f,2.25f}) {
         const ScopedMatrix hoop;
         glTranslatef(bikeCourt.x+x*scale,.12f,bikeCourt.y);

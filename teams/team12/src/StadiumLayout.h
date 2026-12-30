@@ -12,6 +12,7 @@ struct Footprint {
     glm::vec2 size;
 };
 
+inline constexpr float ticketOfficeYaw = 90.f;  // Local +Z faces the pedestrian approach (+X).
 inline constexpr glm::vec2 ticketOfficeSize{3.4f, 5.2f};
 inline constexpr glm::vec2 entranceBillboardSize{5.6f, 0.62f};
 inline constexpr glm::vec2 fanShopSize{16.0f, 10.0f};

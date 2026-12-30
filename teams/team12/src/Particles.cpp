@@ -27,7 +27,7 @@ constexpr glm::vec3 acceleration{0.65f, -9.81f, -0.25f}; // Wind and gravity, m/
 void ParticleFountain::init(const StadiumLayout& layout, citylab::Context& ctx, GLuint stone) {
     stone_ = stone;
     scale_ = layout.outerSize.x / 112.0f;
-    center_ = {27.0f * scale_, 0.0f, layout.plot.depth * 0.5f - 6.0f * scale_};
+    center_ = {36.0f * scale_, 0.0f, 28.5f * scale_};
 
     bowl_ = makeFountainBasin();
 

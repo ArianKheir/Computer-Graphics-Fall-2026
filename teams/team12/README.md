@@ -379,6 +379,8 @@ Press **O** to compare seat strips with maximum segment lengths of 3 m and 6 m. 
 
 [Daylight spectators](report/phase3/spectators-day.jpg) · [Floodlight mast](report/phase3/floodlight-mast.jpg) · [Rounded monument](report/phase3/round-monument.jpg)
 
-The finished build passed CityLab with zero warnings. The checker measured 90,565 vertices, a 1.68 ms average draw, 316 colliders and a 12.5 MB folder. The gate stayed open, and the checker counted four team lights at night. The animation and walking regression passed and sampled a peak of 91,087 vertices during goal celebrations with the curve overlay enabled.
+The build used for the screenshots passed CityLab with zero warnings. The checker measured 90,565 vertices, a 1.68 ms average draw, 316 colliders and a 12.5 MB folder. The gate stayed open, and the checker counted four team lights at night. The animation and walking regression passed and sampled a peak of 91,087 vertices during goal celebrations with the curve overlay enabled.
+
+After integrating the revised parking approach, entry gate and plaza layout, the 3 m build passed CityLab at 95,065 vertices, 2.13 ms average draw time, 341 colliders and ten textures. The repeating seat silhouette texture works on both strip settings. The full concourse circuit and both vehicle lanes passed the route regression, which sampled a peak of 95,563 vertices during goal celebrations.
 
 Existing team credits and visual references appear in the earlier report. Phase 3 uses the CityLab SDK, the course constraints in the Phase 3 plan supplied by Mahan, and procedural texture pixels. OpenAI Codex assisted with C++ implementation, image conversion and capture, verification, and the report. Phase 3 member contributions, instructor feedback on the first two phases, and the submission date await team confirmation.

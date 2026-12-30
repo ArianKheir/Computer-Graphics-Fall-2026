@@ -86,6 +86,8 @@ void buildSeatStrip(SeatStrip& strip, RowSpan span, glm::vec2 radii, glm::vec3 o
     const int segments = static_cast<int>(std::ceil(sweep * std::max(backRadii.x, backRadii.y)
                                                     / segmentLength));
     strip.reserve(segments + 1);
+    const float width = sweep * (radii.x + radii.y) * 0.5f;
+    const float repeats = std::max(1.0f, std::round(width / 0.62f));
     for (int i = 0; i <= segments; ++i) {
         const float angle = i == segments ? span.end : span.start + sweep * i / segments;
         const auto axis = ovalPoint({1.0f, 1.0f}, angle);
@@ -100,13 +102,13 @@ void buildSeatStrip(SeatStrip& strip, RowSpan span, glm::vec2 radii, glm::vec3 o
             const glm::vec3 tangent{-edgeRadii.x * axis.y, 0.0f, edgeRadii.y * axis.x};
             return glm::normalize(glm::cross(tangent, rise));
         };
-        strip.push_back({vertex(frontOffset, 0.0f), vertex(panBackOffset, 0.0f),
+        strip.push_back({repeats * i / segments, vertex(frontOffset, 0.0f), vertex(panBackOffset, 0.0f),
                          vertex(topOffset, backrestHeight), backNormal(panBackOffset),
                          backNormal(topOffset)});
     }
 }
 
-void drawSeatStrips(const SeatingRow& row, bool coarse) {
+void drawSeatStrips(const SeatingRow& row, bool coarse, GLuint seatMask) {
     if (showingNormals()) {
         glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
         glDisable(GL_LIGHTING);
@@ -126,6 +128,13 @@ void drawSeatStrips(const SeatingRow& row, bool coarse) {
         return;
     }
 
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
+    if (seatMask != 0) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, seatMask);
+        glEnable(GL_ALPHA_TEST);
+        glAlphaFunc(GL_GREATER, .48f);
+    }
     glColor3fv(&row.seatColor.x);
     for (const auto& span : row.spans) {
         const auto& strip = coarse ? span.coarse : span.fine;
@@ -133,19 +142,24 @@ void drawSeatStrips(const SeatingRow& row, bool coarse) {
         glBegin(GL_QUAD_STRIP);
         glNormal3fv(&panNormal.x);
         for (const auto& sample : strip) {
+            glTexCoord2f(sample.u, 0.5f);
             glVertex3fv(&sample.hinge.x);
+            glTexCoord2f(sample.u, 0.0f);
             glVertex3fv(&sample.front.x);
         }
         glEnd();
         glBegin(GL_QUAD_STRIP);
         for (const auto& sample : strip) {
+            glTexCoord2f(sample.u, 1.0f);
             glNormal3fv(&sample.topNormal.x);
             glVertex3fv(&sample.top.x);
+            glTexCoord2f(sample.u, 0.5f);
             glNormal3fv(&sample.hingeNormal.x);
             glVertex3fv(&sample.hinge.x);
         }
         glEnd();
     }
+    glPopAttrib();
 }
 
 void addSpectators(std::array<Mesh, 8>& spectators, RowSpan span, glm::vec2 radii, float height,
@@ -196,15 +210,27 @@ void buildRow(SeatingRow& row, const StadiumLayout& layout, const SeatingSection
         buildSeatStrip(seats.coarse, span, radii, origin, 6.0f);
         addSpectators(spectators, span, radii, height, random);
         const int segments = static_cast<int>(std::ceil((span.end - span.start) / maxTreadSliceAngle));
+        const auto angle = [&](int i) { return span.start + (span.end - span.start) * i / segments; };
+        const auto outlineOf = [&](int first, int last) -> std::array<glm::vec2, 4> {
+            const float a = angle(first), b = angle(last);
+            return {ovalPoint(outer, a), ovalPoint(inner, a), ovalPoint(inner, b), ovalPoint(outer, b)};
+        };
+        const auto concourseClearance = layout.outerSize * 0.5f + glm::vec2{2.55f};
         for (int i = 0; i < segments; ++i) {
-            const float a = span.start + (span.end - span.start) * i / segments;
-            const float b = span.start + (span.end - span.start) * (i + 1) / segments;
-            const std::array<glm::vec2, 4> outline{
-                ovalPoint(outer, a), ovalPoint(inner, a), ovalPoint(inner, b), ovalPoint(outer, b)};
+            const auto outline = outlineOf(i, i + 1);
             if (i % 2 == 0) {
-                const float end = span.start + (span.end - span.start) * std::min(i + 2, segments) / segments;
-                registerTread(ctx, layout,
-                              {outline[0], outline[1], ovalPoint(inner, end), ovalPoint(outer, end)}, tread);
+                const int end = std::min(i + 2, segments);
+                const auto merged = outlineOf(i, end);
+                glm::vec2 farthest{0.0f};
+                for (const auto point : merged) farthest = glm::max(farthest, glm::abs(point));
+                const auto extent = farthest / concourseClearance;
+                // A wide axis-aligned pair can protrude through the shell into the walkway.
+                if (end == i + 2 && glm::dot(extent, extent) > 1.0f) {
+                    registerTread(ctx, layout, outline, tread);
+                    registerTread(ctx, layout, outlineOf(i + 1, end), tread);
+                } else {
+                    registerTread(ctx, layout, merged, tread);
+                }
             }
             const auto vertex = [&](int corner, float y) {
                 const auto p = outline[corner];
@@ -282,6 +308,17 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx) {
     SeatingBowl bowl;
     std::mt19937 random{1203};
+    // One repeating seat silhouette with a narrow gap and rounded corners.
+    std::array<unsigned char,32*32*4> mask{};
+    for (int y = 0; y < 32; ++y) {
+        for (int x = 0; x < 32; ++x) {
+            const int inset = 3 + std::max(0, std::abs(y-16)-12);
+            const int p = (32*y+x)*4;
+            mask[p] = mask[p+1] = mask[p+2] = 255;
+            mask[p+3] = x >= inset && x < 32-inset ? 255 : 0;
+        }
+    }
+    bowl.seatMask = ctx.createTexture(32,32,mask.data(),{true,true,false});
 
     for (int tier = 0; tier < static_cast<int>(layout.tiers.size()); ++tier) {
         for (int sector = 0; sector < seatingSectors; ++sector) {
@@ -325,7 +362,7 @@ void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips) {
             glTranslatef(row.origin.x, row.origin.y, row.origin.z);
             drawMesh(row.tread, treadColor);
             const ScopedMaterial seatMaterial{semiGloss};
-            drawSeatStrips(row, coarseStrips);
+            drawSeatStrips(row, coarseStrips, bowl.seatMask);
         }
     }
     glPopAttrib();

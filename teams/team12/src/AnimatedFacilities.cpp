@@ -1,4 +1,5 @@
 #include "AnimatedFacilities.h"
+#include "Plaza.h"
 
 #include <algorithm>
 #include <cmath>
@@ -51,7 +52,7 @@ float driveBarrier(float time) {
 void drawShutter(const Footprint& office, float angle) {
     const ScopedMatrix booth;
     glTranslatef(office.center.x, 0.0f, office.center.y);
-    glRotatef(-90.0f, 0.0f, 1.0f, 0.0f);
+    glRotatef(ticketOfficeYaw, 0.0f, 1.0f, 0.0f);
     const float scale = office.size.x / ticketOfficeSize.x;
     glScalef(scale, scale, scale);
     const glm::vec3 p{-1.215f, 2.12f, 1.675f};  // Hinge in ticket office coordinates.
@@ -66,6 +67,64 @@ void drawShutter(const Footprint& office, float angle) {
             drawBox(p + glm::vec3{0, -offset, 0.034f}, {1.97f, 0.045f, 0.025f}, palette::concrete);
         }
         drawBox(p + glm::vec3{0, -0.95f, 0.068f}, {0.32f, 0.06f, 0.10f}, palette::facadeWhite);
+    }
+}
+
+// Public traffic enters along -Z between x=74 and x=77. The reader
+// sits on the driver's left, upstream of the arm and clear of the crossing.
+constexpr glm::vec3 reader{74.f,.126f,-4.25f};
+constexpr glm::vec3 cabinet{77.47f,.143f,-7.f};
+
+void drawEntryGate(EntryGateState state, float scale) {
+    using namespace plazaPalette;
+    const ScopedMatrix frame;
+    glScalef(scale,1,scale);
+    const auto light = [](glm::vec3 p,glm::vec3 size,glm::vec3 color) {
+        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+        glDisable(GL_LIGHTING);
+        drawBox(p,size,color);
+        glPopAttrib();
+    };
+    const glm::vec3 stop = state.green ? glm::vec3{.24f,.04f,.04f} : glm::vec3{1,.055f,.025f};
+    const glm::vec3 go = state.green ? glm::vec3{.08f,1,.33f} : glm::vec3{.02f,.18f,.09f};
+    {
+        const ScopedMatrix terminal;
+        glTranslatef(reader.x,reader.y,reader.z);
+        drawBox({0,.05f,0},{.42f,.10f,1.25f},palette::concrete);
+        drawBox({0,.51f,0},{.16f,.82f,.18f},graphite);
+        drawBox({.04f,1.15f,0},{.31f,.46f,.35f},red);
+        drawBox({.21f,1.15f,0},{.03f,.40f,.31f},graphite);
+        light({.228f,1.23f,0},{.006f,.115f,.23f},{.32f,.82f,.93f});
+        drawBox({.232f,1.06f,0},{.014f,.025f,.19f},metal);
+        light({.04f,1.29f,.18f},{.23f,.045f,.01f},state.green ? go : stop);
+    }
+    drawPad({{75.55f,-3.3f},{2.63f,.18f}},.147f,white);
+    glTranslatef(cabinet.x,cabinet.y,cabinet.z);
+    drawBox({0,.055f,0},{.48f,.11f,.54f},graphite);
+    drawBox({0,.68f,0},{.40f,1.14f,.44f},white);
+    drawBox({0,1.30f,0},{.44f,.10f,.47f},red);
+    drawBox({0,.56f,.23f},{.32f,.68f,.02f},graphite);
+    light({0,.71f,.247f},{.23f,.125f,.014f},stop);
+    light({0,.51f,.247f},{.23f,.125f,.014f},go);
+    for (float y : {.29f,.33f,.37f}) drawBox({0,y,.244f},{.21f,.014f,.008f},metal);
+
+    // The spindle projects beyond the front panel so the arm clears the cabinet.
+    glTranslatef(0,1.09f,.22f);
+    const auto spindle = [](float z,float radius,float length,glm::vec3 color) {
+        const ScopedMatrix axis;
+        glTranslatef(0,0,z);
+        glRotatef(90,1,0,0);
+        glColor3f(color.r,color.g,color.b);
+        citylab::shapes::cylinder(radius,length,12);
+    };
+    spindle(0,.14f,.095f,graphite);
+    spindle(.095f,.115f,.105f,metal);
+    spindle(.20f,.056f,.018f,graphite);
+    glRotatef(-state.degrees,0,0,1);
+    drawBox({-.155f,0,.147f},{.16f,.166f,.098f},graphite);
+    // Adjacent painted sections share end planes, with no overlapping sleeves.
+    for (int i=0;i<11;++i) {
+        drawBox({-.375f-.28f*i,0,.147f},{.28f,.126f,.082f},i%2 ? red : white);
     }
 }
 
@@ -141,6 +200,16 @@ void drawTurnstileRotor() {
 
 }  // namespace
 
+EntryGateState sampleEntryGate(double seconds) {
+    constexpr double closed = 8, travel = 1.5, open = 5;
+    constexpr double raised = closed + travel, lowering = raised + open;
+    const double t = std::fmod(seconds,lowering + travel);
+    if (t < closed) return {};
+    if (t < raised) return {90.f*smoothUnit(float((t-closed)/travel)),false};
+    if (t < lowering) return {90.f,true};
+    return {90.f*smoothUnit(float((lowering+travel-t)/travel)),false};
+}
+
 void AnimatedFacilities::init(citylab::Context& ctx, const StadiumLayout& layout) {
     if (!admission_.load(ctx.assetPath("assets/turnstile-keyframes.txt"))) {
         ctx.log("Could not read turnstile keyframes. Using the default admission cycle.");
@@ -157,6 +226,8 @@ void AnimatedFacilities::init(citylab::Context& ctx, const StadiumLayout& layout
         ctx.addCollider(rail + glm::vec3{-.055f,0,-.78f}*scale,
                         rail + glm::vec3{.055f,.93f,.78f}*scale);
     }
+    ctx.addCollider({(reader.x-.21f)*scale,0,(reader.z-.625f)*scale},
+                    {(reader.x+.23f)*scale,1.52f,(reader.z+.625f)*scale});
     validationPedestal_.compile(drawValidationPedestal);
     turnstileRotor_.compile(drawTurnstileRotor);
     const float laneScale = layout.serviceLane.size.x / serviceLaneSize.x;
@@ -174,6 +245,7 @@ void AnimatedFacilities::init(citylab::Context& ctx, const StadiumLayout& layout
 }
 
 void AnimatedFacilities::reset() {
+    entryGate_ = {};
     shutter_ = EasedAngle{};
     admissionElapsed_ = 0.0f;
     admissionBaseAngle_ = 0.0f;
@@ -186,6 +258,8 @@ void AnimatedFacilities::reset() {
 }
 
 void AnimatedFacilities::update(const citylab::Frame& frame, bool toggleShutter, bool admit, bool requestVehicle) {
+    // Zone seconds are independent of the accelerated daylight clock.
+    entryGate_ = sampleEntryGate(frame.time);
     if (toggleShutter) shutter_.toggle(shutterOpenDegrees);
     shutter_.update(frame.dt);
 
@@ -244,6 +318,7 @@ glm::vec3 AnimatedFacilities::cartPosition(const StadiumLayout& layout) const {
 void AnimatedFacilities::draw(const StadiumLayout& layout) const {
     drawShutter(layout.ticketOffice, shutter_.value());
     const float scale = layout.outerSize.x / 112.0f;
+    drawEntryGate(entryGate_,scale);
     const float angle = admissionBaseAngle_ + admission_.sample(admissionElapsed_);
     for (std::size_t i = 0; i < layout.turnstiles.size(); ++i) {
         const ScopedMatrix gate;

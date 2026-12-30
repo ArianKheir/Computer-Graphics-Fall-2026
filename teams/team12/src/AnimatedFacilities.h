@@ -5,6 +5,13 @@
 
 namespace team12 {
 
+struct EntryGateState {
+    float degrees = 0;
+    bool green = false;
+};
+
+EntryGateState sampleEntryGate(double seconds);
+
 class AnimatedFacilities {
 public:
     void init(citylab::Context& ctx, const StadiumLayout& layout);
@@ -15,6 +22,7 @@ public:
     glm::vec3 cartPosition(const StadiumLayout& layout) const;
 
 private:
+    EntryGateState entryGate_;
     EasedAngle shutter_;
     AngleKeyframes admission_;
     float admissionElapsed_ = 0.0f;

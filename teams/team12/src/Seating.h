@@ -20,6 +20,7 @@ enum class SeatPattern { WhiteBands, SolidRed };
 inline constexpr SeatPattern seatPattern = SeatPattern::WhiteBands;
 
 struct SeatStripSample {
+    float u;
     glm::vec3 front;
     glm::vec3 hinge;
     glm::vec3 top;
@@ -52,6 +53,7 @@ struct SeatingBowl {
     Mesh stairs;
     Mesh rails;
     std::array<Mesh, 8> spectators;
+    GLuint seatMask = 0;
 };
 
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx);
