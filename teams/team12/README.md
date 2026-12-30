@@ -33,7 +33,7 @@ The [Phase 1 handout](../../docs/phases/phase1-build-the-plot.pdf) defines the r
 | Translation, rotation and scaling, including at least three nonuniformly scaled parts and a non-Y rotation | Roof supports use separate width, height and length scale factors on every beam. The entrance canopy rotates about X and the football rotates about Z. | [`drawStadiumRoof`](src/Roof.cpp), [`drawMonument`](src/Landscape.cpp) |
 | Two rotations about off-center pivots | One implemented. The entrance canopy tilts 12° about its hinge at stadium-local (0, 4.8, 37.6) m. | [`drawStadiumRoof`](src/Roof.cpp) |
 | Three reusable models with at least five placements each | 24 trees, 11 lamps, five benches and eight bollards share their respective models. `drawObjects` applies placement, yaw and scale from the layout data. | [`makeGrounds` and `drawObjects`](src/Landscape.cpp) |
-| Two closed hand-built meshes, one with at least ten faces | The football has 32 polygon panels, and each façade cushion has 12 polygon faces. Both are triangulated for drawing. | [`buildFootball`](src/Landscape.cpp), [`addCushion`](src/Architecture.cpp) |
+| Two closed hand-built meshes, one with at least ten faces | The monument football has 32 polygon panels. Each closed tree crown has eight bottom triangles, two bands of eight quads, and eight top triangles. | [`buildFootball` and `drawTree`](src/Landscape.cpp) |
 | Three nested frames and at least 12 leaf components | Stadium → section → row. Each row has a tread and one or two seat-strip leaves, split at aisles and the tunnel. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawSeatingBowl`](src/SeatingBowl.cpp) |
 
 ### Math in code
@@ -274,12 +274,12 @@ At night the entrance plaza and football monument share a warm light, the fan sh
 | Phase 3 item | What to inspect | Implementation |
 | --- | --- | --- |
 | Normals | Flat outward face normals, smooth normals on curved surfaces and flags, reversed backs on thin cloth. **H** shows flat normals at face centers and smooth normals at the vertices. | [`drawMesh`, `addTriangle` and `addGrid`](src/Geometry.cpp), [`drawSeatStrips`](src/SeatingBowl.cpp), [`AnimatedFlags::draw`](src/AnimatedFlags.cpp) |
-| Revolution | Eight profile points and 24 angular slices. The seam repeats the first position and normal exactly. | [`makeFountainBasin`](src/Surfaces.cpp) |
+| Revolution | Nine profile points and 24 angular slices. The seam repeats the first position and normal exactly. | [`makeFountainBasin`](src/Surfaces.cpp) |
 | Bicubic Bézier | Two joined patches, each sampled on a 10 × 10 grid. Both faces are drawn with back-face culling and opposite normals. | [`makeEntranceCanopy` and `samplePatch`](src/Surfaces.cpp) |
 | Lights | Four at night, zero by day. Separate specular and ambient terms, distance attenuation, two spotlights and a moving parent. | [`applyStadiumLights`](src/Lighting.cpp) |
 | Materials | Matte, semi-gloss, polished and emissive finishes. Scoped lighting state keeps a finish local to its component. | [`ScopedMaterial`](src/Materials.cpp), [seats](src/SeatingBowl.cpp), [benches](src/Plaza.cpp), [cars and fixtures](src/Facilities.cpp) |
-| Shadows | Sun projects the stadium, buildings, monument and cart. The entrance lamp projects the monument and ticket office. Stencil limits blending to one application per light and pixel. | [`drawStadiumShadows` and `composite`](src/Shadows.cpp) |
-| Textures | Six Phase 3 surface images plus four new surface finishes and a banner atlas. The plot uses 15 texture handles. | [`makeStadiumTextures`](src/Textures.cpp) |
+| Shadows | The sun projects the stadium, buildings, trees, fixtures and cart. At night the plaza lamp projects nearby objects and the floodlight projects onto the pitch. Stencil limits blending to one application per light and pixel. | [`drawStadiumShadows` and `composite`](src/Shadows.cpp) |
+| Textures | The plot uses 16 texture handles, including the 256 × 256 procedural exterior lawn. | [`makeStadiumTextures`](src/Textures.cpp) |
 
 The first Phase 3 budget check reported 78,379 vertices, 316 colliders and 7.3 MB after simplifying the seats, merging tread colliders and converting report images to JPEG. The current seat pans and backs are continuous quad strips with segments at most 3 m long. Each strip uses the underlying tread’s ellipse spans, so aisles and the player tunnel remain clear. A footprint sweep covered the 160 × 100 m plot with paths, gardens, buildings and an inset approximation of the stadium ellipse. It tested the full range of origins for axis-aligned 20 × 20 m squares and found that each square touches at least one designed footprint, excluding the base ground plane from the calculation.
 
@@ -303,7 +303,7 @@ All four lights fade in as `daylight` falls from 0.26 to 0.04. Each has ambient 
 
 For the backrest on the +X side of a row at angle zero, the along-row tangent is `T = (0, 0, r_z)` and the hinge-to-lip vector is `R = (0.07, 0.35, 0)`. The cross product `T × R = (−0.35 r_z, 0.07 r_z, 0)` gives the unit normal `(−0.9806, 0.1961, 0)`, which faces into the bowl. Each backrest edge uses its own ellipse tangent. The horizontal seat pan has normal `(0, 1, 0)`.
 
-For a nominal 0.70 paving sample at the monument court grid vertex $P=(20,0.12,29.714)$, the lamp offset is $(-1.5,6.08,2.486)$ and the distance is 6.738 m. The upward normal gives $N\cdot L=6.08/6.738=0.902$, and attenuation is $1/(1+6.738^2/256)=0.849$. With lamp diffuse RGB $(1.55,1.10,0.69)$, its diffuse contribution is approximately $(0.832,0.590,0.370)$ and its attenuated ambient contribution is $(0.069,0.049,0.031)$. Both calculations use the same 0.70 paving reflectance.
+For a nominal 0.70 paving sample at the monument court grid vertex $P=(20,0.109,29.714)$, the lamp offset is $(-1.5,6.091,2.486)$ and the distance is 6.748 m. The upward normal gives $N\cdot L=6.091/6.748=0.903$, and attenuation is $1/(1+6.748^2/256)=0.849$. With lamp diffuse RGB $(1.55,1.10,0.69)$, its diffuse contribution is approximately $(0.832,0.590,0.370)$ and its attenuated ambient contribution is $(0.069,0.049,0.031)$. Both calculations use the same 0.70 paving reflectance.
 
 ### Curved surfaces and textures
 
@@ -311,10 +311,10 @@ The fountain profile lists $(r,y)$ in metres from the outside bottom, over the l
 
 ```text
 (2.26, 0.08)  (2.26, 0.16)  (2.35, 0.22)  (2.44, 0.50)
-(2.45, 0.59)  (2.39, 0.65)  (2.22, 0.63)  (2.20, 0.46)
+(2.45, 0.59)  (2.39, 0.65)  (2.22, 0.63)  (2.20, 0.46)  (2.20, 0.10)
 ```
 
-The position and normal grid has 25 × 8 samples including the closing column. Seven profile spans × 24 slices × two triangles give 336 triangles and 1,008 submitted vertices. The normal comes from the profile tangent and the circular tangent. The seam closes with 10 whole texture repeats.
+The position and normal grid has 25 × 9 samples including the closing column. Eight profile spans × 24 slices × two triangles give 384 triangles and 1,152 submitted vertices. The normal comes from the profile tangent and the circular tangent. The seam closes with 10 whole texture repeats.
 
 The left canopy patch uses the 16 control points below, in its portal-local frame. Each row increases $u$ and each column increases $v$.
 
@@ -329,7 +329,7 @@ At $u=v=0.5$ both sets of Bernstein weights are $(1,3,3,1)/8$. The weighted sum 
 
 For the joined patch, $Q_0=P_3$ and $Q_1=2P_3-P_2$ at all four columns. For example, the first column gives $Q_0=(0,5.18,1.4)$ and $Q_1=(2.133,5.18,1.4)$. The derivative across the join is $3(P_3-P_2)=3(Q_1-Q_0)$, so the join preserves the tangent. The two patches share one fabric image across the full width. [Canopy and midpoint marker](report/phase3/canopy-normals.jpg)
 
-All six images are generated by Team 12 code in `init()` as 256 × 256 RGBA images. They use linear magnification and trilinear minification. Mipmaps reduce shimmer on the pitch and paving at a distance. The fabric clamps at its outer seam and the other five repeat.
+These seven images are generated by Team 12 code in `init()` as 256 × 256 RGBA images. They use linear magnification and trilinear minification. Mipmaps reduce shimmer on the pitch and paving at a distance. The fabric clamps at its outer seam and the other six repeat.
 
 | Generated image | Surface | Mapping |
 | --- | --- | --- |
@@ -339,12 +339,13 @@ All six images are generated by Team 12 code in `init()` as 256 × 256 RGBA imag
 | Ribbed metal | Shop and Operations Center roofs | 2 × 2 m per image |
 | Stone | Fountain basin | About 1.47 m around the seam × 1 m along the profile per image |
 | Woven fabric | Joined entrance canopy | $u,v\in[0,1]$ across the complete canopy |
+| Grass and clover | Exterior lawn | 4 × 4 m per image |
 
 ### Shadows and bonus demonstrations
 
-Shadows project onto two horizontal planes, $y=0.016$ m for lawn and $y=0.138$ m for pavement. For each plane $p=(0,1,0,-y)$, the code uses $M=(p\cdot L)I-Lp^T$ and divides by the resulting homogeneous $w$. The sun uses its plot-local direction with $w=0$. The lamp uses its position with $w=1$. The paved pass clips silhouettes to road, concourse and court footprints. The lamp pass clips to the warm pool around the monument and benches. The first stencil pass blocks overlapping silhouettes from darkening a pixel twice, and a covering quad resets the owned bit with color writes disabled.
+Exterior shadow planes sit at $y=0.016$ m for lawn, $0.105$ m for gardens, $0.110$ m for the concourse and plazas, and $0.130$ m for raised paths and roads. The floodlight projects goal, dugout and broadcast camera proxies onto a plane 4 mm above the pitch markings, clipped to the field. For each plane $p=(0,1,0,-y)$, the code uses $M=(p\cdot L)I-Lp^T$ and divides by the resulting homogeneous $w$. The sun uses its plot-local direction with $w=0$. The lamp uses its position with $w=1$. The paved pass clips silhouettes to road, concourse and court footprints. The lamp pass clips to the warm pool around the monument and benches. The first stencil pass blocks overlapping silhouettes from darkening a pixel twice, and a covering quad resets the owned bit with color writes disabled.
 
-At 14:00 the plot-local sun direction is approximately $(0.4339,0.8166,-0.3808)$. Projecting the top of the monument ball proxy $(24.5,4.53,29)$ onto the paving plane uses $t=(4.53-0.138)/0.8166=5.379$, giving $(22.166,0.138,31.048)$. **H** marks the projected endpoint. The earlier [projected vertex screenshot](report/phase3/shadow-marker.jpg) shows the previous plaza layout.
+At 14:00 the plot-local sun direction is approximately $(0.4339,0.8166,-0.3808)$. Projecting the top of the monument ball proxy $(24.5,4.53,29)$ onto the plaza plane uses $t=(4.53-0.110)/0.8166=5.413$, giving $(22.151,0.110,31.061)$. **H** marks the projected endpoint. The earlier [projected vertex screenshot](report/phase3/shadow-marker.jpg) shows the previous plaza layout.
 
 - **Joined canopy.** The shared edge and matching derivatives appear above. [Canopy](report/phase3/canopy.jpg)
 - **Transparent glass.** The two storefront panes and cabinet glass draw after scene geometry. The panes sort by distance from the eye, blend with depth testing on, and disable depth writes during their pass. [Shop glazing](report/phase3/shop-glass.jpg)
@@ -368,7 +369,7 @@ Before the crowd and masts were added, the seat-strip build passed the Release c
 
 ### Crowd, floodlight masts and seating comparison
 
-Both tiers have 464 static, low-poly spectators in varied shirt colors. They sit inside the ellipse spans used by the seats, leaving the aisles and tunnel open. Two roof-mounted lattice masts carry banks of six lenses. The near bank is centered on the existing pitch spotlight, and both banks glow at night. The monument keeps its black and white panel pattern with subdivided, smoothly shaded surfaces. The nearby bollards have round shafts and caps. These additions use the existing collision layout.
+The first crowd build placed 464 flat spectators in varied shirt colors across both tiers. They sit inside the ellipse spans used by the seats, leaving the aisles and tunnel open. Two roof-mounted lattice masts carry banks of six lenses. The near bank is centered on the existing pitch spotlight, and both banks glow at night. The monument keeps its black and white panel pattern with subdivided, smoothly shaded surfaces. The nearby bollards have round shafts and caps. These additions use the existing collision layout.
 
 Press **O** to compare seat strips with maximum segment lengths of 3 m and 6 m. **F8** restores 3 m. In OpenGL feedback measurements of the same night frame, the 3 m setting produced 90,349 vertices and the 6 m setting produced 86,197. The 6 m setting saved 4,152 vertices. At row height the longer segments are easier to see in the curves of the backrests. The pitch light pool looked similar in both wide views, so the shorter segments remain the default for the smoother silhouette.
 
@@ -395,8 +396,24 @@ The main entrance canopy slopes toward the street. The Bézier entrance portal c
 | Full-day regression with tunnel hood, curve and celebration | Peak of 97,984 vertices, sampled every two city minutes |
 | Walking and match regressions | Gate, walkway circuit, parking routes, match and camera checks passed |
 
-The facade cushions retain their closed rear geometry for isolated inspection.
+The refinement build above still used capped facade cushions, ten-segment tires and flat spectators. The final pass below changes those meshes.
 
 [Pitch and live clock](report/phase3/refinement-pitch.jpg) · [Entrance canopies](report/phase3/refinement-canopies.jpg) · [Fountain and ripples](report/phase3/refinement-fountain.jpg) · [Night courts and monument](report/phase3/refinement-night-courts.jpg)
+
+### Final geometry and lighting pass
+
+| CityLab Release checkpoint | Vertices | Mean draw | Textures |
+| --- | ---: | ---: | ---: |
+| Before this pass | 96,148 | 1.56 ms | 15 |
+| 1. Hidden geometry and dugout benches | 86,788 | 2.28 ms | 15 |
+| 2. Fountain, normals, light grids and shadow receivers | 89,404 | 2.32 ms | 15 |
+| 3. Lawn texture and dimensional details | 94,308 | 2.72 ms | 16 |
+| 4. Final budget and daylight cleanup | 92,127 | 2.76 ms | 16 |
+
+The final checker passed with zero failures or warnings and zero lint issues. It reported a 13.6 MB team folder, 329 colliders and zero team lights by day and four at night. The 10 m gate passed the walking check. The full-day regression sampled a peak of 94,041 vertices with the hood, curve and goal celebration active, leaving 5,959 vertices below the limit. The 3 m bowl and its 83 dimensional spectators account for 15,915 vertices in feedback. The 6 m bowl uses 12,447 with the same crowd. Subtracting the fine bowl from the full-day peak gives the 78,126-vertex outside-bowl allowance used by `vertexBudget::seating`.
+
+The lawn grid is finer near the light pools. The tree crowns, round goals, collars and vehicle lenses use geometry for their silhouette, and the final texture slot goes to the lawn. The shop adds raised jersey edges, mannequins, a wood floor and warm ceiling strips. Four portal cables anchor the canopy corners. The cart uses timed beacon emission and the shadows follow both gate arms and the broadcast camera. The scoreboard has a metal bezel and colored team bars. Celebration lighting on the roof and facade fades by day.
+
+[Daylight portal and cables](report/phase3/final-portal.jpg) · [Night plaza](report/phase3/final-night.jpg) · [Fan shop](report/phase3/final-shop.jpg) · [Pitch and scoreboard](report/phase3/final-pitch.jpg) · [Fountain](report/phase3/final-fountain.jpg)
 
 Existing team credits and visual references appear in the earlier report. Phase 3 uses the CityLab SDK, the course constraints in the Phase 3 plan supplied by Mahan, and procedural texture pixels. OpenAI Codex assisted with C++ implementation, image conversion and capture, verification, and the report. Phase 3 member contributions, instructor feedback on the first two phases, and the submission date await team confirmation.

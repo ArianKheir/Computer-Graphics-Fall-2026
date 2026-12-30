@@ -176,7 +176,7 @@ void ArchitectureLists::draw(const StadiumShell& shell, float nightLight, float 
         const auto red = glm::vec3{.93f,.02f,.10f};
         const auto white = glm::vec3{.94f,.91f,.92f};
         const auto flash = glm::mix(red,white,i == 1 ? 1-pulse : pulse);
-        const auto glow = glm::mix(panel.glow*nightLight,flash,celebration);
+        const auto glow = glm::mix(panel.glow,flash,celebration)*nightLight;
         const GLfloat emission[] = {glow.r,glow.g,glow.b,1};
         glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emission);
         panels_[i].draw([&] { drawTexturedMesh(shell.*panel.mesh, panel.paint, shell.cushionTexture, panel.paint); });

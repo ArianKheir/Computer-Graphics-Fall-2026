@@ -542,8 +542,10 @@ void drawWheel(float x, float z, float side) {
             addSmoothTriangle(rubber, radial(a), radial(c), radial(b));
             addSmoothTriangle(rubber, radial(a), radial(d), radial(c));
         }
-        triangle(rubber, {x,radius,z}, b, a);
+
     }
+    for (int i = 1; i < sides - 1; ++i)
+        triangle(rubber,point(0,0,radius),point(i,0,radius),point(i+1,0,radius));
     for (int i = 1; i < sides - 1; ++i)
         triangle(rim, point(0,.002f*side,.18f), point(i,.002f*side,.18f), point(i+1,.002f*side,.18f));
     drawMesh(rubber, graphite);

@@ -48,13 +48,12 @@ inline constexpr int shell = 14000;
 inline constexpr int roof = 7000;
 inline constexpr int landscape = 8000;
 inline constexpr int pitch = 6000;
-inline constexpr int crowd = 10000;
 inline constexpr int commercialBuildings = 7000;
 inline constexpr int target = 80000;
 inline constexpr int limit = 100000;
-// CityLab feedback measurement of the current stadium without the seating bowl.
-inline constexpr int measuredOutsideBowl = 39040;
-inline constexpr int seating = limit - crowd - measuredOutsideBowl;
+// Peak full-day feedback count after subtracting the fine bowl and its spectators.
+inline constexpr int measuredOutsideBowl = 78126;
+inline constexpr int seating = limit - measuredOutsideBowl;
 static_assert(target < limit);
 }  // namespace vertexBudget
 

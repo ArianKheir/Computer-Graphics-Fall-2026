@@ -353,7 +353,7 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     const auto edge = [&](int i,float offset) {
         const auto p = ovalPoint(layout.outerSize*.5f+glm::vec2{offset*scale},
                                  glm::two_pi<float>()*i/80);
-        return layout.stadiumCenter + glm::vec3{p.x,.105f,p.y};
+        return layout.stadiumCenter + glm::vec3{p.x,.106f,p.y};
     };
     for (int i=0;i<80;++i) {
         const auto p = edge(i,2.05f);

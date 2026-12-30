@@ -332,13 +332,13 @@ void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& groun
         composite(clipToPaving(cast(light, concourseY), concourse), tint, opacity, hasStencil, concourseY, plotSize);
         composite(clipToPaving(cast(light, pavingY), pavement), tint, opacity, hasStencil, pavingY, plotSize);
     };
-    if (frame.sunDirection.y > 0.0f) {
+    if (frame.sunDirection.y > .018f) {
         const glm::vec4 sun{frame.sunDirection, 0.0f};
-        shadow(sun, {0.06f, 0.09f, 0.15f}, 0.32f * glm::smoothstep(0.0f, 0.12f, sun.y));
+        shadow(sun, {0.06f, 0.09f, 0.15f}, 0.32f * glm::smoothstep(.018f, 0.12f, sun.y));
         if (showingNormals()) {
-            const auto target = project(projection(sun, pavingY), marker);
+            const auto target = project(projection(sun, concourseY), marker);
             if (std::abs(target.x) < layout.plot.width * 0.5f && std::abs(target.y) < layout.plot.depth * 0.5f)
-                drawSurfaceMarker({target.x, pavingY, target.y});
+                drawSurfaceMarker({target.x, concourseY, target.y});
         }
     }
     if (night > 0.0f) {

@@ -488,14 +488,14 @@ void RoofSignLists::draw(const StadiumRoof& roof, float nightLight,
     }
     fixtures_.draw([&] { drawBannerFixtures(roof); });
     glPushAttrib(GL_LIGHTING_BIT);
-    const GLfloat lamp[]{.84f*nightLight+strength*.66f, .68f*nightLight+strength*pulse*.46f,
-                         .48f*nightLight+strength*pulse*.48f, 1};
+    const GLfloat lamp[]{(.84f+strength*.66f)*nightLight, (.68f+strength*pulse*.46f)*nightLight,
+                         (.48f+strength*pulse*.48f)*nightLight, 1};
     {
         const ScopedMaterial glow{emissive, {lamp[0], lamp[1], lamp[2]}};
         lampFaces_.draw([&] { drawBannerLampFaces(roof); });
     }
-    const GLfloat bannerGlow[]{.18f*nightLight + .46f*strength, .018f*nightLight + .20f*strength*pulse,
-                               .036f*nightLight + .21f*strength*pulse, 1};
+    const GLfloat bannerGlow[]{(.18f+.46f*strength)*nightLight, (.018f+.20f*strength*pulse)*nightLight,
+                               (.036f+.21f*strength*pulse)*nightLight, 1};
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, bannerGlow);
     banners_.draw([&] { drawMesh(roof.banners, bannerPaint); });
     const GLfloat whiteGlow[]{0.39f * nightLight, 0.37f * nightLight, 0.33f * nightLight, 1.0f};

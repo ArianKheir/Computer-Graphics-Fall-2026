@@ -81,15 +81,15 @@ void buildSeatStrip(SeatStrip& strip, RowSpan span, glm::vec2 radii, glm::vec3 o
     constexpr float topOffset = 0.22f;
     constexpr float backrestHeight = 0.35f;
     const auto backRadii = radii + glm::vec2{topOffset};
-    // The highest ellipse speed bounds the arc length of each segment.
     const float sweep = span.end - span.start;
-    const int segments = static_cast<int>(std::ceil(sweep * std::max(backRadii.x, backRadii.y)
-                                                    / segmentLength));
-    strip.reserve(segments + 1);
-    const float width = sweep * (radii.x + radii.y) * 0.5f;
-    const float repeats = std::max(1.0f, std::round(width / 0.62f));
-    for (int i = 0; i <= segments; ++i) {
-        const float angle = i == segments ? span.end : span.start + sweep * i / segments;
+    const float width = sweep * (radii.x + radii.y) * .5f;
+    const float repeats = std::max(1.0f, std::round(width / .62f));
+    const auto speed = [&](float angle) {
+        const auto p = ovalPoint({1,1},angle);
+        return glm::length(glm::vec2{-backRadii.x*p.y,backRadii.y*p.x});
+    };
+    const float maxStep = segmentLength / std::min(backRadii.x,backRadii.y);
+    for (float angle = span.start;;) {
         const auto axis = ovalPoint({1.0f, 1.0f}, angle);
         const auto vertex = [&](float offset, float y) {
             const auto p = (radii + glm::vec2{offset}) * axis;
@@ -102,9 +102,14 @@ void buildSeatStrip(SeatStrip& strip, RowSpan span, glm::vec2 radii, glm::vec3 o
             const glm::vec3 tangent{-edgeRadii.x * axis.y, 0.0f, edgeRadii.y * axis.x};
             return glm::normalize(glm::cross(tangent, rise));
         };
-        strip.push_back({repeats * i / segments, vertex(frontOffset, 0.0f), vertex(panBackOffset, 0.0f),
+        strip.push_back({repeats * (angle-span.start)/sweep, vertex(frontOffset, 0.0f), vertex(panBackOffset, 0.0f),
                          vertex(topOffset, backrestHeight), backNormal(panBackOffset),
                          backNormal(topOffset)});
+        if (angle == span.end) break;
+        // Speed is monotone over each quadrant, so either endpoint bounds
+        // the arc traveled by the next segment.
+        const float bound = std::min(span.end,angle+maxStep);
+        angle = std::min(span.end,angle+segmentLength/std::max(speed(angle),speed(bound)));
     }
 }
 
@@ -164,7 +169,7 @@ void drawSeatStrips(const SeatingRow& row, bool coarse, GLuint seatMask) {
 
 void addSpectators(std::array<Mesh, 8>& spectators, RowSpan span, glm::vec2 radii, float height,
                    std::mt19937& random) {
-    constexpr float spacing = 18.0f;
+    constexpr float spacing = 22.0f;
     const int count = static_cast<int>(std::round((span.end - span.start) *
                                                   (radii.x + radii.y) * 0.5f / spacing));
     for (int i = 0; i < count; ++i) {
@@ -188,7 +193,6 @@ void addSpectators(std::array<Mesh, 8>& spectators, RowSpan span, glm::vec2 radi
         addTriangle(shirt,waistL,shoulderL,rear);
         addTriangle(shirt,shoulderL,shoulderR,rear);
         addTriangle(shirt,shoulderR,waistR,rear);
-        addTriangle(shirt,waistR,waistL,rear);
         std::array<glm::vec3,4> base{vertex(-.09f,.41f,.07f),vertex(.09f,.41f,.07f),
                                     vertex(.09f,.41f,-.12f),vertex(-.09f,.41f,-.12f)};
         const auto up = glm::vec3{0,.22f*scale,0};
