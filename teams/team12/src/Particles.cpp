@@ -1,3 +1,4 @@
+#include "Materials.h"
 #include "Textures.h"
 #include "Particles.h"
 #include "Surfaces.h"
@@ -102,18 +103,21 @@ void ParticleFountain::update(float dt, bool goal) {
 
 void ParticleFountain::drawBasin() const {
     drawTexturedMesh(bowl_, {0.66f, 0.61f, 0.54f}, stone_);
-    {
-        const ScopedMatrix poolFrame;
-        glTranslatef(0.0f, waterHeight, 0.0f);
-        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-        glDisable(GL_LIGHTING);
-        glColor3f(0.10f, 0.34f, 0.44f);
-        citylab::shapes::disk(insideRadius, basinSlices);
-        glPopAttrib();
-        glColor3f(0.26f, 0.31f, 0.38f);
-        citylab::shapes::cylinder(0.27f, nozzleHeight - waterHeight - 0.05f, 8);
+    const auto disk = [](float y, float radius, glm::vec3 color) {
+        const ScopedMatrix frame;
+        glTranslatef(0,y,0);
+        glColor3fv(&color.x);
+        citylab::shapes::disk(radius,24);
+    };
+    disk(.11f, insideRadius, {.105f,.155f,.17f});
+    const ScopedMaterial brass{polished};
+    for (const auto band : std::array<glm::vec3,3>{{{.13f,.30f,.18f},{.43f,.21f,.21f},{.64f,.135f,.22f}}}) {
+        const ScopedMatrix frame;
+        glTranslatef(0,band.x,0);
+        glColor3f(.55f,.34f,.18f);
+        citylab::shapes::cylinder(band.y,band.z,10);
     }
-    drawBox({0.0f, nozzleHeight - 0.075f, 0.0f}, {0.28f, 0.10f, 0.28f}, palette::steel);
+
 }
 
 void ParticleFountain::draw() const {
@@ -121,6 +125,47 @@ void ParticleFountain::draw() const {
     glTranslatef(center_.x, center_.y, center_.z);
     glScalef(scale_, scale_, scale_);
     basinList_.draw([&] { drawBasin(); });
+}
+
+void ParticleFountain::drawWater(double time, float night) const {
+    if (showingNormals()) return;
+    const ScopedMatrix frame;
+    glTranslatef(center_.x,center_.y+waterHeight*scale_,center_.z);
+    glScalef(scale_,scale_,scale_);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_LINE_BIT);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    {
+        const ScopedMaterial finish{polished};
+        glBegin(GL_TRIANGLE_FAN);
+        glColor4f(.12f,.40f,.51f,.52f);
+        glNormal3f(0,1,0);
+        glVertex3f(0,0,0);
+        for (int i = 24; i >= 0; --i) {
+            const auto p = ovalPoint(glm::vec2{insideRadius}, i*glm::two_pi<float>()/24);
+            glVertex3f(p.x,0,p.y);
+        }
+        glEnd();
+    }
+    glDisable(GL_LIGHTING);
+    const auto ring = [](float radius, float height) {
+        glBegin(GL_LINE_LOOP);
+        for (int i = 0; i < 24; ++i) {
+            const auto p = ovalPoint(glm::vec2{radius}, i*glm::two_pi<float>()/24);
+            glVertex3f(p.x,height,p.y);
+        }
+        glEnd();
+    };
+    glLineWidth(1.35f);
+    glColor4f(.24f,.73f,.95f,.42f*night);
+    ring(2.14f,.006f);
+    for (int i = 0; i < 3; ++i) {
+        const float phase = static_cast<float>(std::fmod(time*.65 + i/3.0, 1.0));
+        glColor4f(.61f,.83f,.92f,.32f*(1-phase));
+        ring(.25f+1.86f*phase,.012f);
+    }
+    glPopAttrib();
 }
 
 void ParticleFountain::drawSpray(glm::vec3 observer) const {

@@ -13,6 +13,7 @@ public:
     void reset();
     void update(float dt, bool goal);
     void draw() const;
+    void drawWater(double time, float night) const;
     void drawSpray(glm::vec3 observer) const;
 
 private:

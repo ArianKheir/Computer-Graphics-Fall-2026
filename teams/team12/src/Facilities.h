@@ -11,11 +11,14 @@ struct StadiumFacilities {
     Canopy entranceCanopy;
 };
 
+std::array<Footprint, 9> parkedCarFootprints(const StadiumLayout& layout);
 StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& ctx);
 void drawFacilitiesGround(const StadiumLayout& layout, const StadiumFacilities& facilities, GLuint asphalt);
 void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facilities,
                     const StadiumTextures& textures);
 void drawFacilityGlass(const StadiumLayout& layout, glm::vec3 camera);
+void drawParkingLenses(const Footprint& parking, bool rear);
+void drawTunnelLights(const StadiumLayout& layout, float night);
 void drawFacilityLights(const StadiumLayout& layout, float night);
 void drawPlayerTunnel(const StadiumLayout& layout, GLuint concrete);
 

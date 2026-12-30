@@ -49,7 +49,7 @@ void applyStadiumLights(const StadiumLayout& layout, float night, const glm::mat
 
     const auto entranceLamp = entranceLampPosition(layout);
     setLight(GL_LIGHT2, entranceLamp, glm::vec3{1.55f, 1.10f, 0.69f} * night,
-             10.0f, {0, -1, 0}, 180.0f, 0.0f);
+             16.0f, {0, -1, 0}, 180.0f, 0.0f);
     const auto& shop = layout.fanShop;
     setLight(GL_LIGHT4, {shop.center.x, 3.85f, shop.center.y + shop.size.y * 0.5f + 2.0f},
              glm::vec3{1.12f, 0.72f, 0.37f} * night, 7.0f, {0, -1, 0}, 180.0f, 0.0f);
@@ -62,7 +62,7 @@ void applyStadiumLights(const StadiumLayout& layout, float night, const glm::mat
     const auto aim = field - floodlight + (spotlightStudy == 1 ? glm::vec3{16, 0, 0} : glm::vec3{0});
     const auto goalTint = glm::mix(glm::vec3{0.25f, 0.025f, 0.045f}, glm::vec3{0.22f}, pulse);
     setLight(GL_LIGHT1, floodlight, (glm::vec3{0.92f, 1.07f, 1.30f} + celebration * goalTint) * night,
-             30.0f, aim, spotlightStudy == 2 ? 26.0f : 65.0f, spotlightStudy == 3 ? 22.0f : 2.0f);
+             30.0f, aim, spotlightStudy == 2 ? 26.0f : 72.0f, spotlightStudy == 3 ? 22.0f : 1.4f);
 
     const glm::vec3 lensForward{lensFrame[2]};
     const auto direction = glm::normalize(glm::vec3{lensForward.x, std::min(-0.2f, lensForward.y), lensForward.z});

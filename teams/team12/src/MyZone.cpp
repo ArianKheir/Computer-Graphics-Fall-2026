@@ -44,6 +44,8 @@ public:
         hasStencil_ = stencilBits > 0;
         pavementList_.compile([&] { drawPavement(); });
         groundsList_.compile([&] { drawGrounds(); });
+        brakeLenses_.compile([&] { drawParkingLenses(layout_.parking, true); });
+        headLenses_.compile([&] { drawParkingLenses(layout_.parking, false); });
         facadeLists_.compile(shell_);
         roofList_.compile([&] { drawStadiumRoof(roof_); });
         roofSignLists_.compile(roof_);
@@ -124,8 +126,18 @@ public:
         flags_.draw();
         fountain_.draw();
         drawFacilityLights(layout_, nightLight);
+        drawLandscapeLights(layout_, grounds_, nightLight);
+        {
+            const ScopedMaterial lamps{emissive, glm::vec3{.26f,.20f,.10f} * nightLight};
+            headLenses_.draw([&] { drawParkingLenses(layout_.parking, false); });
+        }
+        {
+            const ScopedMaterial lamps{emissive, glm::vec3{.24f,.018f,.012f} * nightLight};
+            brakeLenses_.draw([&] { drawParkingLenses(layout_.parking, true); });
+        }
 
         drawStadium(nightLight, strength);
+        fountain_.drawWater(ctx.frame().time, nightLight);
         fountain_.drawSpray(ctx.frame().cameraPosition);
         drawFacilityGlass(layout_, ctx.frame().cameraPosition);
         setShowingNormals(false);
@@ -166,7 +178,8 @@ private:
         interiorList_.draw([&] { drawInterior(); });
         if (strength > 0) drawInteriorLeds(interior_, celebration_);
         else ledList_.draw([&] { drawInteriorLeds(interior_, StadiumCelebration{}); });
-        crane_.draw();
+        drawTunnelLights(layout_, nightLight);
+        crane_.draw(nightLight);
         spidercam_.draw(showCurve_);
         pitchList_.draw([&] { drawPitch(layout_, pitch_, textures_.turf); });
         match_.draw(layout_, pitch_);
@@ -204,6 +217,7 @@ private:
     bool hasStencil_ = false;
     DisplayList pavementList_;
     DisplayList groundsList_;
+    DisplayList brakeLenses_, headLenses_;
     ArchitectureLists facadeLists_;
     DisplayList roofList_;
     RoofSignLists roofSignLists_;

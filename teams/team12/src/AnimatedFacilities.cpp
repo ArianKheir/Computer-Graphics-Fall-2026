@@ -1,3 +1,4 @@
+#include "Materials.h"
 #include "Textures.h"
 #include "AnimatedFacilities.h"
 #include "Plaza.h"
@@ -147,7 +148,7 @@ void drawBarrier(float angle) {
 void drawCartBody() {
     drawBox({0, 0.54f, 0}, {2.79f, 0.29f, 1.26f}, palette::steel);
     drawBox({0.91f, 0.82f, 0}, {0.95f, 0.34f, 1.25f}, palette::facadeRed);
-    drawBox({0.66f, 1.21f, 0}, {0.78f, 0.48f, 1.09f}, cartGlass);
+    { const ScopedMaterial finish{polished}; drawBox({0.66f, 1.21f, 0}, {0.78f, 0.48f, 1.09f}, cartGlass); }
     drawBox({0.61f, 1.49f, 0}, {1.03f, 0.13f, 1.20f}, palette::facadeWhite);
     drawBox({0.64f, 1.58f, 0}, {0.20f, 0.10f, 0.24f}, laneYellow);
     drawBox({-0.58f, 0.81f, 0}, {1.41f, 0.24f, 1.11f}, palette::facadeRed);
@@ -329,6 +330,7 @@ void AnimatedFacilities::draw(const StadiumLayout& layout) const {
         validationPedestal_.draw(drawValidationPedestal);
         glTranslatef(0,.76f,-.265f);
         glRotatef(angle,0,1,0);
+        const ScopedMaterial finish{polished};
         turnstileRotor_.draw(drawTurnstileRotor);
     }
     const ScopedMatrix lane;

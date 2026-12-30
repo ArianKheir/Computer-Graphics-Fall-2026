@@ -21,6 +21,7 @@ constexpr float officeHeight = 3.35f;
 using namespace plazaPalette;
 
 constexpr glm::vec3 windowGlass{0.20f, 0.34f, 0.42f};
+constexpr std::array<glm::vec2, 2> parkingLampOffsets{{{-9.55f,7.66f},{10.65f,-8.25f}}};
 constexpr glm::vec3 glassHighlight{0.38f, 0.54f, 0.60f};
 constexpr std::array<float, 2> billboardPostOffsets{-1.75f, 1.75f};
 constexpr glm::vec3 billboardPostSize{0.19f, 2.64f, 0.24f};
@@ -129,7 +130,10 @@ void drawClerestories(float halfWidth, float halfDepth, float height, bool ticke
                 if (std::abs(x) < pitch * .5f + .55f) continue;
                 drawVerticalPanel({x,height,z+.012f},pitch,.96f,graphite);
             }
-            drawVerticalPanel({x,height,z+.023f},pitch-.10f,.80f,windowGlass);
+            {
+                const ScopedMaterial finish{polished};
+                drawVerticalPanel({x,height,z+.023f},pitch-.10f,.80f,windowGlass);
+            }
             drawVerticalPanel({x,height+.31f,z+.031f},pitch-.10f,.08f,glassHighlight);
         }
     }
@@ -157,7 +161,10 @@ void drawTicketOffice(const Footprint& office, GLuint sign, GLuint wood) {
     }
     for (const float x : {-1.215f, 1.215f}) {
         drawBox({x,1.55f,1.56f}, {2.12f,1.12f,0.075f}, metal);
-        drawBox({x,1.58f,1.605f}, {1.94f,.95f,.025f}, windowGlass);
+        {
+            const ScopedMaterial finish{polished};
+            drawBox({x,1.58f,1.605f}, {1.94f,.95f,.025f}, windowGlass);
+        }
         drawBox({x-.49f,1.87f,1.621f}, {.77f,.04f,.012f}, glassHighlight);
         drawWayfinding(sign, x < 0 ? Wayfinding::TicketOne : Wayfinding::TicketTwo,
                        {x,2.24f,1.72f}, 1.44f,.24f);
@@ -528,7 +535,7 @@ void drawWheel(float x, float z, float side) {
 
 void drawCar(const CarModel& model, glm::vec3 paint) {
     const float w = model.width*.5f, l = model.length*.5f;
-    Mesh body, cabin, glazing, bumper, head, tail, mirrors, plates;
+    Mesh body, cabin, glazing, bumper, mirrors, plates;
     auto ring = [](float width, float y, float rear, float front) -> std::array<glm::vec3,4> {
         return {{{-width,y,rear},{width,y,rear},{width,y,front},{-width,y,front}}};
     };
@@ -578,12 +585,7 @@ void drawCar(const CarModel& model, glm::vec3 paint) {
             glPopAttrib();
         }
         for (float z : {-l*.61f,l*.61f}) drawWheel(x+.015f*side,z,side);
-        const float lo = side < 0 ? -.92f : .45f, hi = side < 0 ? -.45f : .92f;
-        const float y = belt[0].y-.13f;
-        addQuad(head,{lo*w,y,l-.073f},{hi*w,y,l-.073f},
-                {hi*w,y+.09f,l-.100f},{lo*w,y+.09f,l-.100f});
-        addQuad(tail,{hi*w,y,-l+.053f},{lo*w,y,-l+.053f},
-                {lo*w,y+.09f,-l+.075f},{hi*w,y+.09f,-l+.075f});
+
     }
     for (float side : {-1.0f,1.0f}) {
         const float z = side*(l+.015f);
@@ -600,12 +602,10 @@ void drawCar(const CarModel& model, glm::vec3 paint) {
         drawMesh(cabin, paint);
         drawMesh(mirrors, paint);
     }
-    drawMesh(glazing, {.11f, .18f, .23f});
+    { const ScopedMaterial finish{polished}; drawMesh(glazing, {.11f, .18f, .23f}); }
     drawMesh(bumper, graphite);
     drawMesh(plates,{.80f,.84f,.88f});
     drawVerticalPanel({0,belt[0].y-.17f,l-.067f},w*.70f,.077f,graphite);
-    drawMesh(head,{1.0f,.95f,.78f});
-    drawMesh(tail,{1.0f,.04f,.08f});
 }
 
 constexpr glm::vec3 parkingAsphalt{.23f,.25f,.28f};
@@ -805,11 +805,10 @@ void drawParking(const Footprint& parking, GLuint signs) {
     drawWayfinding(signs,Wayfinding::Pay,{kiosk.x,1.13f,kiosk.y+.159f},.415f,.24f);
     drawVerticalPanel({kiosk.x,.91f,kiosk.y+.159f},.28f,.10f,glassHighlight);
     drawVerticalPanel({kiosk.x,.71f,kiosk.y+.159f},.22f,.035f,metal);
-    for (const glm::vec2 offset : {glm::vec2{-9.55f,7.66f},{10.65f,-8.25f}}) {
+    for (const auto offset : parkingLampOffsets) {
         const auto lamp = local(offset.x,offset.y);
         drawBox({lamp.x,1.71f,lamp.y},{.105f,3.15f,.105f},metal);
         drawBox({lamp.x,3.31f,lamp.y},{.47f,.13f,.28f},graphite);
-        drawPaving({lamp,{.42f,.24f}},3.243f,white);
     }
     const auto accessible = local(-6.9f,-8.77f);
     drawBox({accessible.x,.75f,accessible.y},{.08f,1.45f,.08f},metal);
@@ -842,11 +841,13 @@ void drawOperationsCenter(const Footprint& operations, const StadiumTextures& te
     for (int slat = 0; slat < 6; ++slat) {
         drawBox({2.56f, 0.28f + slat * 0.36f, 3.94f}, {4.28f, 0.045f, 0.026f}, palette::concrete);
     }
-    for (float x : {1.20f, 2.56f, 3.92f}) {
-        drawBox({x, 2.95f, 3.89f}, {1.24f, 0.37f, 0.125f}, windowGlass);
+    {
+        const ScopedMaterial finish{polished};
+        for (float x : {1.20f, 2.56f, 3.92f})
+            drawBox({x, 2.95f, 3.89f}, {1.24f, 0.37f, 0.125f}, windowGlass);
     }
     drawBox({-1.35f, 2.00f, 4.015f}, {2.30f, 1.04f, 0.09f}, palette::steel);
-    drawBox({-1.35f, 2.00f, 4.070f}, {2.14f, 0.88f, 0.03f}, windowGlass);
+    { const ScopedMaterial finish{polished}; drawBox({-1.35f, 2.00f, 4.070f}, {2.14f, 0.88f, 0.03f}, windowGlass); }
     drawBox({-1.35f, 2.00f, 4.093f}, {0.06f, 0.90f, 0.035f}, palette::facadeWhite);
 
     {
@@ -862,6 +863,18 @@ void drawOperationsCenter(const Footprint& operations, const StadiumTextures& te
 }
 
 }  // namespace
+
+std::array<Footprint, 9> parkedCarFootprints(const StadiumLayout& layout) {
+    std::array<Footprint, std::size(parkedCars)> footprints{};
+    const float scale = layout.parking.size.x / 20.0f;
+    for (std::size_t i = 0; i < footprints.size(); ++i) {
+        const auto& car = parkedCars[i];
+        const auto& model = carModels[car.model];
+        footprints[i] = {parkingSpot(layout.parking,car.row,car.stall),
+                         glm::vec2{model.width,model.length}*scale};
+    }
+    return footprints;
+}
 
 StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& ctx) {
     registerPlaza(layout, ctx);
@@ -994,16 +1007,46 @@ void drawFacilityGlass(const StadiumLayout& layout, glm::vec3 camera) {
     glScalef(scale, scale, scale);
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT);
     glEnable(GL_BLEND);
-    glDisable(GL_LIGHTING);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDepthMask(GL_FALSE);
-    glBegin(GL_QUADS);
-    for (const auto& pane : panes) {
-        glColor4f(.48f, .65f, .73f, pane.opacity);
-        for (const auto corner : pane.corners) glVertex3fv(&corner.x);
+    {
+        const ScopedMaterial finish{polished};
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        glBegin(GL_QUADS);
+        for (const auto& pane : panes) {
+            glColor4f(.48f, .65f, .73f, pane.opacity);
+            const auto& [a,b,c,d] = pane.corners;
+            auto normal = glm::normalize(glm::cross(b-a,d-a));
+            if (glm::dot(eye-a,normal) < 0.0f) normal = -normal;
+            glNormal3fv(&normal.x);
+            for (const auto corner : pane.corners) glVertex3fv(&corner.x);
+        }
+        glEnd();
     }
-    glEnd();
     glPopAttrib();
+}
+
+void drawParkingLenses(const Footprint& parking, bool rear) {
+    const float scale = parking.size.x / 20.0f;
+    const auto color = rear ? glm::vec3{.66f,.04f,.06f} : glm::vec3{.9f,.87f,.76f};
+    Mesh lenses;
+    for (const auto& car : parkedCars) {
+        const auto center = parkingSpot(parking, car.row, car.stall);
+        const auto model = carModels[car.model];
+        const float w = model.width*.5f, l = model.length*.5f;
+        const float y = .22f + model.hood;
+        const float yaw = car.row > 0 ? 1.f : -1.f;
+        const auto point = [&](float x, float height, float z) {
+            return glm::vec3{center.x+x*scale*yaw,.143f+height*scale,center.y+z*scale*yaw};
+        };
+        for (float side : {-1.0f,1.0f}) {
+            const float a = side < 0 ? -.92f : .45f, b = side < 0 ? -.45f : .92f;
+            if (rear) addQuad(lenses,point(b*w,y,-l+.053f),point(a*w,y,-l+.053f),
+                             point(a*w,y+.09f,-l+.075f),point(b*w,y+.09f,-l+.075f));
+            else addQuad(lenses,point(a*w,y,l-.073f),point(b*w,y,l-.073f),
+                         point(b*w,y+.09f,l-.100f),point(a*w,y+.09f,l-.100f));
+        }
+    }
+    drawMesh(lenses,color);
 }
 
 void drawFacilityLights(const StadiumLayout& layout, float night) {
@@ -1018,6 +1061,18 @@ void drawFacilityLights(const StadiumLayout& layout, float night) {
     for (float side : {-1.0f, 1.0f}) {
         drawBox({shop.center.x + side * 4.65f, 2.98f, front + 0.34f}, {2.15f, .055f, .15f}, white);
     }
+    const float parkingScale = layout.parking.size.x / 20.0f;
+    for (const auto offset : parkingLampOffsets) {
+        const auto p = layout.parking.center + offset * parkingScale;
+        drawBox({p.x,3.242f,p.y}, {.38f,.036f,.22f}, white);
+    }
+    const ScopedMatrix booth;
+    glTranslatef(layout.ticketOffice.center.x,0,layout.ticketOffice.center.y);
+    glRotatef(ticketOfficeYaw,0,1,0);
+    const float boothScale = layout.ticketOffice.size.x / ticketOfficeSize.x;
+    glScalef(boothScale,boothScale,boothScale);
+    for (float x : {-1.215f,1.215f})
+        drawBox({x,3.012f,2.33f}, {1.58f,.035f,.14f}, white);
 }
 
 void drawPlayerTunnel(const StadiumLayout& layout, GLuint concrete) {
@@ -1040,6 +1095,14 @@ void drawPlayerTunnel(const StadiumLayout& layout, GLuint concrete) {
                 palette::steel);
         drawBox({tunnel.center.x, 0.99f, edge}, {tunnel.size.x, 0.14f, 0.025f}, palette::facadeRed);
     }
+}
+
+void drawTunnelLights(const StadiumLayout& layout, float night) {
+    const auto& tunnel = layout.playerTunnel;
+    const float scale = layout.outerSize.x / 112.0f;
+    const float roofLength = tunnel.size.x - 2.8f*scale;
+    const float roofX = tunnel.center.x + 1.4f*scale;
+    const ScopedMaterial glow{emissive, glm::vec3{.52f,.37f,.20f}*night};
     for (float fraction : {-0.33f, 0.0f, 0.33f}) {
         drawBox({roofX + roofLength * fraction, 2.86f, tunnel.center.y}, {0.50f * scale, 0.035f, 0.32f * scale},
                 {1.0f, 0.91f, 0.66f});

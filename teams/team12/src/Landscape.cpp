@@ -181,9 +181,12 @@ void drawTree(const LandscapeTree& tree) {
 
 void drawLamp() {
     drawBox({0,0.11f,0}, {0.42f,0.22f,0.42f}, palette::steel);
-    drawBox({0,1.49f,0}, {0.13f,2.65f,0.13f}, palette::steel);
+    {
+        const ScopedMaterial finish{polished};
+        drawBox({0,1.49f,0}, {0.13f,2.65f,0.13f}, palette::steel);
+    }
     drawBox({0,2.86f,0.22f}, {0.26f,0.14f,0.58f}, palette::steel);
-    drawBox({0,2.76f,0.36f}, {0.20f,0.07f,0.26f}, ivory);
+
 }
 
 void drawBollard() {
@@ -386,6 +389,25 @@ void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, G
         drawBox({0,.62f,0},{.065f,.07f,.67f},plazaPalette::metal);
     }
     drawMonument(layout, grounds);
+}
+
+void drawLandscapeLights(const StadiumLayout& layout, const StadiumGrounds& grounds, float night) {
+    const ScopedMaterial glow{emissive, glm::vec3{.48f, .32f, .16f} * night};
+    drawObjects(grounds.lamps, [] { drawBox({0,2.76f,.36f}, {.20f,.07f,.26f}, ivory); });
+    const ScopedMatrix monument;
+    glTranslatef(layout.monument.center.x, 2.289f, layout.monument.center.y);
+    const float radius = layout.monument.size.x * .15f;
+    glPushAttrib(GL_CURRENT_BIT | GL_LINE_BIT);
+    glColor3f(.37f,.27f,.16f);
+    glLineWidth(2);
+    glNormal3f(0,1,0);
+    glBegin(GL_LINE_LOOP);
+    for (int i = 0; i < 24; ++i) {
+        const auto p = ovalPoint(glm::vec2{radius}, i*glm::two_pi<float>()/24);
+        glVertex3f(p.x,0,p.y);
+    }
+    glEnd();
+    glPopAttrib();
 }
 
 }  // namespace team12

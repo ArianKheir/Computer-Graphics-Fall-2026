@@ -1,6 +1,7 @@
 #include "Shadows.h"
 
 #include "Lighting.h"
+#include "Facilities.h"
 #include "Surfaces.h"
 
 #include <algorithm>
@@ -9,12 +10,13 @@
 namespace team12 {
 namespace {
 
-constexpr float receiverY = 0.154f;
+constexpr float lawnY = 0.016f;
+constexpr float pavingY = 0.138f;
 constexpr GLuint shadowBit = 1u;
 using Polygon = std::vector<glm::vec2>;
 
-glm::mat4 projection(glm::vec4 light) {
-    constexpr glm::vec4 plane{0, 1, 0, -receiverY};
+glm::mat4 projection(glm::vec4 light, float height) {
+    const glm::vec4 plane{0, 1, 0, -height};
     return glm::mat4(glm::dot(plane, light)) - glm::outerProduct(light, plane);
 }
 
@@ -63,17 +65,8 @@ Polygon clip(Polygon polygon, glm::vec2 normal, float limit) {
     return result;
 }
 
-void addProxy(std::vector<Polygon>& shadows, const Polygon& footprint, float top,
-              const glm::mat4& matrix, const StadiumLayout& layout, const glm::vec4& light) {
-    // At or above a positional light the homogeneous divide is singular or
-    // points behind the light. The entrance pass only uses low nearby props.
-    if (light.w != 0.0f && top >= light.y - 0.12f) return;
-    Polygon points;
-    points.reserve(2 * footprint.size());
-    for (const auto point : footprint) {
-        points.push_back(point);
-        points.push_back(project(matrix, {point.x, top, point.y}));
-    }
+void addSilhouette(std::vector<Polygon>& shadows, Polygon points,
+                   const StadiumLayout& layout, const glm::vec4& light) {
     auto polygon = convexHull(std::move(points));
     for (float sign : {-1.0f, 1.0f}) {
         polygon = clip(std::move(polygon), {sign, 0}, layout.plot.width * 0.5f);
@@ -84,10 +77,30 @@ void addProxy(std::vector<Polygon>& shadows, const Polygon& footprint, float top
         const glm::vec2 center{light.x, light.z};
         for (int i = 0; i < 12; ++i) {
             const auto normal = ovalPoint({1, 1}, i * glm::two_pi<float>() / 12.0f);
-            polygon = clip(std::move(polygon), normal, glm::dot(center, normal) + 10.0f);
+            polygon = clip(std::move(polygon), normal, glm::dot(center, normal) + 16.0f);
         }
     }
     if (polygon.size() >= 3) shadows.push_back(std::move(polygon));
+}
+
+void addProxy(std::vector<Polygon>& shadows, const Polygon& footprint, float top, float ground,
+              const glm::mat4& matrix, const StadiumLayout& layout, const glm::vec4& light) {
+    if (light.w != 0.0f && top >= light.y - 0.12f) return;
+    Polygon points;
+    points.reserve(2 * footprint.size());
+    for (const auto point : footprint) {
+        points.push_back(project(matrix, {point.x, ground, point.y}));
+        points.push_back(project(matrix, {point.x, top, point.y}));
+    }
+    addSilhouette(shadows, std::move(points), layout, light);
+}
+
+Polygon ellipse(glm::vec2 center, glm::vec2 radii, int samples) {
+    Polygon polygon;
+    polygon.reserve(samples);
+    for (int i = 0; i < samples; ++i)
+        polygon.push_back(center + ovalPoint(radii, i*glm::two_pi<float>()/samples));
+    return polygon;
 }
 
 Polygon corners(Footprint box) {
@@ -95,15 +108,15 @@ Polygon corners(Footprint box) {
     return {low, {high.x, low.y}, high, {low.x, high.y}};
 }
 
-void drawSilhouettes(const std::vector<Polygon>& shadows) {
+void drawSilhouettes(const std::vector<Polygon>& shadows, float height) {
     for (const auto& polygon : shadows) {
         glBegin(GL_TRIANGLE_FAN);
-        for (const auto p : polygon) glVertex3f(p.x, receiverY, p.y);
+        for (const auto p : polygon) glVertex3f(p.x, height, p.y);
         glEnd();
     }
 }
 
-void composite(const std::vector<Polygon>& shadows, glm::vec3 tint, float opacity, bool hasStencil) {
+void composite(const std::vector<Polygon>& shadows, glm::vec3 tint, float opacity, bool hasStencil, float height) {
     glPushAttrib(GL_ENABLE_BIT | GL_STENCIL_BUFFER_BIT | GL_COLOR_BUFFER_BIT |
                  GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
@@ -119,15 +132,90 @@ void composite(const std::vector<Polygon>& shadows, glm::vec3 tint, float opacit
         glStencilFunc(GL_EQUAL, 0, shadowBit);
         glStencilOp(GL_KEEP, GL_KEEP, GL_INVERT);
     }
-    drawSilhouettes(shadows);
+    drawSilhouettes(shadows, height);
 
     if (hasStencil) {
         glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
         glStencilFunc(GL_EQUAL, shadowBit, shadowBit);
         glStencilOp(GL_KEEP, GL_KEEP, GL_ZERO);
-        drawSilhouettes(shadows);
+        drawSilhouettes(shadows, height);
     }
     glPopAttrib();
+}
+
+struct Receiver {
+    glm::vec2 low;
+    glm::vec2 high;
+    Polygon boundary;
+};
+
+Receiver receiver(Polygon boundary) {
+    glm::vec2 low = boundary.front(), high = low;
+    for (const auto p : boundary) {
+        low = glm::min(low, p);
+        high = glm::max(high, p);
+    }
+    return {low, high, std::move(boundary)};
+}
+
+std::vector<Receiver> pavingReceivers(const StadiumLayout& layout) {
+    const float scale = layout.outerSize.x / 112.0f;
+    std::vector<Receiver> result;
+    const auto add = [&](Footprint footprint) { result.push_back(receiver(corners(footprint))); };
+    for (const auto& path : layout.paths) add(path);
+    for (auto area : {layout.parking, layout.serviceLane, layout.playerRoute}) add(area);
+    // Flat road straights and the main courts. The far curb and painted lines
+    // keep their own elevations and can occlude these projections naturally.
+    for (Footprint area : std::array<Footprint, 10>{{
+        {{2,49.5f},{6,1}}, {{37.5f,43},{59,6}}, {{74,10},{6,52}},
+        {{-21.5f,36.15f},{3,4.3f}}, {{24.5f,29},{15,10}}, {{36.5f,28.5f},{9,11}},
+        {{56.1f,2},{22.2f,3.6f}}, {{69,19},{3.6f,37.6f}}, {{64.1f,35.9f},{6.2f,3.8f}},
+        {{56,-12.25f},{22,3.5f}},
+    }}) add({area.center*scale, area.size*scale});
+    const glm::vec2 center{layout.stadiumCenter.x, layout.stadiumCenter.z};
+    const auto inner = ellipse(center, layout.outerSize*.5f, 40);
+    const auto outer = ellipse(center, layout.outerSize*.5f + glm::vec2{4.22f*scale}, 40);
+    for (std::size_t i = 0; i < inner.size(); ++i) {
+        const auto j = (i+1)%inner.size();
+        result.push_back(receiver({inner[i], outer[i], outer[j], inner[j]}));
+    }
+    // Clip the three bends against their asphalt bands, leaving the curbs outside.
+    const auto bend = [&](glm::vec2 center, float r, float start) {
+        const auto point = [&](int i, float radius) {
+            return scale*(center + ovalPoint(glm::vec2{radius}, glm::radians(start+7.5f*i)));
+        };
+        for (int i = 0; i < 12; ++i) {
+            result.push_back(receiver({point(i,r-3), point(i,r+3), point(i+1,r+3), point(i+1,r-3)}));
+        }
+    };
+    bend({8,49},6,180);
+    bend({67,36},7,0);
+    bend({67,-16},7,-90);
+    return result;
+}
+
+std::vector<Polygon> clipToPaving(const std::vector<Polygon>& shadows,
+                                  const std::vector<Receiver>& receivers) {
+    std::vector<Polygon> result;
+    for (const auto& shadow : shadows) {
+        auto low = shadow.front(), high = low;
+        for (const auto p : shadow) {
+            low = glm::min(low, p);
+            high = glm::max(high, p);
+        }
+        for (const auto& receiver : receivers) {
+            if (low.x >= receiver.high.x || high.x <= receiver.low.x ||
+                low.y >= receiver.high.y || high.y <= receiver.low.y) continue;
+            Polygon piece = shadow;
+            for (std::size_t i = 0; i < receiver.boundary.size(); ++i) {
+                const auto a = receiver.boundary[i], b = receiver.boundary[(i+1)%receiver.boundary.size()];
+                const glm::vec2 normal{b.y-a.y,a.x-b.x};
+                piece = clip(std::move(piece), normal, glm::dot(normal,a));
+            }
+            if (piece.size() >= 3) result.push_back(std::move(piece));
+        }
+    }
+    return result;
 }
 
 }  // namespace
@@ -135,49 +223,78 @@ void composite(const std::vector<Polygon>& shadows, glm::vec3 tint, float opacit
 void drawStadiumShadows(const StadiumLayout& layout, const citylab::Frame& frame,
                         glm::vec3 cartPosition, float night, bool hasStencil) {
     const float scale = layout.outerSize.x / 112.0f;
-    const Footprint monument{layout.monument.center, {2.65f * scale, 2.65f * scale}};
-    const float monumentTop = 3.08f * scale;
-    const auto addMonument = [&](std::vector<Polygon>& shadows, const glm::mat4& matrix, const glm::vec4& light) {
-        addProxy(shadows, corners(monument), monumentTop, matrix, layout, light);
+    const auto receivers = pavingReceivers(layout);
+    const auto monument = layout.monument.center;
+    const auto marker = glm::vec3{monument.x, 4.53f, monument.y};
+    const auto cast = [&](glm::vec4 light, float height) {
+        const auto matrix = projection(light, height);
+        const auto positional = light.w > 0;
+        std::vector<Polygon> shadows;
+        const auto box = [&](Footprint shape, float top, float base = 0.0f) {
+            addProxy(shadows, corners(shape), top, base, matrix, layout, light);
+        };
+        const auto round = [&](glm::vec2 center, float radius, int sides, float top, float base) {
+            addProxy(shadows, ellipse(center, glm::vec2{radius}, sides), top, base, matrix, layout, light);
+        };
+
+        Polygon plinth;
+        for (const auto profile : std::array<glm::vec2, 4>{{{2.4f,.13f},{2.4f,.44f},{.85f,.79f},{.84f,2.17f}}}) {
+            for (const auto p : ellipse(monument, glm::vec2{profile.x*scale}, 12))
+                plinth.push_back(project(matrix, {p.x,profile.y,p.y}));
+        }
+        addSilhouette(shadows, std::move(plinth), layout, light);
+        Polygon ball;
+        for (const float y : {-0.72f, 0.0f, .72f}) {
+            for (const auto p : ellipse(monument, glm::vec2{std::sqrt(1-y*y)*1.14f*scale}, 12))
+                ball.push_back(project(matrix, {p.x,3.39f+y*1.14f,p.y}));
+        }
+        ball.push_back(project(matrix, marker));
+        ball.push_back(project(matrix, marker - glm::vec3{0,2.28f,0}));
+        addSilhouette(shadows, std::move(ball), layout, light);
+        for (float x : {18.f,31.f}) box({{x*scale,29*scale},{.56f*scale,1.80f*scale}}, .99f);
+        for (float x : {21.f,24.5f,28.f}) round({x*scale,33.65f*scale},.095f*scale,6,.94f,.12f);
+        if (positional) return shadows;
+
+        const float yaw = glm::radians(layout.stadiumYawDegrees);
+        const auto stadiumPoint = [&](glm::vec2 p) {
+            return glm::vec2{layout.stadiumCenter.x, layout.stadiumCenter.z} +
+                glm::vec2{std::cos(yaw)*p.x + std::sin(yaw)*p.y, -std::sin(yaw)*p.x + std::cos(yaw)*p.y};
+        };
+        auto shell = ellipse({}, layout.outerSize*.5f, 24);
+        for (auto& p : shell) p = stadiumPoint(p);
+        addProxy(shadows, shell, layout.roofHeight, 0.0f, matrix, layout, light);
+        const auto mast = pitchFloodlightPosition(layout);
+        for (float end : {-1.f,1.f})
+            box({stadiumPoint({mast.x,mast.z*end}), {2.5f,1.4f}},layout.roofHeight+3.2f,layout.roofHeight);
+        box(layout.fanShop, 4.2f*scale);
+        box(layout.operationsCenter, 4.0f*scale);
+        box(layout.ticketOffice, 3.0f*scale);
+        for (float side : {-1.f,1.f}) {
+            const auto p = layout.entrancePortal.center + glm::vec2{side*(layout.plot.gateWidth*.5f+.5f),0};
+            box({p,{.57f,.8f}},8.5f);
+        }
+        box(layout.entrancePortal,9.35f,8.42f);
+        box({{cartPosition.x, cartPosition.z}, {3.15f*scale, 1.45f*scale}}, cartPosition.y + 1.55f*scale);
+        for (const auto& car : parkedCarFootprints(layout)) box(car,1.44f*scale);
+        for (float x : {-28.f,-21.f,14.f,22.f})
+            round({x*scale,layout.plot.depth*.5f-2*scale}, .055f*scale, 4, 5.75f*scale, 0);
+        return shadows;
+    };
+    const auto shadow = [&](glm::vec4 light, glm::vec3 tint, float opacity) {
+        composite(cast(light, lawnY), tint, opacity, hasStencil, lawnY);
+        composite(clipToPaving(cast(light, pavingY), receivers), tint, opacity, hasStencil, pavingY);
     };
     if (frame.sunDirection.y > 0.0f) {
         const glm::vec4 sun{frame.sunDirection, 0.0f};
-        const auto matrix = projection(sun);
-        std::vector<Polygon> shadows;
-        Polygon shell;
-        for (int i = 0; i < 24; ++i) {
-            const float a = i * glm::two_pi<float>() / 24.0f;
-            const auto p = ovalPoint(layout.outerSize * 0.5f, a);
-            const float yaw = glm::radians(layout.stadiumYawDegrees);
-            shell.push_back(glm::vec2{layout.stadiumCenter.x, layout.stadiumCenter.z} +
-                            glm::vec2{std::cos(yaw) * p.x + std::sin(yaw) * p.y,
-                                      -std::sin(yaw) * p.x + std::cos(yaw) * p.y});
-        }
-        addProxy(shadows, shell, layout.shellSpringHeight, matrix, layout, sun);
-        addProxy(shadows, corners(layout.fanShop), 4.2f * scale, matrix, layout, sun);
-        addProxy(shadows, corners(layout.operationsCenter), 4.0f * scale, matrix, layout, sun);
-        addProxy(shadows, corners(layout.ticketOffice), 3.0f * scale, matrix, layout, sun);
-        addProxy(shadows, corners({{cartPosition.x, cartPosition.z}, {3.15f * scale, 1.45f * scale}}),
-                 cartPosition.y + 1.55f * scale, matrix, layout, sun);
-        addMonument(shadows, matrix, sun);
-        composite(shadows, {0.06f, 0.09f, 0.15f},
-                  0.32f * glm::smoothstep(0.0f, 0.12f, sun.y), hasStencil);
+        shadow(sun, {0.06f, 0.09f, 0.15f}, 0.32f * glm::smoothstep(0.0f, 0.12f, sun.y));
         if (showingNormals()) {
-            const auto p = corners(monument).front();
-            const auto target = project(matrix, {p.x, monumentTop, p.y});
-            if (std::abs(target.x) < layout.plot.width * 0.5f &&
-                std::abs(target.y) < layout.plot.depth * 0.5f) {
-                drawSurfaceMarker({target.x, receiverY, target.y});
-            }
+            const auto target = project(projection(sun, pavingY), marker);
+            if (std::abs(target.x) < layout.plot.width * 0.5f && std::abs(target.y) < layout.plot.depth * 0.5f)
+                drawSurfaceMarker({target.x, pavingY, target.y});
         }
     }
     if (night > 0.0f) {
-        const glm::vec4 lamp{entranceLampPosition(layout), 1.0f};
-        const auto matrix = projection(lamp);
-        std::vector<Polygon> shadows;
-        addMonument(shadows, matrix, lamp);
-        addProxy(shadows, corners(layout.ticketOffice), 3.0f * scale, matrix, layout, lamp);
-        composite(shadows, {0.06f, 0.08f, 0.13f}, 0.43f * night, hasStencil);
+        shadow(glm::vec4{entranceLampPosition(layout),1}, {0.06f,0.08f,0.13f}, .43f*night);
     }
 }
 
