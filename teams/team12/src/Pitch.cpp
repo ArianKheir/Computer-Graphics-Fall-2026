@@ -1,3 +1,4 @@
+#include <citylab/Shapes.h>
 #include "Materials.h"
 #include "Textures.h"
 #include "Pitch.h"
@@ -45,6 +46,19 @@ void markTechnicalAreas(Mesh& mesh, float touchline, float scale) {
             }
         }
     }
+}
+
+void goalBar(glm::vec3 origin, float height, bool crossbar = false) {
+    if (showingNormals()) {
+        drawFaceNormal(origin, {0,0,1});
+        return;
+    }
+    const ScopedMatrix frame;
+    const ScopedMaterial finish{semiGloss};
+    glTranslatef(origin.x,origin.y,origin.z);
+    if (crossbar) glRotatef(90,1,0,0);
+    glColor3fv(&white.x);
+    citylab::shapes::cylinder(goalPostWidth*.5f,height,8,false);
 }
 
 void drawDugout() {
@@ -174,7 +188,7 @@ void drawGoal(const PitchScene& scene) {
     const float rear = scene.rearDepth;
     const float upper = rear * 0.43f;
     for (const float side : {-z, z}) {
-        drawBox({0.0f,y * 0.5f,side}, {goalPostWidth,y,goalPostWidth}, white);
+        goalBar({0,0,side},y);
         drawBox({rear-.04f, .038f, side}, {.19f,.076f,.17f}, {.36f,.37f,.39f});
         drawBox({rear * 0.5f,0.045f,side}, {rear,0.09f,0.08f}, white);
         drawBox({upper * 0.5f,y,side}, {upper,0.065f,0.065f}, white);
@@ -183,7 +197,19 @@ void drawGoal(const PitchScene& scene) {
         glRotatef(-glm::degrees(std::atan2(y, rear - upper)), 0.0f, 0.0f, 1.0f);
         drawBox({}, {std::hypot(y, rear - upper),0.065f,0.065f}, white);
     }
-    drawBox({0.0f,y,0.0f}, {goalPostWidth,goalPostWidth,scene.goalWidth + goalPostWidth}, white);
+    goalBar({0,y,-z-goalPostWidth*.5f},scene.goalWidth+goalPostWidth,true);
+    if (!showingNormals()) {
+        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+        glDisable(GL_LIGHTING);
+        glColor3f(.64f,.67f,.71f);
+        glBegin(GL_LINES);
+        for (float side : {-z,z}) {
+            glVertex3f(upper,y,side);
+            glVertex3f(rear+.10f,.055f,side);
+        }
+        glEnd();
+        glPopAttrib();
+    }
     drawBox({rear,0.045f,0.0f}, {0.08f,0.09f,scene.goalWidth}, white);
 
     drawNetLines(scene.netLines);
@@ -206,6 +232,12 @@ PitchScene makePitch(const StadiumLayout& layout) {
         const float left = -x + 2.0f * x * i / stripes;
         addGrid(scene.grass[i % 2], {left, 0, z}, {2.0f * x / stripes, 0, 0}, {0, 0, -2.0f * z},
                 2.5f, {left / 4.0f, -z / 4.0f}, {2.0f * x / stripes / 4.0f, z / 2.0f});
+    }
+    for (float end : {-1.f,1.f}) {
+        const float left = end < 0 ? -x : x-3.6f*scale;
+        const float depth = 6.0f * scale;
+        addGrid(scene.goalWear,{left,.002f,depth},{3.6f*scale,0,0},{0,0,-2*depth},
+                2.6f,{left/4.f,-depth/4.f},{.9f*scale,.5f*depth});
     }
     // Continue the turf under the goal stays, inside the shared clearance envelope.
     const auto runoff = [&](float left, float right, float bottom, float top) {
@@ -272,9 +304,14 @@ void drawPitch(const StadiumLayout& layout, const PitchScene& scene, GLuint turf
     drawTexturedMesh(scene.runoff, {0.13f, 0.34f, 0.16f}, turf, {.87f,.88f,.87f});
     drawTexturedMesh(scene.grass[0], {0.15f, 0.44f, 0.19f}, turf);
     drawTexturedMesh(scene.grass[1], {0.11f, 0.37f, 0.15f}, turf, {0.82f, 0.85f, 0.82f});
+    drawTexturedMesh(scene.goalWear, {.21f,.38f,.18f}, turf, {1.03f,.85f,.78f});
     drawMesh(scene.markings, white);
     const float scale = std::min(scene.halfLength / 35.0f, layout.pitch.size.y / 36.0f);
     const float dugoutZ = -layout.pitch.size.y * 0.5f - layout.sidelineClearance - 1.1f * scale;
+    drawBox({0,.56f,dugoutZ-.55f*scale},{1.35f*scale,.09f,.65f*scale},{.22f,.24f,.26f});
+    for (float side : {-1.f,1.f})
+        drawBox({side*.50f*scale,.29f,dugoutZ-.55f*scale},{.06f,.55f,.49f},palette::steel);
+    drawBox({0,.76f,dugoutZ-.59f*scale},{.47f,.28f,.07f},{.15f,.48f,.23f});
     for (const float sign : {-1.0f, 1.0f}) {
         const ScopedMatrix dugoutFrame;
         glTranslatef(sign * dugoutOffset * scale, 0.0f, dugoutZ);

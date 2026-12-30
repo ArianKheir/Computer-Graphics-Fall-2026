@@ -164,7 +164,7 @@ void drawSeatStrips(const SeatingRow& row, bool coarse, GLuint seatMask) {
 
 void addSpectators(std::array<Mesh, 8>& spectators, RowSpan span, glm::vec2 radii, float height,
                    std::mt19937& random) {
-    constexpr float spacing = 3.65f;
+    constexpr float spacing = 18.0f;
     const int count = static_cast<int>(std::round((span.end - span.start) *
                                                   (radii.x + radii.y) * 0.5f / spacing));
     for (int i = 0; i < count; ++i) {
@@ -174,16 +174,29 @@ void addSpectators(std::array<Mesh, 8>& spectators, RowSpan span, glm::vec2 radi
         const auto horizontal = glm::normalize(glm::vec2{-std::sin(angle) * radii.x,
                                                         std::cos(angle) * radii.y});
         const float scale = std::uniform_real_distribution<float>(0.83f, 1.10f)(random);
-        const auto vertex = [&](float x, float y) {
-            const auto p = point + horizontal * (x * scale);
+        const glm::vec2 inward{-horizontal.y,horizontal.x};
+        const auto vertex = [&](float x, float y, float depth) {
+            const auto p = point + (horizontal*x+inward*depth)*scale;
             return glm::vec3{p.x, height + y * scale, p.y};
         };
         auto& shirt = spectators[std::uniform_int_distribution<int>(0, 4)(random)];
         auto& head = spectators[std::uniform_int_distribution<int>(5, 7)(random)];
-        addQuad(shirt, vertex(-0.15f, 0.035f), vertex(0.15f, 0.035f),
-                vertex(0.23f, 0.43f), vertex(-0.23f, 0.43f));
-        addQuad(head, vertex(-0.085f, 0.42f), vertex(0.085f, 0.42f),
-                vertex(0.115f, 0.68f), vertex(-0.115f, 0.68f));
+        const auto waistL = vertex(-.16f,.04f,.095f), waistR = vertex(.16f,.04f,.095f);
+        const auto shoulderL = vertex(-.23f,.43f,.08f), shoulderR = vertex(.23f,.43f,.08f);
+        const auto rear = vertex(0,.34f,-.155f);
+        addQuad(shirt,waistL,waistR,shoulderR,shoulderL);
+        addTriangle(shirt,waistL,shoulderL,rear);
+        addTriangle(shirt,shoulderL,shoulderR,rear);
+        addTriangle(shirt,shoulderR,waistR,rear);
+        addTriangle(shirt,waistR,waistL,rear);
+        std::array<glm::vec3,4> base{vertex(-.09f,.41f,.07f),vertex(.09f,.41f,.07f),
+                                    vertex(.09f,.41f,-.12f),vertex(-.09f,.41f,-.12f)};
+        const auto up = glm::vec3{0,.22f*scale,0};
+        for (int i=0;i<4;++i) {
+            const int next = (i+1)%4;
+            addQuad(head,base[i],base[next],base[next]+up,base[i]+up);
+        }
+        addQuad(head,base[0]+up,base[1]+up,base[2]+up,base[3]+up);
     }
 }
 

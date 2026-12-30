@@ -240,7 +240,8 @@ std::vector<Polygon> clipToPaving(const std::vector<Polygon>& shadows,
 }  // namespace
 
 void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& grounds, const citylab::Frame& frame,
-                        glm::vec3 cartPosition, float night, bool hasStencil) {
+                        glm::vec3 cartPosition, const std::array<std::array<glm::vec3,2>,2>& barriers,
+                        glm::vec3 craneHead, float night, bool hasStencil) {
     const float scale = layout.outerSize.x / 112.0f;
     const auto pavement = pavingReceivers(layout, grounds, true);
     const auto concourse = pavingReceivers(layout, grounds, false);
@@ -275,6 +276,11 @@ void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& groun
         addSilhouette(shadows, std::move(ball), layout, light);
         for (float x : {18.f,31.f}) box({{x*scale,29*scale},{.56f*scale,1.80f*scale}}, .99f);
         for (float x : {21.f,24.5f,28.f}) round({x*scale,33.65f*scale},.095f*scale,6,.94f,.12f);
+        for (const auto& tree : grounds.trees) {
+            if (positional && glm::length(tree.position-glm::vec2{light.x,light.z}) > 14.0f) continue;
+            round(tree.position, tree.trunkDiameter*.55f, 4, tree.crownBase+.16f, .10f);
+            round(tree.position, tree.crownWidth*.38f, 5, tree.height-.17f, tree.crownBase+.55f);
+        }
         if (positional) return shadows;
 
         const float yaw = glm::radians(layout.stadiumYawDegrees);
@@ -297,6 +303,23 @@ void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& groun
         }
         box(layout.entrancePortal,9.35f,8.42f);
         box({{cartPosition.x, cartPosition.z}, {3.15f*scale, 1.45f*scale}}, cartPosition.y + 1.55f*scale);
+        box(layout.entranceBillboard,5.32f*scale,1.9f*scale);
+        for (const auto& arm : barriers) {
+            Polygon projected;
+            for (const auto point : arm) for (float x : {-.075f,.075f})
+                for (float z : {-.075f,.075f})
+                    projected.push_back(project(matrix,point+glm::vec3{x,.06f,z}));
+            addSilhouette(shadows, std::move(projected), layout, light);
+        }
+        const auto crane = stadiumPoint({craneHead.x,craneHead.z});
+        const glm::vec2 craneBase = stadiumPoint({layout.pitch.center.x+10.f*scale,
+            layout.pitch.center.y+layout.pitch.size.y*.5f+layout.sidelineClearance+4.75f*scale});
+        Polygon boom;
+        for (float x : {-.22f,.22f}) for (float z : {-.22f,.22f}) {
+            boom.push_back(project(matrix,{crane.x+x,craneHead.y,crane.y+z}));
+            boom.push_back(project(matrix,{craneBase.x+x,.70f*scale,craneBase.y+z}));
+        }
+        addSilhouette(shadows,std::move(boom),layout,light);
         for (const auto& car : parkedCarFootprints(layout)) box(car,1.44f*scale);
         for (float x : {-28.f,-21.f,14.f,22.f})
             round({x*scale,layout.plot.depth*.5f-2*scale}, .055f*scale, 4, 5.75f*scale, 0);
@@ -321,6 +344,43 @@ void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& groun
     if (night > 0.0f) {
         shadow(glm::vec4{entranceLampPosition(layout),1}, {0.06f,0.08f,0.13f}, .43f*night);
     }
+}
+
+void drawPitchShadows(const StadiumLayout& layout, const PitchScene& pitch, glm::vec3 craneHead,
+                      float night, bool hasStencil) {
+    if (night <= 0 || showingNormals()) return;
+    constexpr float plane = previewMarkingHeight + .004f;
+    const glm::vec4 light{pitchFloodlightPosition(layout),1.0f};
+    const auto matrix = projection(light, plane);
+    std::vector<Polygon> shadows;
+    const StadiumLayout& local = layout;
+    const auto proxy = [&](Footprint bounds, float top, float base) {
+        Polygon placed;
+        for (const auto corner : corners(bounds)) {
+            const auto point = pitchPointInStadium(layout,{corner.x,0,corner.y});
+            placed.push_back({point.x,point.z});
+        }
+        addProxy(shadows,placed,top+previewMarkingHeight,base+previewMarkingHeight,matrix,local,light);
+    };
+    const float z = layout.pitch.size.y*.5f;
+    const float scale = layout.pitch.size.x/70.0f;
+    for (float side : {-1.f,1.f}) {
+        for (float post : {-1.f,1.f})
+            proxy({{side*pitch.halfLength,post*pitch.goalWidth*.5f},{goalPostWidth,goalPostWidth}},
+                   pitch.goalHeight,0.0f);
+        proxy({{side*pitch.halfLength,0},{goalPostWidth,pitch.goalWidth}},pitch.goalHeight,pitch.goalHeight-.12f);
+        proxy({{side*9.6f*scale,-z-layout.sidelineClearance-1.92f*scale},{14.8f*scale,2.12f*scale}},2.14f*scale,1.99f*scale);
+    }
+    addProxy(shadows,corners({{craneHead.x,craneHead.z},{.72f*scale,.48f*scale}}),
+             craneHead.y+.23f*scale,craneHead.y-.23f*scale,matrix,layout,light);
+    Polygon pitchBoundary;
+    for (const auto c : corners({{},layout.pitch.size})) {
+        const auto p = pitchPointInStadium(layout,{c.x,0,c.y});
+        pitchBoundary.push_back({p.x,p.z});
+    }
+    const auto onField = clipToPaving(shadows, {receiver(std::move(pitchBoundary))});
+    // The cleanup quad covers the infield only, in the current stadium frame.
+    composite(onField,{.045f,.07f,.12f},.28f*night,hasStencil,plane,layout.pitch.size+glm::vec2{6.0f});
 }
 
 }  // namespace team12

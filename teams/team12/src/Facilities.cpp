@@ -219,8 +219,14 @@ void drawJersey(float x, float y, glm::vec3 fabric, glm::vec3 trim, float z = 4.
     glTranslatef(x, y, z);
     Mesh cloth;
     const auto panel = [&](glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
-        addQuad(cloth, a, b, c, d);
-        addQuad(cloth, d, c, b, a);
+        const glm::vec3 thickness{0,0,.035f};
+        addQuad(cloth,a,b,c,d);
+        addQuad(cloth,d-thickness,c-thickness,b-thickness,a-thickness);
+        std::array<glm::vec3,4> edge{{a,b,c,d}};
+        for (int i=0;i<4;++i) {
+            const auto p = edge[i], q = edge[(i+1)%4];
+            addQuad(cloth,q,p,p-thickness,q-thickness);
+        }
     };
     panel({-.35f,-.56f,0}, {.35f,-.56f,0}, {.35f,.56f,0}, {-.35f,.56f,0});
     panel({-.66f,.15f,0}, {-.35f,.24f,0}, {-.35f,.56f,0}, {-.74f,.39f,0});
@@ -313,12 +319,17 @@ void drawFoldedKit(float x, float y, float z, glm::vec3 cloth) {
 void drawWindowMannequin(float x, glm::vec3 kit, glm::vec3 trim) {
     drawPaving({{x,3.98f},{.93f,.64f}},.127f,graphite);
     for (float side : {-1.0f,1.0f}) {
-        drawVerticalPanel({x+side*.135f,.32f,4.14f},.12f,.34f,metal);
-        drawVerticalPanel({x+side*.14f,.58f,4.14f},.24f,.28f,kit);
-        drawVerticalPanel({x+side*.135f,.155f,4.16f},.18f,.06f,graphite);
+        drawBox({x+side*.135f,.36f,4.02f},{.14f,.44f,.16f},metal);
+        drawBox({x+side*.14f,.63f,4.02f},{.23f,.24f,.22f},kit);
+        drawBox({x+side*.135f,.17f,4.08f},{.18f,.09f,.26f},graphite);
     }
-    drawJersey(x,1.26f,kit,trim,4.16f);
-    drawBox({x,1.93f,4.14f},{.24f,.29f,.22f},metal);
+    drawBox({x,1.20f,4.03f},{.60f,.83f,.25f},kit);
+    drawJersey(x,1.26f,kit,trim,4.19f);
+    const ScopedMatrix head;
+    glTranslatef(x,1.94f,4.03f);
+    glScalef(1,1.17f,.94f);
+    glColor3f(.63f,.55f,.49f);
+    citylab::shapes::sphere(.135f,8,4);
 }
 
 void drawShopEntry(GLuint signs) {
@@ -438,7 +449,8 @@ void drawFanShop(const Footprint& shop, GLuint signs, const StadiumTextures& tex
     glScalef(scale, scale, scale);
 
     drawClerestories(8,5,2.55f);
-    drawBox({0, 0.06f, 0}, {16, 0.12f, 10}, palette::concrete);
+    drawBox({0, 0.059f, 0}, {16, 0.118f, 10}, palette::concrete);
+    drawTiledGround({{0,0},{16,10}}, .12f, palette::concrete, textures.wood, 1.8f);
     for (std::size_t i = 0; i < shopObstacles.size(); ++i) {
         const auto& box = shopObstacles[i];
         // Both storefront panes and the cabinet have continuous collision.
@@ -1088,6 +1100,14 @@ void drawFacilityLights(const StadiumLayout& layout, float night) {
     drawBox(lamp, {0.41f, 0.14f, 0.34f}, {0.79f, 0.72f, 0.58f});
     for (float side : {-1.0f, 1.0f}) {
         drawBox({shop.center.x + side * 4.65f, 2.98f, front + 0.34f}, {2.15f, .055f, .15f}, white);
+    }
+    {
+        const ScopedMatrix store;
+        glTranslatef(shop.center.x,0,shop.center.y);
+        const float scale = shop.size.x / fanShopSize.x;
+        glScalef(scale,scale,scale);
+        for (float x : {-4.35f,0.f,4.35f})
+            drawBox({x,3.68f,-.3f},{.14f,.042f,6.20f},white);
     }
     const float parkingScale = layout.parking.size.x / 20.0f;
     for (const auto offset : parkingLampOffsets) {

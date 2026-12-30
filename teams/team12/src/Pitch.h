@@ -10,6 +10,7 @@ inline constexpr float pitchLineWidth = 0.13f;
 struct PitchScene {
     Mesh grass[2];
     Mesh runoff;
+    Mesh goalWear;
     Mesh markings;
     std::vector<glm::vec3> netLines;
     std::vector<glm::vec3> rearNetLines;

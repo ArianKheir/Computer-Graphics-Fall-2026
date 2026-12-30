@@ -32,6 +32,8 @@ struct StadiumRoof {
     GLuint advertAtlas = 0;
     GLuint membraneTexture = 0;
     Mesh scoreboard;
+    Mesh scoreboardBezel;
+    std::array<Mesh,3> scoreboardCrests;
     glm::vec2 scoreboardPrint;
     Mesh clockText;
     ScoreText teamNames;

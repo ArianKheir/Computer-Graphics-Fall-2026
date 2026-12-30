@@ -11,7 +11,7 @@ namespace {
 constexpr int size = 256;
 constexpr float tau = glm::two_pi<float>();
 
-enum class Pattern { Paving, Turf, Concrete, Roof, Stone, Cloth, Asphalt, Membrane, Cushions, Wood };
+enum class Pattern { Paving, Turf, Concrete, Roof, Stone, Cloth, Asphalt, Membrane, Cushions, Wood, Lawn };
 
 glm::vec3 pixel(Pattern pattern, int x, int y) {
     const float u = static_cast<float>(x) / size;
@@ -56,6 +56,11 @@ glm::vec3 pixel(Pattern pattern, int x, int y) {
             const float seam = y % 64 < 3 ? -.13f : 0.0f;
             const float grainLine = std::sin(tau * (23*v + .24f*waves));
             return glm::vec3{.53f,.34f,.22f} + seam + grainLine*.024f + noise*.025f;
+        }
+        case Pattern::Lawn: {
+            const float clover = std::pow(std::max(0.f,std::sin(tau*(8*u+3*v))*std::sin(tau*(7*v-2*u))),5.f);
+            return glm::vec3{.27f,.36f,.21f} + waves*.025f + noise*.045f
+                 + glm::vec3{-.026f,.042f,-.014f}*clover;
         }
         case Pattern::Cloth: {
             const float weave = ((x / 2 + y / 2) % 2 == 0 ? 0.028f : -0.028f);
@@ -117,7 +122,8 @@ StadiumTextures makeStadiumTextures(citylab::Context& ctx) {
             makeTexture(ctx, Pattern::Concrete), makeTexture(ctx, Pattern::Roof),
             makeTexture(ctx, Pattern::Stone), makeTexture(ctx, Pattern::Cloth, false),
             makeTexture(ctx, Pattern::Asphalt), makeTexture(ctx, Pattern::Membrane),
-            makeTexture(ctx, Pattern::Cushions), makeTexture(ctx, Pattern::Wood), makeAdvertAtlas(ctx)};
+            makeTexture(ctx, Pattern::Cushions), makeTexture(ctx, Pattern::Wood), makeAdvertAtlas(ctx),
+            makeTexture(ctx, Pattern::Lawn)};
 }
 
 void drawTexturedMesh(const Mesh& mesh, glm::vec3 fallbackColor, GLuint texture, glm::vec3 tint) {

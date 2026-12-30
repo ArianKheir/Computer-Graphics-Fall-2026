@@ -150,13 +150,11 @@ void drawCartBody() {
     { const ScopedMaterial finish{semiGloss}; drawBox({0.91f, 0.82f, 0}, {0.95f, 0.34f, 1.25f}, palette::facadeRed); }
     { const ScopedMaterial finish{polished}; drawBox({0.66f, 1.21f, 0}, {0.78f, 0.48f, 1.09f}, cartGlass); }
     drawBox({0.61f, 1.49f, 0}, {1.03f, 0.13f, 1.20f}, palette::facadeWhite);
-    drawBox({0.64f, 1.58f, 0}, {0.20f, 0.10f, 0.24f}, laneYellow);
+
     { const ScopedMaterial finish{semiGloss}; drawBox({-0.58f, 0.81f, 0}, {1.41f, 0.24f, 1.11f}, palette::facadeRed); }
     drawBox({-0.89f, 1.03f, 0}, {0.72f, 0.23f, 0.83f}, palette::steel);
     { const ScopedMaterial finish{semiGloss}; drawBox({-1.30f, 0.86f, 0}, {0.14f, 0.30f, 1.22f}, palette::facadeRed); }
-    for (float z : {-0.42f, 0.42f}) {
-        drawBox({1.395f, 0.83f, z}, {0.045f, 0.115f, 0.20f}, palette::facadeWhite);
-    }
+
 }
 
 void drawWheel() {
@@ -319,7 +317,20 @@ glm::vec3 AnimatedFacilities::cartPosition(const StadiumLayout& layout) const {
     return {center.x + scale * (cartDistance_ - 0.5f * cartTravel), laneHeight, center.y};
 }
 
-void AnimatedFacilities::draw(const StadiumLayout& layout) const {
+std::array<std::array<glm::vec3,2>,2> AnimatedFacilities::barrierSegments(const StadiumLayout& layout) const {
+    const float laneScale = layout.serviceLane.size.x/serviceLaneSize.x;
+    const glm::vec3 laneCenter{layout.serviceLane.center.x,laneHeight,layout.serviceLane.center.y};
+    const auto serviceA = laneCenter + laneScale*glm::vec3{0,1.07f,-1.60f};
+    const float lifting = glm::radians(barrierAngle_);
+    const auto serviceB = serviceA + 3.2f*laneScale*glm::vec3{0,std::sin(lifting),std::cos(lifting)};
+    const float scale = layout.outerSize.x/112.f;
+    const glm::vec3 entryA{cabinet.x*scale,cabinet.y+1.09f,(cabinet.z+.367f)*scale};
+    const float entryLift = glm::radians(entryGate_.degrees);
+    const auto entryB = entryA + 3.315f*glm::vec3{-scale*std::cos(entryLift),std::sin(entryLift),0};
+    return {{{serviceA,serviceB},{entryA,entryB}}};
+}
+
+void AnimatedFacilities::draw(const StadiumLayout& layout, float night, double time) const {
     drawShutter(layout.ticketOffice, shutter_.value());
     const float scale = layout.outerSize.x / 112.0f;
     drawEntryGate(entryGate_,scale);
@@ -347,6 +358,17 @@ void AnimatedFacilities::draw(const StadiumLayout& layout) const {
     const ScopedMatrix cart;
     glTranslatef(cartDistance_ - 0.5f * cartTravel, 0, 0);
     cartBody_.draw(drawCartBody);
+    const bool moving = parkingActive_;
+    const float pulse = moving ? .20f + .80f*std::pow(std::sin(float(time)*6.f),2.f) : 0.f;
+    {
+        const ScopedMaterial beacon{emissive, glm::vec3{1,.35f,.015f}*(night*pulse)};
+        drawBox({.64f,1.58f,0},{.20f,.10f,.24f},laneYellow);
+    }
+    for (const float end : {-1.f,1.f}) {
+        const auto color = end > 0 ? glm::vec3{.78f,.72f,.54f} : glm::vec3{.68f,.06f,.035f};
+        const ScopedMaterial lens{emissive, color*(moving ? night*.72f : 0.f)};
+        for (float z : {-.42f,.42f}) drawBox({end*1.395f,.83f,z},{.046f,.10f,.18f},color);
+    }
     const float wheelDegrees = glm::degrees(cartDistance_ / wheelRadius);
     for (float x : {-0.95f, 0.95f}) {
         for (float z : {-0.62f, 0.62f}) {

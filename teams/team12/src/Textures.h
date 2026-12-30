@@ -19,6 +19,7 @@ struct StadiumTextures {
     GLuint cushions = 0;
     GLuint wood = 0;
     GLuint adverts = 0;
+    GLuint lawn = 0;
 };
 
 StadiumTextures makeStadiumTextures(citylab::Context& ctx);

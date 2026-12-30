@@ -156,6 +156,21 @@ void addScoreboard(StadiumRoof& roof, glm::vec2 outer) {
         addWallStrip(roof.clockText, screen, a, b, 16.41f, 16.55f);
         addWallStrip(roof.goalStrip, panel - glm::vec2{.055f}, a, b, 8.67f, 10.37f);
     }
+    for (int i=0; i<segments; ++i) {
+        const float a=-halfAngle+2*halfAngle*i/segments, b=a+2*halfAngle/segments;
+        addWallStrip(roof.scoreboardBezel,screen,a,b,8.01f,8.20f);
+        addWallStrip(roof.scoreboardBezel,screen,a,b,16.78f,16.98f);
+    }
+    for (float edge : {-halfAngle,halfAngle}) {
+        const float a = edge < 0 ? edge : edge-.008f;
+        addWallStrip(roof.scoreboardBezel,screen,a,a+.008f,8.20f,16.78f);
+    }
+    for (int i=0;i<3;++i) {
+        const float x=.368f+i*.016f;
+        addWallStrip(roof.scoreboardCrests[i%2+1],screen,x,x+.014f,13.95f,14.93f);
+        const float left=-.425f+i*.016f;
+        addWallStrip(roof.scoreboardCrests[0],screen,left,left+.011f,13.95f,14.93f);
+    }
     roof.scoreboardPrint = screen;
     addScoreboardText(roof.teamNames,screen,homeName,-.273f,.31f,12.95f,15.95f);
     addScoreboardText(roof.teamNames,screen,awayName,.273f,.31f,12.95f,15.95f);
@@ -266,6 +281,13 @@ constexpr glm::vec3 letteringPaint{0.97f, 0.95f, 0.92f};
 
 void drawScoreboard(const StadiumRoof& roof) {
     drawMesh(roof.scoreboard, {0.025f, 0.035f, 0.052f});
+    {
+        const ScopedMaterial finish{semiGloss};
+        drawMesh(roof.scoreboardBezel,{.47f,.53f,.60f});
+    }
+    drawMesh(roof.scoreboardCrests[0],{.78f,.045f,.12f});
+    drawMesh(roof.scoreboardCrests[1],{.06f,.17f,.46f});
+    drawMesh(roof.scoreboardCrests[2],{.48f,.035f,.16f});
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
     drawMesh(roof.clockText,{.80f,.48f,.12f});

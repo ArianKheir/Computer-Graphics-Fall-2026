@@ -138,7 +138,7 @@ void drawTree(const LandscapeTree& tree) {
     glTranslatef(tree.position.x,.10f,tree.position.y);
     glRotatef(tree.yaw,0,1,0);
 
-    constexpr int sides = 6;
+    constexpr int sides = 8;
     const float trunkRadius = tree.trunkDiameter*.5f;
     const float width = tree.crownWidth*.5f;
     const float height = tree.height - tree.crownBase;
@@ -152,13 +152,16 @@ void drawTree(const LandscapeTree& tree) {
         addSmoothTriangle(mesh,a,b,c);
         addSmoothTriangle(mesh,a,c,d);
     };
-    for (int i=0; i<sides; ++i)
-        section(trunk, trunkVertex(i,0,trunkRadius), trunkVertex(i,tree.crownBase+.45f,.64f*trunkRadius),
-                trunkVertex(i+1,tree.crownBase+.45f,.64f*trunkRadius), trunkVertex(i+1,0,trunkRadius));
+    for (int i=0; i<sides; ++i) {
+        section(trunk, trunkVertex(i,0,1.45f*trunkRadius), trunkVertex(i,.32f,trunkRadius),
+                trunkVertex(i+1,.32f,trunkRadius), trunkVertex(i+1,0,1.45f*trunkRadius));
+        section(trunk, trunkVertex(i,.32f,trunkRadius), trunkVertex(i,tree.crownBase+.45f,.64f*trunkRadius),
+                trunkVertex(i+1,tree.crownBase+.45f,.64f*trunkRadius), trunkVertex(i+1,.32f,trunkRadius));
+    }
     constexpr std::array<glm::vec2,3> profile{{{.23f,.06f},{1.f,.32f},{.58f,.73f}}};
-    constexpr std::array<float,6> lobes{{1.0f,.88f,.97f,.92f,1.02f,.88f}};
+    constexpr std::array<float,sides> lobes{{1.0f,.88f,.97f,.92f,1.02f,.88f,1.03f,.94f}};
     const auto crownVertex = [&](int i, std::size_t level) -> SurfaceVertex {
-        const auto radial = axis(i);
+        const auto radial = ovalPoint({1,1}, (i%sides)*glm::two_pi<float>()/sides + level*.12f);
         const auto here = profile[level];
         const auto prev = level ? profile[level-1] : glm::vec2{0,0};
         const auto next = level+1 < profile.size() ? profile[level+1] : glm::vec2{0,1};
@@ -317,7 +320,7 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
     return grounds;
 }
 
-void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint pavingTexture) {
+void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint pavingTexture, GLuint lawnTexture) {
     const float halfWidth = layout.plot.width*.5f, halfDepth = layout.plot.depth*.5f;
     const float splitX = -halfWidth*.38f, splitZ = halfDepth*.30f;
     Mesh grass;
@@ -327,7 +330,8 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     groundPatch(-halfWidth, halfWidth, -halfDepth, splitZ, 9.5f);
     groundPatch(-halfWidth, splitX, splitZ, halfDepth, 9.5f);
     groundPatch(splitX, halfWidth, splitZ, halfDepth, 5.75f);
-    drawMesh(grass, palette::ground);
+    mapGroundUv(grass, 4.0f);
+    drawTexturedMesh(grass, palette::ground, lawnTexture);
     for (const auto& garden : grounds.gardens) {
         drawPaving({garden.center,garden.size+glm::vec2{.34f}}, .092f, plazaPalette::metal);
         drawPaving(garden, .10f, lawn);
@@ -393,7 +397,20 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
 }
 
 void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint wood) {
-    for (const auto& tree : grounds.trees) drawTree(tree);
+    for (const auto& tree : grounds.trees) {
+        for (const auto& path : layout.paths) {
+            const auto d = glm::abs(tree.position-path.center);
+            const float margin = .46f;
+            if (d.x+margin < path.size.x*.5f && d.y+margin < path.size.y*.5f) {
+                const ScopedMatrix treePit;
+                glTranslatef(tree.position.x,.127f,tree.position.y);
+                glColor3f(.32f,.26f,.20f);
+                citylab::shapes::disk(margin,12);
+                break;
+            }
+        }
+        drawTree(tree);
+    }
     const float scale = layout.outerSize.x / 112.0f;
     // Low clipped planting frames the two courts without narrowing the walk.
     for (float x : {18.f,31.f}) {
@@ -413,26 +430,44 @@ void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, G
         for (float z : {-.31f,.31f}) drawBox({0,.31f,z},{.06f,.62f,.06f},plazaPalette::metal);
         drawBox({0,.62f,0},{.065f,.07f,.67f},plazaPalette::metal);
     }
+    for (float run : {.18f,.43f,.68f,.90f}) {
+        const auto gatePath = layout.paths[0];
+        const auto p = gatePath.center + glm::vec2{gatePath.size.x*.5f-.32f, (run-.5f)*gatePath.size.y};
+        drawBox({p.x,.28f,p.y},{.11f,.37f,.11f},palette::steel);
+    }
+    for (int i=0;i<3;++i) {
+        const auto p = layout.monument.center + ovalPoint(glm::vec2{layout.monument.size.x*.36f},
+                                                         i*glm::two_pi<float>()/3);
+        drawBox({p.x,.51f,p.y},{.22f,.083f,.20f},palette::steel);
+    }
     drawMonument(layout, grounds);
 }
 
 void drawLandscapeLights(const StadiumLayout& layout, const StadiumGrounds& grounds, float night) {
     const ScopedMaterial glow{emissive, glm::vec3{.48f, .32f, .16f} * night};
     drawObjects(grounds.lamps, [] { drawBox({0,2.76f,.36f}, {.20f,.07f,.26f}, ivory); });
+    for (float run : {.18f,.43f,.68f,.90f}) {
+        const auto gatePath = layout.paths[0];
+        const auto p = gatePath.center + glm::vec2{gatePath.size.x*.5f-.32f, (run-.5f)*gatePath.size.y};
+        drawBox({p.x,.51f,p.y},{.105f,.12f,.105f},ivory);
+    }
     const ScopedMatrix monument;
     glTranslatef(layout.monument.center.x, 2.289f, layout.monument.center.y);
     const float radius = layout.monument.size.x * .15f;
-    glPushAttrib(GL_CURRENT_BIT | GL_LINE_BIT);
-    glColor3f(.37f,.27f,.16f);
-    glLineWidth(2);
-    glNormal3f(0,1,0);
-    glBegin(GL_LINE_LOOP);
-    for (int i = 0; i < 24; ++i) {
-        const auto p = ovalPoint(glm::vec2{radius}, i*glm::two_pi<float>()/24);
-        glVertex3f(p.x,0,p.y);
+    Mesh collar;
+    for (int i=0; i<16; ++i) {
+        const auto point = [&](int index, float r, float y) {
+            const auto p = ovalPoint(glm::vec2{r}, (index%16)*glm::two_pi<float>()/16);
+            return glm::vec3{p.x,y,p.y};
+        };
+        addQuad(collar,point(i,radius,0),point(i,radius-.035f,.065f),
+                       point(i+1,radius-.035f,.065f),point(i+1,radius,0));
     }
-    glEnd();
-    glPopAttrib();
+    drawMesh(collar,{.42f,.32f,.22f});
+    for (int i=0;i<3;++i) {
+        const auto p = ovalPoint(glm::vec2{layout.monument.size.x*.36f},i*glm::two_pi<float>()/3);
+        drawBox({p.x,-1.74f,p.y},{.18f,.034f,.16f},ivory);
+    }
 }
 
 }  // namespace team12

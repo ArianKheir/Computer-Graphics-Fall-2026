@@ -17,8 +17,9 @@ public:
     void init(citylab::Context& ctx, const StadiumLayout& layout);
     void reset();
     void update(const citylab::Frame& frame, bool toggleShutter, bool admit, bool requestVehicle);
-    void draw(const StadiumLayout& layout) const;
+    void draw(const StadiumLayout& layout, float night, double time) const;
     void drawGround(const StadiumLayout& layout, GLuint asphaltTexture) const;
+    std::array<std::array<glm::vec3,2>,2> barrierSegments(const StadiumLayout& layout) const;
     glm::vec3 cartPosition(const StadiumLayout& layout) const;
 
 private:

@@ -68,6 +68,15 @@ void drawPortal(const StadiumLayout& layout, GLuint texture, const Canopy& canop
     if (showingNormals()) drawSurfaceMarker(canopy.midpoint);
     drawBox({0,3.37f,d+.14f}, {8.20f,1.03f,.36f}, graphite);
     drawWayfinding(texture, Wayfinding::Arena, {0,3.37f,d+.325f}, 7.7f,.91f);
+    Mesh cables;
+    for (float side : {-1.f,1.f}) for (float depth : {-1.f,1.f}) {
+        const glm::vec3 anchor{side*5.5f,3.58f,depth*.33f};
+        const glm::vec3 tip{side*portal.size.x*.5f,depth > 0 ? 3.95f : 3.83f,depth*d};
+        const glm::vec3 width{.016f,0,0}, height{0,.016f,0};
+        addQuad(cables,anchor-width,tip-width,tip+width,anchor+width);
+        addQuad(cables,anchor-height,tip-height,tip+height,anchor+height);
+    }
+    drawMesh(cables,metal);
     for (float side : {-1.0f,1.0f}) {
         const float x = side*4.54f;
         drawBox({side * 5.5f, 3.69f, 0}, {.19f, .53f, portal.size.y}, metal);
