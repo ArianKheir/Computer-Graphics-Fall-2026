@@ -128,7 +128,7 @@ void Spidercam::aim(const BezierPath::Pose& pose, glm::vec3 target) {
     lensFrame_ = {glm::vec4{right, 0.0f}, glm::vec4{up, 0.0f}, glm::vec4{forward, 0.0f}, glm::vec4{pivot, 1.0f}};
 }
 
-void Spidercam::draw(bool showCurve) const {
+void Spidercam::draw(bool showCurve, float night) const {
     mountsList_.draw([&] { drawMounts(anchors_, scale_); });
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
     glDisable(GL_LIGHTING);
@@ -154,8 +154,36 @@ void Spidercam::draw(bool showCurve) const {
     }
     const ScopedMatrix gimbal;
     glMultMatrixf(glm::value_ptr(lensFrame()));
-    glScalef(scale_, scale_, scale_);
-    lensList_.draw(drawLens);
+    {
+        const ScopedMatrix lens;
+        glScalef(scale_, scale_, scale_);
+        lensList_.draw(drawLens);
+    }
+    if (night <= 0 || showingNormals()) return;
+    constexpr int sides = 8;
+    constexpr float length = 6.0f;
+    constexpr float radius = 1.8f;
+    const float tip = .353f*scale_;
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_LIGHTING_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glShadeModel(GL_SMOOTH);
+    glBegin(GL_TRIANGLES);
+    for (int i = 0; i < sides; ++i) {
+        glColor4f(.65f,.76f,1.f,.06f*night);
+        glVertex3f(0,0,tip);
+        glColor4f(.65f,.76f,1.f,0);
+        for (int j : {i,i+1}) {
+            const auto rim = ovalPoint(glm::vec2{radius},j*glm::two_pi<float>()/sides);
+            glVertex3f(rim.x,rim.y,tip+length);
+        }
+    }
+    glEnd();
+    glPopAttrib();
 }
 
 void Spidercam::drawCurve() const {

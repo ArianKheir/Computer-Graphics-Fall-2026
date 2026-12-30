@@ -209,11 +209,11 @@ private:
         drawTunnelHood(layout_, tunnelHood_.value());
         drawTunnelLights(layout_, nightLight);
         crane_.draw(nightLight);
-        spidercam_.draw(showCurve_);
         pitchList_.draw([&] { drawPitch(layout_, pitch_, textures_.turf, textures_.cushions); });
         if (showShadows_) drawPitchShadows(layout_, pitch_, glm::vec3(crane_.lensFrame()[3]), nightLight, hasStencil_);
         flags_.drawPitchCorners(layout_);
         match_.draw(layout_, pitch_);
+        spidercam_.draw(showCurve_, nightLight);
     }
 
     void drawInterior() const {

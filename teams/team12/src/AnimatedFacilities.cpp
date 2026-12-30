@@ -185,7 +185,6 @@ void drawLaneRails() {
 void drawValidationPedestal(float railSide) {
     drawBox({0,.45f,0},{.31f,.90f,.48f},palette::steel);
     drawBox({0,.91f,0},{.34f,.09f,.48f},palette::facadeRed);
-    drawBox({0,.962f,.09f},{.16f,.018f,.12f},{.28f,.82f,.48f});
     drawBox({railSide,.43f,0},{.095f,.86f,.095f},palette::steel);
     drawBox({railSide,.88f,0},{.10f,.08f,1.55f},palette::steel);
 }
@@ -343,6 +342,12 @@ void AnimatedFacilities::draw(const StadiumLayout& layout, float night, double t
         const bool left = i == 0;
         const auto& pedestal = left ? validationPedestalLeft_ : validationPedestalRight_;
         pedestal.draw([&] { drawValidationPedestal(left ? -.88f : .88f); });
+        {
+            const glm::vec3 green{.28f,.82f,.48f};
+            const float flash = admissionActive_ ? 1.f-smoothUnit(admissionElapsed_/.85f) : 0.f;
+            const ScopedMaterial readerLight{emissive, green*(night*flash*.65f)};
+            drawBox({0,.962f,.09f},{.16f,.018f,.12f},glm::mix(green,glm::vec3{.62f,1.f,.75f},flash));
+        }
         glTranslatef(0,.76f,-.265f);
         glRotatef(left ? 180.0f-angle : angle,0,1,0);
         const ScopedMaterial finish{polished};

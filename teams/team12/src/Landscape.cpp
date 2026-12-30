@@ -450,7 +450,37 @@ void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, G
     drawMonument(layout, grounds, stone);
 }
 
+void drawLampPool(glm::vec3 center, float radius, float night) {
+    if (night <= 0 || showingNormals()) return;
+    constexpr int slices = 10;
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT | GL_LIGHTING_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glShadeModel(GL_SMOOTH);
+    glBegin(GL_TRIANGLE_FAN);
+    glColor4f(.98f,.66f,.34f,.18f*night);
+    glVertex3fv(&center.x);
+    glColor4f(.98f,.66f,.34f,0);
+    for (int i = 0; i <= slices; ++i) {
+        const auto p = ovalPoint(glm::vec2{radius},-i*glm::two_pi<float>()/slices);
+        glVertex3f(center.x+p.x,center.y,center.z+p.y);
+    }
+    glEnd();
+    glPopAttrib();
+}
+
 void drawLandscapeLights(const StadiumLayout& layout, const StadiumGrounds& grounds, float night) {
+    const float scale = layout.outerSize.x/112.0f;
+    for (const auto& lamp : grounds.lamps) {
+        const float yaw = glm::radians(lamp.yaw);
+        const auto p = lamp.position + .36f*lamp.scale*glm::vec2{std::sin(yaw),std::cos(yaw)};
+        // The promenade apron and the shop-side walkway have different surface heights.
+        const float paving = lamp.ground >= .09f ? .09f : .109f;
+        drawLampPool({p.x,paving+.004f,p.y},2.6f*scale,night);
+    }
     const ScopedMaterial glow{emissive, glm::vec3{.48f, .32f, .16f} * night};
     drawObjects(grounds.lamps, [] { drawBox({0,2.76f,.36f}, {.20f,.07f,.26f}, ivory); });
     for (float run : {.18f,.43f,.68f,.90f}) {
