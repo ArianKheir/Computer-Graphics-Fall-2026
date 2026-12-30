@@ -79,19 +79,14 @@ void drawDugout() {
         drawBox({side, 0.58f, -0.82f}, {0.12f, 0.92f, 1.80f}, canopy);
     }
 
-    constexpr int seatCount = 27;
-    constexpr float seatSpacing = 0.52f;
-    static_assert((seatCount - 1) * seatSpacing + 0.65f < 2.0f * h);
-    drawBox({0.0f, 0.30f, -1.08f}, {2.0f * h - 0.62f, 0.33f, 0.36f}, frame);
-    for (int i = 0; i < seatCount; ++i) {
-        const float x = (i - seatCount / 2) * seatSpacing;
-        const bool coach = i == seatCount / 2;
-        const auto color = coach ? coachRed : red;
-        drawBox({x, 0.50f, -0.97f}, {0.45f, 0.12f, 0.48f}, color);
-        const float backHeight = coach ? 0.69f : 0.57f;
-        drawBox({x, 0.53f + backHeight * 0.5f, -1.18f}, {0.45f, backHeight, 0.14f}, color);
-        drawBox({x + 0.245f, 0.65f, -0.98f}, {0.05f, 0.07f, 0.34f}, frame);
-    }
+    drawBox({0,.30f,-1.08f},{2*h-.62f,.33f,.36f},frame);
+    const auto seat = [&](float left, float right, float backHeight, glm::vec3 paint) {
+        drawBox({(left+right)*.5f,.50f,-.97f},{right-left,.12f,.48f},paint);
+        drawBox({(left+right)*.5f,.53f+backHeight*.5f,-1.18f},{right-left,backHeight,.14f},paint);
+    };
+    seat(-h+.31f,-.27f,.57f,red);
+    seat(-.25f,.25f,.69f,coachRed);
+    seat(.27f,h-.31f,.57f,red);
 }
 
 void arc(Mesh& mesh, glm::vec2 center, float radius, float start, float end, int segments) {

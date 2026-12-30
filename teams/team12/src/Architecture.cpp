@@ -42,8 +42,6 @@ void addCushion(Mesh& mesh, glm::vec2 center, glm::vec2 tangent, glm::vec2 outwa
         addSmoothTriangle(mesh, {front[i],normal,uv[i]}, {front[next],normal,uv[next]},
                           {bulge,normal,{.5f,.5f}});
     }
-    // Close the hidden rear with a flat cap, retaining the original front facets.
-    addQuad(mesh, front[3], front[2], front[1], front[0]);
 }
 
 }  // namespace

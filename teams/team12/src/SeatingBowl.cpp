@@ -285,7 +285,12 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
                     const std::array<glm::vec2, 4> outline{
                         point(a, stairSide), point(a, stairOuterEdge),
                         point(b, stairOuterEdge), point(b, stairSide)};
-                    addWedge(bowl.stairs, outline, 0.0f, top);
+                    const auto v = [&](int i, float y) { return glm::vec3{outline[i].x, y, outline[i].y}; };
+                    const float previous = top - rise;
+                    addQuad(bowl.stairs, v(0,top), v(1,top), v(2,top), v(3,top));
+                    addQuad(bowl.stairs, v(0,previous), v(1,previous), v(1,top), v(0,top));
+                    addQuad(bowl.stairs, v(3,0), v(0,0), v(0,top), v(3,top));
+                    addQuad(bowl.stairs, v(1,0), v(2,0), v(2,top), v(1,top));
                     registerTread(ctx, layout, outline, top);
                 }
                 addQuad(bowl.rails, railPoint(start, base + 0.87f, stairSide),

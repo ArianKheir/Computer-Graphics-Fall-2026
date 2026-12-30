@@ -507,7 +507,7 @@ glm::vec2 parkingSpot(const Footprint& parking, int row, int stall) {
 }
 
 void drawWheel(float x, float z, float side) {
-    constexpr int sides = 10;
+    constexpr int sides = 8;
     constexpr float radius = .28f;
     Mesh rubber, rim;
     const auto point = [&](int i, float offset, float r) {
@@ -521,10 +521,17 @@ void drawWheel(float x, float z, float side) {
     for (int i = 0; i < sides; ++i) {
         const auto a = point(i+1, 0, radius), b = point(i, 0, radius);
         const auto c = point(i, -.16f*side, radius), d = point(i+1, -.16f*side, radius);
-        triangle(rubber, a, b, c);
-        triangle(rubber, a, c, d);
+        const auto radial = [&](glm::vec3 p) -> SurfaceVertex {
+            return {p, glm::normalize(glm::vec3{0, p.y-radius, p.z-z})};
+        };
+        if (side > 0) {
+            addSmoothTriangle(rubber, radial(a), radial(b), radial(c));
+            addSmoothTriangle(rubber, radial(a), radial(c), radial(d));
+        } else {
+            addSmoothTriangle(rubber, radial(a), radial(c), radial(b));
+            addSmoothTriangle(rubber, radial(a), radial(d), radial(c));
+        }
         triangle(rubber, {x,radius,z}, b, a);
-        triangle(rubber, {x-.16f*side,radius,z}, d, c);
     }
     for (int i = 1; i < sides - 1; ++i)
         triangle(rim, point(0,.002f*side,.18f), point(i,.002f*side,.18f), point(i+1,.002f*side,.18f));
