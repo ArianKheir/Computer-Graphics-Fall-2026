@@ -38,6 +38,8 @@ struct StadiumRoof {
     Mesh trusses;
     Mesh roofRing;
     Mesh lampHousings;
+    Mesh floodlightMasts;
+    Mesh floodlightLenses;
     Mesh lampFaces;
     std::array<glm::vec3, 6> bannerFixtures;
     std::vector<RoofSupport> supports;
@@ -58,6 +60,7 @@ public:
 private:
     DisplayList fixtures_;
     DisplayList lampFaces_;
+    DisplayList floodlightLenses_;
     DisplayList banners_;
     DisplayList lettering_;
     DisplayList scoreboard_;

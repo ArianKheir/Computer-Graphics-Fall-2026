@@ -1,3 +1,4 @@
+#include "Lighting.h"
 #include "Materials.h"
 #include "Roof.h"
 
@@ -202,6 +203,40 @@ void addSteelMember(Mesh& mesh, glm::vec3 a, glm::vec3 b, float width) {
     }
 }
 
+void addFloodlightMasts(StadiumRoof& roof, const StadiumLayout& layout) {
+    const auto nearHead = pitchFloodlightPosition(layout);
+    for (float end : {-1.0f, 1.0f}) {
+        const glm::vec3 head{nearHead.x, nearHead.y, end * nearHead.z};
+        Mesh& mast = roof.floodlightMasts;
+        const glm::vec3 forward = glm::normalize(glm::vec3{layout.pitch.center.x, 0, layout.pitch.center.y} - head);
+        const auto right = glm::normalize(glm::cross(glm::vec3{0, 1, 0}, forward));
+        const auto up = glm::cross(forward, right);
+        const auto lightBar = head - forward * 0.28f;
+        const glm::vec3 anchor{0, layout.roofHeight - 0.65f, head.z + end * 3.1f};
+        const glm::vec3 crown{0, layout.roofHeight + 3.2f, anchor.z - end * 0.6f};
+        for (float side : {-1.0f, 1.0f}) {
+            const auto foot = anchor + side * right * 1.05f;
+            const auto top = crown + side * right * 0.48f;
+            const auto lower = lightBar + side * right * 1.27f;
+            addSteelMember(mast, foot, top, 0.15f);
+            addSteelMember(mast, top, lower, 0.125f);
+            addSteelMember(mast, foot, lower, 0.16f);
+            addSteelMember(mast, foot, crown - side * right * 0.48f, 0.085f);
+        }
+        addSteelMember(mast, crown - right * 0.48f, crown + right * 0.48f, 0.11f);
+        addSteelMember(mast, lightBar - right * 1.32f, lightBar + right * 1.32f, 0.13f);
+        for (float x : {-0.82f, 0.0f, 0.82f}) {
+            for (float y : {-0.29f, 0.29f}) {
+                const auto lens = head + right * x + up * y;
+                addSteelMember(mast, lens - forward * 0.52f, lens - forward * 0.015f, 0.35f);
+                const auto rim = [&](float u, float v) { return lens + right * u + up * v; };
+                addTriangle(roof.floodlightLenses, rim(-0.31f, 0.16f), rim(0, -0.30f),
+                            rim(0.31f, 0.16f));
+            }
+        }
+    }
+}
+
 void addRoofLamps(StadiumRoof& roof, glm::vec3 mount, glm::vec3 target) {
     const auto forward = glm::normalize(target - mount);
     const auto side = glm::normalize(glm::cross(glm::vec3{0,1,0}, forward));
@@ -369,6 +404,7 @@ StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx) 
             addRoofLamps(roof, ring, {layout.pitch.center.x, 0, layout.pitch.center.y});
         }
     }
+    addFloodlightMasts(roof, layout);
     roof.canopyHinge = {layout.mainEntrance.x, 4.8f, layout.mainEntrance.y - 0.4f};
     addBanner(roof, outer, glm::half_pi<float>(), "MIA SAN MIA");
     addBanner(roof, outer, 3.0f * glm::half_pi<float>(), "FC BAYERN");
@@ -393,6 +429,7 @@ void drawStadiumRoof(const StadiumRoof& roof) {
     drawMesh(roof.trusses, {0.50f, 0.54f, 0.59f});
     drawMesh(roof.roofRing, palette::steel);
     drawMesh(roof.lampHousings, {0.16f, 0.18f, 0.22f});
+    drawMesh(roof.floodlightMasts, {0.35f, 0.40f, 0.46f});
     for (const auto& support : roof.supports) {
         const auto top = support.columnTop;
         drawBox({top.x, top.y * 0.5f, top.z}, {0.22f, top.y, 0.22f}, palette::concrete);
@@ -418,6 +455,7 @@ void drawStadiumRoof(const StadiumRoof& roof) {
 
 void RoofSignLists::compile(const StadiumRoof& roof) {
     fixtures_.compile([&] { drawBannerFixtures(roof); });
+    floodlightLenses_.compile([&] { drawMesh(roof.floodlightLenses, {0.74f, 0.80f, 0.88f}); });
     lampFaces_.compile([&] { drawBannerLampFaces(roof); });
     banners_.compile([&] { drawMesh(roof.banners, bannerPaint); });
     lettering_.compile([&] { drawMesh(roof.lettering, letteringPaint); });
@@ -426,6 +464,10 @@ void RoofSignLists::compile(const StadiumRoof& roof) {
 
 void RoofSignLists::draw(const StadiumRoof& roof, float nightLight,
                         const StadiumCelebration& celebration) const {
+    {
+        const ScopedMaterial glow{emissive, glm::vec3{0.70f, 0.88f, 1.0f} * nightLight};
+        floodlightLenses_.draw([&] { drawMesh(roof.floodlightLenses, {0.74f, 0.80f, 0.88f}); });
+    }
     const float strength = celebration.strength();
     const float pulse = celebration.pulse();
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);

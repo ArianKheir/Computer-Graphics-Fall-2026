@@ -32,6 +32,10 @@ float stadiumNightStrength(float daylight) {
     return 1.0f - glm::smoothstep(0.04f, 0.26f, daylight);
 }
 
+glm::vec3 pitchFloodlightPosition(const StadiumLayout& layout) {
+    return {0.0f, layout.roofHeight - 3.0f, layout.innerSize.y * 0.45f};
+}
+
 glm::vec3 entranceLampPosition(const StadiumLayout& layout) {
     return {layout.monument.center.x - 6.0f, 6.2f, layout.monument.center.y + 3.2f};
 }
@@ -53,7 +57,7 @@ void applyStadiumLights(const StadiumLayout& layout, float night, const glm::mat
     const ScopedMatrix stadiumFrame;
     glTranslatef(layout.stadiumCenter.x, layout.stadiumCenter.y, layout.stadiumCenter.z);
     glRotatef(layout.stadiumYawDegrees, 0, 1, 0);
-    const glm::vec3 floodlight{0, layout.roofHeight - 3.0f, layout.innerSize.y * 0.45f};
+    const auto floodlight = pitchFloodlightPosition(layout);
     const auto field = pitchPointInStadium(layout, {0, 0, 0});
     const auto aim = field - floodlight + (spotlightStudy == 1 ? glm::vec3{16, 0, 0} : glm::vec3{0});
     const auto goalTint = glm::mix(glm::vec3{0.25f, 0.025f, 0.045f}, glm::vec3{0.22f}, pulse);
