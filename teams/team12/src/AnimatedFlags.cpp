@@ -29,7 +29,7 @@ void drawPole() {
     citylab::shapes::cylinder(.0415f,5.53f,8,false);
     glTranslatef(0,5.53f,0);
     glColor3f(.82f,.67f,.34f);
-    citylab::shapes::sphere(.09f,8,4);
+    citylab::shapes::sphere(.09f,6,2);
 }
 
 }  // namespace

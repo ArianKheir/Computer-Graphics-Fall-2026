@@ -335,7 +335,7 @@ void drawWindowMannequin(float x, glm::vec3 kit, glm::vec3 trim) {
     glTranslatef(x,1.94f,4.03f);
     glScalef(1,1.17f,.94f);
     glColor3f(.63f,.55f,.49f);
-    citylab::shapes::sphere(.135f,8,4);
+    citylab::shapes::sphere(.135f,6,3);
 }
 
 void drawShopEntry(GLuint signs) {
@@ -524,7 +524,7 @@ glm::vec2 parkingSpot(const Footprint& parking, int row, int stall) {
 }
 
 void drawWheel(float x, float z, float side) {
-    constexpr int sides = 8;
+    constexpr int sides = 6;
     constexpr float radius = .28f;
     Mesh rubber, rim;
     const auto point = [&](int i, float offset, float r) {

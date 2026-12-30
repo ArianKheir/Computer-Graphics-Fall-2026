@@ -184,22 +184,9 @@ void addSpectators(std::array<Mesh, 8>& spectators, RowSpan span, glm::vec2 radi
             const auto p = point + (horizontal*x+inward*depth)*scale;
             return glm::vec3{p.x, height + y * scale, p.y};
         };
-        auto& shirt = spectators[std::uniform_int_distribution<int>(0, 4)(random)];
-        auto& head = spectators[std::uniform_int_distribution<int>(5, 7)(random)];
-        const auto waist = vertex(0,.04f,.095f);
-        const auto shoulderL = vertex(-.24f,.43f,.095f), shoulderR = vertex(.24f,.43f,.095f);
-        const auto rear = vertex(0,.43f,-.17f);
-        addTriangle(shirt,waist,shoulderR,shoulderL);
-        addTriangle(shirt,waist,shoulderL,rear);
-        addTriangle(shirt,waist,rear,shoulderR);
-        const std::array<glm::vec3,3> base{vertex(-.11f,.42f,.077f),vertex(.11f,.42f,.077f),
-                                           vertex(0,.42f,-.15f)};
-        const auto up = glm::vec3{0,.22f*scale,0};
-        for (std::size_t i=0;i<base.size();++i) {
-            const auto next = (i+1)%base.size();
-            addQuad(head,base[i],base[next],base[next]+up,base[i]+up);
-        }
-        addTriangle(head,base[0]+up,base[1]+up,base[2]+up);
+        auto& batch = spectators[std::uniform_int_distribution<int>(0, 7)(random)];
+        addQuad(batch,vertex(-.18f,.04f,.16f),vertex(.18f,.04f,.16f),
+                vertex(.21f,.54f,.11f),vertex(-.21f,.54f,.11f));
     }
 }
 

@@ -78,27 +78,6 @@ void buildFootball(Mesh& whitePanels, Mesh& blackPanels) {
 
 namespace {
 
-void roundFootballPanels(Mesh& panels) {
-    Mesh curved;
-    curved.reserve(panels.size() * 4);
-    for (const auto& face : panels) {
-        const auto& [a, b, c] = face.vertices;
-        const float radius = glm::length(a.position);
-        const auto project = [=](glm::vec3 point) -> SurfaceVertex {
-            const auto normal = glm::normalize(point);
-            return {normal * radius, normal};
-        };
-        const auto ab = project(a.position + b.position);
-        const auto bc = project(b.position + c.position);
-        const auto ca = project(c.position + a.position);
-        addSmoothTriangle(curved, project(a.position), ab, ca);
-        addSmoothTriangle(curved, ab, project(b.position), bc);
-        addSmoothTriangle(curved, ca, bc, project(c.position));
-        addSmoothTriangle(curved, ab, bc, ca);
-    }
-    panels.swap(curved);
-}
-
 void drawMonument(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint stone) {
     const ScopedMatrix monument;
     glTranslatef(layout.monument.center.x,.12f,layout.monument.center.y);
@@ -145,7 +124,7 @@ void drawTree(const LandscapeTree& tree) {
     glTranslatef(tree.position.x,.10f,tree.position.y);
     glRotatef(tree.yaw,0,1,0);
 
-    constexpr int sides = 8;
+    constexpr int sides = 6;
     const float trunkRadius = tree.trunkDiameter*.5f;
     const float width = tree.crownWidth*.5f;
     const float height = tree.height - tree.crownBase;
@@ -160,13 +139,11 @@ void drawTree(const LandscapeTree& tree) {
         addSmoothTriangle(mesh,a,c,d);
     };
     for (int i=0; i<sides; ++i) {
-        section(trunk, trunkVertex(i,0,1.45f*trunkRadius), trunkVertex(i,.32f,trunkRadius),
-                trunkVertex(i+1,.32f,trunkRadius), trunkVertex(i+1,0,1.45f*trunkRadius));
-        section(trunk, trunkVertex(i,.32f,trunkRadius), trunkVertex(i,tree.crownBase+.45f,.64f*trunkRadius),
-                trunkVertex(i+1,tree.crownBase+.45f,.64f*trunkRadius), trunkVertex(i+1,.32f,trunkRadius));
+        section(trunk, trunkVertex(i,0,trunkRadius), trunkVertex(i,tree.crownBase+.45f,.64f*trunkRadius),
+                trunkVertex(i+1,tree.crownBase+.45f,.64f*trunkRadius), trunkVertex(i+1,0,trunkRadius));
     }
     constexpr std::array<glm::vec2,3> profile{{{.23f,.06f},{1.f,.32f},{.58f,.73f}}};
-    constexpr std::array<float,sides> lobes{{1.0f,.88f,.97f,.92f,1.02f,.88f,1.03f,.94f}};
+    constexpr std::array<float,sides> lobes{{1.0f,.88f,.97f,.92f,1.02f,.88f}};
     const auto crownVertex = [&](int i, std::size_t level) -> SurfaceVertex {
         const auto radial = ovalPoint({1,1}, (i%sides)*glm::two_pi<float>()/sides + level*.12f);
         const auto here = profile[level];
@@ -375,8 +352,6 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
     ctx.addCollider({monument.x - half.x, 0.0f, monument.y - half.y},
                     {monument.x + half.x, 3.0f, monument.y + half.y});
     buildFootball(grounds.whiteBallPanels, grounds.blackBallPanels);
-    roundFootballPanels(grounds.whiteBallPanels);
-    roundFootballPanels(grounds.blackBallPanels);
     return grounds;
 }
 

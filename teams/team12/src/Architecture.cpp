@@ -115,8 +115,6 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
         const glm::vec3 up{0.0f, hi - lo, 0.0f};
         addQuad(shell.walls, ob, oa, oa + up, ob + up);
         addQuad(shell.walls, ia, ib, ib + up, ia + up);
-        addQuad(shell.walls, oa + up, ia + up, ib + up, ob + up);
-        addQuad(shell.walls, ob, ib, ia, oa);
     }
 
     for (int section = 0; section < facadeBays; section += 2) {
