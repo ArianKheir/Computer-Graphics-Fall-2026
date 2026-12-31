@@ -29,9 +29,8 @@ struct StadiumRoof {
     GLuint membraneTexture = 0;
     Mesh scoreboard;
     Mesh scoreboardBezel;
-    Mesh jersey;
-    ScoreText jerseyNumber;
-    float screenBottom = 0;
+    Mesh scoreboardMounts;
+    glm::vec2 scoreboardPrint;
     std::vector<glm::vec3> roofCables;
     std::array<Mesh,3> scoreboardCrests;
     Mesh clockText;

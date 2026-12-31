@@ -31,7 +31,7 @@ The stadium frame parents three vertically translated deck frames. Each deck par
 
 The lower walking floor retains the two original tread groups and the independent stepped collision boxes. The street-facing stair reaches the 4.46 m landing. Aisle access on the other side remains at ground level. The two high decks cantilever above that envelope and have no public walking route. The lower tunnel retains its cut. The goal and runoff reservations still clip the stair and tread colliders.
 
-At roof level the four-faced scoreboard hangs below the opening on four cables. Its geometry and club names are static, with the match score, timer and goal text drawn per frame. The red radial ribs and inner rim replace the old roof truss set. Six hanging fixture bars share the existing floodlight placement and warm up with the night strength. The blue fascia reuses the pitch advertisement atlas. The six-sided tree crowns, parking bend receivers and triangular spray keep their existing placements and animations.
+The curved scoreboard sits on brackets at the east end of the bowl, at its original 8–17 m elevation. The brackets bring the panel forward of the taller seating. Its geometry and club names are static, with the match score, timer and goal text drawn per frame. The red radial ribs and inner rim replace the old roof truss set. Six hanging fixture bars share the existing floodlight placement and warm up with the night strength. The blue fascia reuses the pitch advertisement atlas. The six-sided tree crowns, parking bend receivers and triangular spray keep their existing placements and animations.
 
 ## Historical implementation checkpoints
 
