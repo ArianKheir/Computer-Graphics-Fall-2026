@@ -491,14 +491,38 @@ constexpr ParkedCar parkedCars[]{
     {1,4,0,{.45f,.48f,.53f}}, {1,5,3,{.82f,.55f,.13f}},
 };
 
-glm::vec2 parkingSpot(const Footprint& parking, int row, int stall) {
-    const float scale = parking.size.x / 20.0f;
-    return parking.center + glm::vec2{.6f+(stall-2.5f)*3.0f,row*6.0f}*scale;
+constexpr float carWheelRadius = .28f;
+constexpr int movingCarModel = 1;
+constexpr glm::vec3 movingCarPaint{.12f,.33f,.54f};
+
+template<class Point>
+void addCarLenses(Mesh& mesh, const CarModel& model, bool rear, const Point& point) {
+    const float w = model.width*.5f, l = model.length*.5f, y = .22f+model.hood;
+    for (float side : {-1.f,1.f}) {
+        const float a = (side < 0 ? -.92f : .45f)*w;
+        const float b = (side < 0 ? -.45f : .92f)*w;
+        if (rear) addQuad(mesh,point(b,y,-l+.053f),point(a,y,-l+.053f),
+                         point(a,y+.09f,-l+.075f),point(b,y+.09f,-l+.075f));
+        else addQuad(mesh,point(a,y,l-.073f),point(b,y,l-.073f),
+                     point(b,y+.09f,l-.100f),point(a,y+.09f,l-.100f));
+    }
+}
+
+glm::vec3 lensColor(bool rear) {
+    return rear ? glm::vec3{.66f,.04f,.06f} : glm::vec3{.9f,.87f,.76f};
+}
+
+void drawMovingLenses(bool rear) {
+    Mesh mesh;
+    addCarLenses(mesh,carModels[movingCarModel],rear,[](float x,float y,float z) {
+        return glm::vec3{x,y,z};
+    });
+    drawMesh(mesh,lensColor(rear));
 }
 
 void drawWheel(float x, float z, float side) {
     constexpr int sides = 6;
-    constexpr float radius = .28f;
+    constexpr float radius = carWheelRadius;
     Mesh rubber, rim;
     const auto point = [&](int i, float offset, float r) {
         const auto p = ovalPoint({r, r}, glm::two_pi<float>() * (i % sides) / sides);
@@ -532,7 +556,7 @@ void drawWheel(float x, float z, float side) {
     drawMesh(rim, {.60f,.64f,.69f});
 }
 
-void drawCar(int modelIndex, glm::vec3 paint) {
+void drawCar(int modelIndex, glm::vec3 paint, bool drawWheels = true) {
     const auto& model = carModels[modelIndex];
     const float w = model.width*.5f, l = model.length*.5f;
     Mesh body, cabin, glazing, bumper, mirrors, plates;
@@ -604,7 +628,8 @@ void drawCar(int modelIndex, glm::vec3 paint) {
             glEnd();
             glPopAttrib();
         }
-        for (float z : {-l*.61f,l*.61f}) drawWheel(x+.015f*side,z,side);
+        if (drawWheels)
+            for (float z : {-l*.61f,l*.61f}) drawWheel(x+.015f*side,z,side);
 
     }
     for (float side : {-1.0f,1.0f}) {
@@ -764,7 +789,7 @@ void drawParkingGround(const Footprint& parking, GLuint signs, GLuint asphalt) {
         for (int i = 0; i <= 6; ++i) mark(-8.4f+3*i,6.0f*row,.105f,5.1f);
         mark(.6f,8.52f*row,18.0f,.11f);
         for (int i = 0; i < 6; ++i) {
-            const auto location = parkingSpot(parking,row,i);
+            const auto location = parkingStallCenter(parking,row,i);
             const ScopedMatrix number;
             glTranslatef(location.x,.147f,parking.center.y+row*3.86f*scale);
             glRotatef(row > 0 ? 180.0f : 0.0f,0,1,0);
@@ -812,7 +837,7 @@ void drawParking(const Footprint& parking, GLuint signs) {
     const auto local = [&](float x, float z) { return parking.center + glm::vec2{x, z} * scale; };
     for (const auto& car : parkedCars) {
         const ScopedMatrix parked;
-        const auto p = parkingSpot(parking,car.row,car.stall);
+        const auto p = parkingStallCenter(parking,car.row,car.stall);
         glTranslatef(p.x,.143f,p.y);
         glRotatef(car.row > 0 ? 0.0f : 180.0f,0,1,0);
         glScalef(scale,scale,scale);
@@ -823,7 +848,7 @@ void drawParking(const Footprint& parking, GLuint signs) {
     for (int row : {-1,1}) {
         for (int stall = 0; stall < 6; ++stall) {
             if (row < 0 && stall == 0) continue;
-            const auto p = parkingSpot(parking,row,stall) + glm::vec2{0,row*2.35f*scale};
+            const auto p = parkingStallCenter(parking,row,stall) + glm::vec2{0,row*2.35f*scale};
             drawPaving({p,{1.50f*scale,.24f*scale}},.198f,metal);
             const ScopedMatrix stop;
             glTranslatef(p.x,.162f,p.y-row*.12f*scale);
@@ -896,13 +921,60 @@ void drawOperationsCenter(const Footprint& operations, const StadiumTextures& te
 
 }  // namespace
 
+MovingCarShadow movingCarShadow(const ParkingCarPose& pose) {
+    const auto model = carModels[movingCarModel];
+    const glm::vec2 right{pose.forward.y,-pose.forward.x};
+    const auto x = right*(model.width*.5f*pose.scale);
+    const auto z = pose.forward*(model.length*.5f*pose.scale);
+    return {{{pose.center-x-z,pose.center+x-z,pose.center+x+z,pose.center-x+z}},
+            movingCarGround+(.35f+model.hood+model.cabinHeight)*pose.scale};
+}
+
+void MovingParkingCar::init() {
+    body_.compile([] { drawCar(movingCarModel,movingCarPaint,false); });
+    for (std::size_t i = 0; i < wheels_.size(); ++i)
+        wheels_[i].compile([i] { drawWheel(0,0,i == 0 ? -1.f : 1.f); });
+    for (const bool rear : {false,true})
+        lenses_[rear].compile([rear] { drawMovingLenses(rear); });
+}
+
+void MovingParkingCar::draw(const ParkingCarPose& pose, float night) const {
+    const ScopedMatrix car;
+    glTranslatef(pose.center.x,movingCarGround,pose.center.y);
+    glRotatef(glm::degrees(std::atan2(pose.forward.x,pose.forward.y)),0,1,0);
+    glScalef(pose.scale,pose.scale,pose.scale);
+    const auto model = carModels[movingCarModel];
+    const float w = model.width*.5f, l = model.length*.5f;
+    drawUnderbodyShade(.0015f/pose.scale,{model.width*.91f,model.length*.91f});
+    body_.draw([] { drawCar(movingCarModel,movingCarPaint,false); });
+
+    const float roll = glm::degrees(std::remainder(pose.wheelDistance/(carWheelRadius*pose.scale),
+                                                glm::two_pi<float>()));
+    for (std::size_t i = 0; i < wheels_.size(); ++i) {
+        const float side = i == 0 ? -1.f : 1.f;
+        for (float z : {-l*.61f,l*.61f}) {
+            const ScopedMatrix wheel;
+            glTranslatef((w+.015f)*side,carWheelRadius,z);
+            glRotatef(roll,1,0,0);
+            glTranslatef(0,-carWheelRadius,0);
+            wheels_[i].draw([side] { drawWheel(0,0,side); });
+        }
+    }
+
+    for (const bool rear : {false,true}) {
+        const float intensity = rear && (pose.speed < .2f || pose.reversing) ? .8f : .5f;
+        const ScopedMaterial glow{emissive,lensColor(rear)*(night*intensity)};
+        lenses_[rear].draw([rear] { drawMovingLenses(rear); });
+    }
+}
+
 std::array<Footprint, 9> parkedCarFootprints(const StadiumLayout& layout) {
     std::array<Footprint, std::size(parkedCars)> footprints{};
     const float scale = layout.parking.size.x / 20.0f;
     for (std::size_t i = 0; i < footprints.size(); ++i) {
         const auto& car = parkedCars[i];
         const auto& model = carModels[car.model];
-        footprints[i] = {parkingSpot(layout.parking,car.row,car.stall),
+        footprints[i] = {parkingStallCenter(layout.parking,car.row,car.stall),
                          glm::vec2{model.width,model.length}*scale};
     }
     return footprints;
@@ -941,7 +1013,7 @@ StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& 
     addBoxCollider(ctx,{0,0,0},parkingScale,{{8.5f,1.1f,47.5f},{.15f,2.2f,.15f},graphite});
     addBoxCollider(ctx,{0,0,0},parkingScale,{{69.25f,1.1f,-16.f},{.15f,2.2f,.15f},graphite});
     for (const auto& car : parkedCars) {
-        const auto spot = parkingSpot(layout.parking,car.row,car.stall);
+        const auto spot = parkingStallCenter(layout.parking,car.row,car.stall);
         const auto model = carModels[car.model];
         const float w = model.width*.51f*parkingScale, l = model.length*.5f*parkingScale;
         ctx.addCollider({spot.x-w,0,spot.y-l}, {spot.x+w,1.7f*parkingScale,spot.y+l});
@@ -982,9 +1054,10 @@ StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& 
             makeEntranceCanopy(layout.entrancePortal.size)};
 }
 
-void drawFacilitiesGround(const StadiumLayout& layout, const StadiumFacilities& facilities, GLuint asphalt) {
+void drawFacilitiesGround(const StadiumLayout& layout, const StadiumFacilities& facilities, GLuint asphalt, GLuint concrete) {
     drawParkingGround(layout.parking, facilities.wayfinding, asphalt);
     drawAccessRoad(facilities.wayfinding, layout.outerSize.x / 112.0f, asphalt);
+    drawTiledGround(layout.serviceLane,.122f,palette::concrete,concrete,3.f);
 }
 
 void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facilities,
@@ -1059,28 +1132,18 @@ void drawFacilityGlass(const StadiumLayout& layout, glm::vec3 camera) {
 
 void drawParkingLenses(const Footprint& parking, bool rear, bool active) {
     const float scale = parking.size.x / 20.0f;
-    const auto color = rear ? glm::vec3{.66f,.04f,.06f} : glm::vec3{.9f,.87f,.76f};
     Mesh lenses;
     for (std::size_t i = 0; i < std::size(parkedCars); ++i) {
         if ((i == 1 || i == 7) != active) continue;
         const auto& car = parkedCars[i];
-        const auto center = parkingSpot(parking, car.row, car.stall);
+        const auto center = parkingStallCenter(parking, car.row, car.stall);
         const auto model = carModels[car.model];
-        const float w = model.width*.5f, l = model.length*.5f;
-        const float y = .22f + model.hood;
         const float yaw = car.row > 0 ? 1.f : -1.f;
-        const auto point = [&](float x, float height, float z) {
+        addCarLenses(lenses,model,rear,[&](float x,float height,float z) {
             return glm::vec3{center.x+x*scale*yaw,.143f+height*scale,center.y+z*scale*yaw};
-        };
-        for (float side : {-1.0f,1.0f}) {
-            const float a = side < 0 ? -.92f : .45f, b = side < 0 ? -.45f : .92f;
-            if (rear) addQuad(lenses,point(b*w,y,-l+.053f),point(a*w,y,-l+.053f),
-                             point(a*w,y+.09f,-l+.075f),point(b*w,y+.09f,-l+.075f));
-            else addQuad(lenses,point(a*w,y,l-.073f),point(b*w,y,l-.073f),
-                         point(b*w,y+.09f,l-.100f),point(a*w,y+.09f,l-.100f));
-        }
+        });
     }
-    drawMesh(lenses,color);
+    drawMesh(lenses,lensColor(rear));
 }
 
 void drawFacilityLights(const StadiumLayout& layout, float night) {

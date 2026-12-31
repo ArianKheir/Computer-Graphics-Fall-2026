@@ -74,11 +74,11 @@ The interior decor revision brings the scene to **97,676** checker-counted verti
 
 ## Phase 2 architecture
 
-The Phase 1 checklist above records the earlier implementation. Phase 2 adds an Operations Center, a paved public route from the plaza spine and a dedicated cart lane behind the original parking stalls. The two fixed off-center pivots are the entrance canopy and Operations Center service door. The pitch's negative-X goal retains its static net, while the positive-X rear panel is drawn after the cached pitch so it can react to an impact.
+The Phase 1 checklist above records the earlier implementation. Phase 2 added an Operations Center, a paved public route from the plaza spine and a cart lane behind the parking stalls. The current hatchback runs on the marked parking road, and the former cart lane is a concrete apron. The two fixed off-center pivots are the entrance canopy and Operations Center service door. The pitch's negative-X goal retains its static net, while the positive-X rear panel is drawn after the cached pitch so it can react to an impact.
 
 | Frame | Phase 2 reservation on SP-1 + SP-2 | Source |
 | --- | --- | --- |
-| Plot | Operations Center centered at (59, −41.7), 12 × 8 m. Service lane at (59, −34), 19 × 3.2 m. | [Layout](src/StadiumLayout.cpp), [Facilities](src/Facilities.cpp) |
+| Plot | Operations Center centered at (59, −41.7), 12 × 8 m. Service apron at (59, −34), 19 × 3.2 m. | [Layout](src/StadiumLayout.cpp), [Facilities](src/Facilities.cpp) |
 | Plot | Turnstile at (−7.7, 40.5), outside the main gate. Fountain at (27, 44), radius 2.45 m. | [Animated facilities](src/AnimatedFacilities.cpp), [Particles](src/Particles.cpp) |
 | Plot | Inner flag poles at (±11.8, 43.6) and outer poles at (±16.6, 46). Each flies away from the gate. | [Animated flags](src/AnimatedFlags.cpp) |
 | Stadium | Crane base at (10, 0.012, 24.75) inside the south pitch apron. Spidercam travels at y = 12. | [Crane](src/BroadcastCamera.cpp), [Spidercam](src/Spidercam.cpp) |

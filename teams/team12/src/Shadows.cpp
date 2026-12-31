@@ -240,7 +240,7 @@ std::vector<Polygon> clipToPaving(const std::vector<Polygon>& shadows,
 }  // namespace
 
 void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& grounds, const citylab::Frame& frame,
-                        glm::vec3 cartPosition, const std::array<std::array<glm::vec3,2>,2>& barriers,
+                        const ParkingCarPose& car, const std::array<glm::vec3,2>& entryArm,
                         glm::vec3 craneHead, float night, bool hasStencil) {
     const float scale = layout.outerSize.x / 112.0f;
     const auto pavement = pavingReceivers(layout, grounds, true);
@@ -299,11 +299,13 @@ void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& groun
             box({p,{.57f,.8f}},8.5f);
         }
         box(layout.entrancePortal,9.35f,8.42f);
-        box({{cartPosition.x, cartPosition.z}, {3.15f*scale, 1.45f*scale}}, cartPosition.y + 1.55f*scale);
+        const auto vehicle = movingCarShadow(car);
+        addProxy(shadows,Polygon(vehicle.perimeter.begin(),vehicle.perimeter.end()),
+                 vehicle.height,movingCarGround,matrix,layout,light);
         box(layout.entranceBillboard,5.32f*scale,1.9f*scale);
-        for (const auto& arm : barriers) {
+        {
             Polygon projected;
-            for (const auto point : arm) for (float x : {-.075f,.075f})
+            for (const auto point : entryArm) for (float x : {-.075f,.075f})
                 for (float z : {-.075f,.075f})
                     projected.push_back(project(matrix,point+glm::vec3{x,.06f,z}));
             addSilhouette(shadows, std::move(projected), layout, light);

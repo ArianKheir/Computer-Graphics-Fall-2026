@@ -137,12 +137,12 @@ public:
         setShowingNormals(showNormals_);
         pavementList_.draw([&] { drawPavement(); });
         if (showShadows_) {
-            drawStadiumShadows(layout_, grounds_, ctx.frame(), animatedFacilities_.cartPosition(layout_),
-                               animatedFacilities_.barrierSegments(layout_), glm::vec3(crane_.lensFrame()[3]),
+            drawStadiumShadows(layout_, grounds_, ctx.frame(), animatedFacilities_.parkingCar(),
+                               animatedFacilities_.entryArm(layout_), glm::vec3(crane_.lensFrame()[3]),
                                nightLight, hasStencil_);
         }
         groundsList_.draw([&] { drawGrounds(); });
-        animatedFacilities_.draw(layout_, nightLight, ctx.frame().time);
+        animatedFacilities_.draw(layout_, nightLight);
         flags_.draw();
         fountain_.draw();
         drawFacilityLights(layout_, nightLight);
@@ -180,8 +180,7 @@ private:
 
     void drawPavement() const {
         drawLandscapeGround(layout_, grounds_, textures_.paving, textures_.lawn, textures_.concrete);
-        drawFacilitiesGround(layout_, facilities_, textures_.asphalt);
-        animatedFacilities_.drawGround(layout_, textures_.asphalt);
+        drawFacilitiesGround(layout_, facilities_, textures_.asphalt, textures_.concrete);
     }
 
     void drawGrounds() const {

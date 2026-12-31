@@ -307,19 +307,73 @@ int main() try {
     walk(ctx,{{43,-23},{43,-37},{54.9f,-37},{54.9f,-39}});
     walk(ctx,{{43,-23},{18.5f,-23}});
     for (float z : {44.285f,46.715f}) walk(ctx,{{-3,z},{-11.7f,z}});
-    for (int fps : {24,60,144}) {
-        for (int i=0; i<=32*fps; ++i) {
-            const auto gate = team12::sampleEntryGate(double(i)/fps);
-            const double t = double(i%(16*fps))/fps;
-            require(gate.green == (t>=9.5 && t<14.5),"entry signal");
-            require(gate.degrees>=0 && gate.degrees<=90,"entry arm range");
-            if (t<=8) require(gate.degrees==0,"closed duration");
-            if (gate.green) require(gate.degrees==90,"open duration");
-            const double progress = std::clamp(t<14.5 ? (t-8)/1.5 : (16-t)/1.5,0.,1.);
-            const double expected = 90*progress*progress*(3-2*progress);
-            require(std::abs(gate.degrees-expected)<.001,"entry easing or repeat");
+    team12::ParkingTrip parking;
+    parking.init(layout);
+    const auto parkedCars = team12::parkedCarFootprints(layout);
+    const auto initialCar = parking.sample(0).car;
+    const auto finalCar = parking.sample(parking.duration()).car;
+    require(glm::length(initialCar.center-finalCar.center) < .001f,"parking loop position");
+    require(glm::dot(initialCar.forward,finalCar.forward) > .999f,"parking loop heading");
+    bool waitedAtReader = false, backedOut = false, parked = false, crossedArm = false;
+    bool seenGreen = false, closedAfterPassing = false;
+    const float axleRadius = .28f;
+    const auto stall = layout.parking.center+glm::vec2{2.1f,6.f};
+    auto previousCar = initialCar;
+    for (int i = 0; i <= int(parking.duration()*144)+1; ++i) {
+        const auto trip = parking.sample(double(i)/144);
+        const auto& car = trip.car;
+        const auto shadow = team12::movingCarShadow(car);
+        const glm::vec2 right{car.forward.y,-car.forward.x};
+        const auto overlaps = [&](team12::Footprint obstacle) {
+            for (const auto axis : {car.forward,right,glm::vec2{1,0},glm::vec2{0,1}}) {
+                float extent = 0.f;
+                for (const auto p : shadow.perimeter)
+                    extent = std::max(extent,std::abs(glm::dot(p-car.center,axis)));
+                const float other = glm::dot(glm::abs(axis),obstacle.size*.5f);
+                if (std::abs(glm::dot(obstacle.center-car.center,axis)) >= extent+other)
+                    return false;
+            }
+            return true;
+        };
+        for (const auto& obstacle : parkedCars)
+            require(!overlaps(obstacle),"parking car clips a parked vehicle");
+        require(!overlaps({{74.f,-4.25f},{.46f,1.25f}}),"parking car clips the reader");
+        require(!overlaps({{77.47f,-7.f},{.48f,.54f}}),"parking car clips the gate cabinet");
+        for (const auto point : shadow.perimeter) {
+            require(point.x >= 10.f && point.x < 77.f && point.y < 46.1f,"parking car clears plot gate and outer curb");
         }
+        // The beam and its housing occupy the entry lane only.
+        if (overlaps({{75.78f,-6.633f},{3.32f,.11f}})) {
+            require(trip.gate.green && trip.gate.degrees >= 89.99f,"parking car crosses an open arm");
+            crossedArm = true;
+        }
+        waitedAtReader |= !trip.gate.green && glm::length(car.center-glm::vec2{75.5f,-2.95f}) < .02f && car.speed == 0.f;
+        parked |= glm::length(car.center-stall) < .02f && car.speed == 0.f;
+        backedOut |= car.reversing && car.speed > .5f;
+        seenGreen |= trip.gate.green;
+        closedAfterPassing |= seenGreen && trip.gate.degrees == 0.f;
+        require(glm::dot(previousCar.forward,car.forward) > .998f,"parking car heading jumps");
+        const float signedTravel = car.wheelDistance-previousCar.wheelDistance;
+        const float displacement = glm::length(car.center-previousCar.center);
+        require(std::abs(std::abs(signedTravel)-displacement) < .003f,"wheel travel differs from arc length");
+        if (car.reversing && car.speed > .05f)
+            require(signedTravel/axleRadius <= 0.f,"wheel rotates forward while reversing");
+        previousCar = car;
     }
+    require(waitedAtReader && parked && backedOut && crossedArm && closedAfterPassing,"missing parking phase");
+    TestContext dispatchContext;
+    team12::AnimatedFacilities dispatch;
+    dispatch.init(dispatchContext,layout);
+    dispatchContext.now.time = 150;
+    dispatchContext.now.dt = .2f;
+    dispatch.update(dispatchContext.now,false,false,false);
+    require(glm::length(dispatch.parkingCar().center-initialCar.center) < .001f,"idle car uses an absolute clock");
+    dispatch.update(dispatchContext.now,false,false,true);
+    require(dispatch.parkingCar().speed > .1f && dispatch.parkingCar().wheelDistance > 0.f,"manual dispatch");
+    dispatch.reset();
+    require(glm::length(dispatch.parkingCar().center-initialCar.center) < .001f
+            && dispatch.parkingCar().wheelDistance == 0.f,"vehicle reset");
+    std::cout << "Parking car waits, clears the raised arm, parks, reverses and loops\n";
     walk(ctx,{{3.5f,51},{3.5f,49},{4.8f,45.8f},{8,44.5f},{67,44.5f},{73,42},
               {75.5f,36},{75.5f,-16},{73,-22},{67,-24.5f},{50,-24.5f}});
     walk(ctx,{{50,-21.5f},{67,-21.5f},{71,-20},{72.5f,-16},{72.5f,36},{71,40},
