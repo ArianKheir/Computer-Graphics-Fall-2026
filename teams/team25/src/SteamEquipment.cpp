@@ -36,6 +36,7 @@ constexpr float kInletZ = -4.55f;  // relative to the generator
 constexpr float kGeneratorBodyZ = 3.0f;
 constexpr vec3 kTowerFootprint{6.5f, 0.5f, 6.5f};
 constexpr vec3 kGeneratorFootprint{6.0f, 0.5f, 12.8f};
+constexpr vec3 kStorageFootprint{17.0f, 0.3f, 8.4f};
 constexpr vec3 kCabinetPosition{-5.2f, 0.0f, 1.5f};
 constexpr vec3 kCabinetFootprint{2.2f, 2.15f, 1.0f};
 
@@ -47,6 +48,7 @@ struct YardLayout {
     vec3 origin;
     vec3 tower{0.0f, kDeckHeight, -9.0f};
     vec3 generator{0.0f, kDeckHeight, 9.0f};
+    vec3 storage{0.0f, 0.0f, -29.6f};
 };
 
 void box(vec3 center, vec3 size, vec3 color) {
@@ -57,7 +59,7 @@ void box(vec3 center, vec3 size, vec3 color) {
     glPopMatrix();
 }
 
-void pipe(vec3 from, vec3 to, float radius, vec3 color, int slices = 12) {
+void pipe(vec3 from, vec3 to, float radius, vec3 color, int slices = 12, bool capped = true) {
     const vec3 direction = to - from;
     const float length = glm::length(direction);
     const vec3 axis = glm::cross(vec3(0.0f, 1.0f, 0.0f), direction);
@@ -70,7 +72,7 @@ void pipe(vec3 from, vec3 to, float radius, vec3 color, int slices = 12) {
     } else if (direction.y < 0.0f) {
         glRotatef(180.0f, 1.0f, 0.0f, 0.0f);
     }
-    shapes::cylinder(radius, length, slices);
+    shapes::cylinder(radius, length, slices, capped);
     glPopMatrix();
 }
 
@@ -175,7 +177,7 @@ void drawAbsorber() {
     for (int tube = -7; tube <= 7; ++tube) {
         const float angle = tube * 0.114f;
         const float x = 2.0f * std::sin(angle), z = 2.0f * std::cos(angle);
-        pipe({x, -1.02f, z}, {x, 1.02f, z}, 0.094f, kDark, 8);
+        pipe({x, -1.02f, z}, {x, 1.02f, z}, 0.094f, kDark, 8, false);
     }
     for (float y : {-1.02f, 1.02f})
         pipe({0, y - 0.09f, 0}, {0, y + 0.09f, 0}, 2.10f, kOrange, kSlices);
@@ -222,13 +224,13 @@ void drawTurbine(bool normals) {
 }
 
 void drawGeneratorBody() {
-    pipe({0.0f, 0.0f, -1.65f}, {0.0f, 0.0f, 1.65f}, 1.07f, kBlue, 24);
+    pipe({0.0f, 0.0f, -1.65f}, {0.0f, 0.0f, 1.65f}, 1.07f, kBlue, 16);
     for (int fin = -4; fin <= 4; ++fin) {
         const float z = fin * 0.34f;
-        pipe({0.0f, 0.0f, z - 0.06f}, {0.0f, 0.0f, z + 0.06f}, 1.22f, kBlue, 24);
+        pipe({0.0f, 0.0f, z - 0.06f}, {0.0f, 0.0f, z + 0.06f}, 1.22f, kBlue, 16);
     }
-    pipe({0.0f, 0.0f, 1.50f}, {0.0f, 0.0f, 1.80f}, 1.17f, kSilver, 24);
-    pipe({0.0f, 0.0f, 1.78f}, {0.0f, 0.0f, 1.816f}, 0.83f, kDark, 24);
+    pipe({0.0f, 0.0f, 1.50f}, {0.0f, 0.0f, 1.80f}, 1.17f, kSilver, 16);
+    pipe({0.0f, 0.0f, 1.78f}, {0.0f, 0.0f, 1.816f}, 0.83f, kDark, 16);
     for (int bar = -3; bar <= 3; ++bar) {
         const float x = bar * 0.20f;
         const float height = 2.0f * std::sqrt(0.80f * 0.80f - x * x);
@@ -292,11 +294,11 @@ void drawTurbineGenerator(bool normals) {
     const float terminalZ = 3.55f;
     constexpr float riserX = -2.45f;
     constexpr float conduitY = 0.57f;
-    pipe({-0.48f, terminalY, terminalZ}, {riserX, terminalY, terminalZ}, 0.085f, kOrange);
-    pipe({riserX, terminalY, terminalZ}, {riserX, conduitY, terminalZ}, 0.085f, kOrange);
-    pipe({riserX, conduitY, terminalZ}, {riserX, conduitY, kCabinetPosition.z}, 0.085f, kOrange);
+    pipe({-0.48f, terminalY, terminalZ}, {riserX, terminalY, terminalZ}, 0.085f, kOrange, 8);
+    pipe({riserX, terminalY, terminalZ}, {riserX, conduitY, terminalZ}, 0.085f, kOrange, 8);
+    pipe({riserX, conduitY, terminalZ}, {riserX, conduitY, kCabinetPosition.z}, 0.085f, kOrange, 8);
     pipe({riserX, conduitY, kCabinetPosition.z},
-         {kCabinetPosition.x + 1.07f, conduitY, kCabinetPosition.z}, 0.085f, kOrange);
+         {kCabinetPosition.x + 1.07f, conduitY, kCabinetPosition.z}, 0.085f, kOrange, 8);
 }
 
 void drawSteamLine(const YardLayout& yard) {
@@ -314,7 +316,7 @@ void drawSteamLine(const YardLayout& yard) {
     constexpr float radius = 0.25f;
     surface::Material metal(surface::kPolished);
     for (std::size_t i = 0; i + 1 < route.size(); ++i)
-        pipe(route[i], route[i + 1], radius, kSilver);
+        pipe(route[i], route[i + 1], radius, kSilver, 12, false);
     for (std::size_t i = 1; i + 1 < route.size(); ++i) {
         const vec3 elbow = route[i];
         glPushMatrix();
@@ -332,6 +334,32 @@ void drawSteamLine(const YardLayout& yard) {
     }
 }
 
+// Hot (orange) and cold (blue) tanks keep the tower's heat for the night.
+void drawThermalStorage(const YardLayout& yard) {
+    glPushMatrix();
+    glTranslatef(yard.storage.x, yard.storage.y, yard.storage.z);
+    box({0.0f, kStorageFootprint.y * 0.5f, 0.0f}, kStorageFootprint, kConcrete);
+    surface::Material paint(surface::kPaint);
+    const float towerZ = yard.tower.z - yard.storage.z;
+    constexpr float pipeY = 5.42f;  // clears the cart that passes below
+    for (float side : {-1.0f, 1.0f}) {
+        const vec3 accent = side < 0.0f ? kOrange : kBlue;
+        const float tankX = side * 4.4f, pipeX = side * 0.55f;
+        pipe({tankX, 0.3f, 0.0f}, {tankX, 6.6f, 0.0f}, 3.4f, kSilver, 24, false);
+        pipe({tankX, 5.9f, 0.0f}, {tankX, 6.3f, 0.0f}, 3.46f, accent, 24);
+        glPushMatrix();
+        glTranslatef(tankX, 6.6f, 0.0f);
+        glColor3fv(glm::value_ptr(kSteel));
+        shapes::cone(3.46f, 0.9f, 24);
+        glPopMatrix();
+        // Down inside the tower, across to the storage pad, then into the tank.
+        pipe({pipeX, kPlatformY, towerZ}, {pipeX, pipeY - 0.2f, towerZ}, 0.2f, accent, 8);
+        pipe({pipeX, pipeY, towerZ}, {pipeX, pipeY, 0.2f}, 0.2f, accent, 8);
+        pipe({pipeX, pipeY, 0.0f}, {side * 1.4f, pipeY, 0.0f}, 0.2f, accent, 8);
+    }
+    glPopMatrix();
+}
+
 void addFootprint(Context& ctx, const YardLayout& yard, vec3 origin, vec3 size, float height,
                   float frontExtra = 0.0f) {
     ctx.addCollider(yard.world(origin + vec3(-size.x * 0.5f, 0.0f, -size.z * 0.5f)),
@@ -341,8 +369,7 @@ void addFootprint(Context& ctx, const YardLayout& yard, vec3 origin, vec3 size, 
 }  // namespace
 
 void drawReceiverShell(const PlotInfo& plot, bool normals, bool flat) {
-    const YardLayout yard(plot);
-    const auto center = yard.world(yard.tower + vec3(0, kReceiverY, 0));
+    const auto center = receiverPosition(plot);
     glPushMatrix();
     glTranslatef(center.x, center.y, center.z);
     glScalef(kYardScale, kYardScale, kYardScale);
@@ -358,10 +385,15 @@ void draw(const PlotInfo& plot, bool normals) {
     const float length = yard.generator.z - yard.tower.z + 14.0f;
     const float center = (yard.generator.z + yard.tower.z) * 0.5f;
     box({yard.tower.x, kDeckHeight * 0.5f, center}, {kDeckWidth, kDeckHeight, length}, kConcrete);
+    // A finer top, so that the cart and cabinet lamps show on the deck.
+    surface::Mesh top(normals);
+    surface::grid(top, {-kDeckWidth * 0.5f, kDeckHeight + 0.012f, center + length * 0.5f}, {kDeckWidth, 0.0f, 0.0f},
+                  {0.0f, 0.0f, -length}, vec2(1.0f), 2.8f);
+    top.drawNormals(0.45f);
 
     for (int segment = -4; segment <= 4; ++segment) {
         const float z = center + segment * (length / 10.0f);
-        box({kDeckWidth * 0.5f - 0.45f, kDeckHeight + 0.006f, z},
+        box({kDeckWidth * 0.5f - 0.45f, kDeckHeight + 0.024f, z},
             {0.12f, 0.012f, 2.1f}, kYellow);
     }
 
@@ -374,6 +406,7 @@ void draw(const PlotInfo& plot, bool normals) {
     drawTurbineGenerator(normals);
     glPopMatrix();
     drawSteamLine(yard);
+    drawThermalStorage(yard);
     glPopMatrix();
 }
 
@@ -402,6 +435,11 @@ void drawRotors(const PlotInfo& plot, float angleDegrees) {
     glPopMatrix();
 }
 
+glm::vec3 receiverPosition(const PlotInfo& plot) {
+    const YardLayout yard(plot);
+    return yard.world(yard.tower + vec3(0.0f, kReceiverY, 0.0f));
+}
+
 glm::vec3 switchgearPosition(const PlotInfo& plot) {
     const YardLayout yard(plot);
     return yard.world(yard.generator + kCabinetPosition);
@@ -412,6 +450,7 @@ void addColliders(Context& ctx) {
     addFootprint(ctx, yard, yard.tower, kTowerFootprint, 3.0f);
     addFootprint(ctx, yard, yard.generator, kGeneratorFootprint, 3.7f);
     addFootprint(ctx, yard, yard.generator + kCabinetPosition, kCabinetFootprint, 2.15f, 0.55f);
+    addFootprint(ctx, yard, yard.storage, kStorageFootprint, 7.5f);
     const float pipeX = yard.tower.x + kPipeOffset;
     const float end = yard.generator.z + kInletZ;
     ctx.addCollider(yard.world({pipeX - 0.29f, yard.tower.y, yard.tower.z - 0.29f}),
