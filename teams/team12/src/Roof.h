@@ -29,7 +29,7 @@ struct StadiumRoof {
     GLuint membraneTexture = 0;
     Mesh scoreboard;
     Mesh scoreboardBezel;
-    Mesh scoreboardMounts;
+    glm::vec3 scoreboardOffset;
     glm::vec2 scoreboardPrint;
     std::vector<glm::vec3> roofCables;
     std::array<Mesh,3> scoreboardCrests;

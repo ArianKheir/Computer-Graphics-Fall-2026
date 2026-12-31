@@ -124,30 +124,33 @@ void addWallStrip(Mesh& mesh, glm::vec2 radii, float a, float b, float low, floa
     addQuad(mesh,{p.x,low,p.y},{q.x,low,q.y},{q.x,high,q.y},{p.x,high,p.y});
 }
 
-void addScoreboard(StadiumRoof& roof, glm::vec2 outer) {
-    // Put the East screen in front of the new seating skin at its original elevation.
-    const auto panel = outer - glm::vec2{6.05f};
-    const auto screen = panel - glm::vec2{0.16f};
+constexpr float scoreboardScale = .34f;
+constexpr float scoreboardBottom = 8.f;
+constexpr float scoreboardTop = 17.f;
+
+void placeScoreboard(const StadiumRoof& roof) {
+    glTranslatef(roof.scoreboardOffset.x,roof.scoreboardOffset.y,roof.scoreboardOffset.z);
+    glScalef(scoreboardScale,scoreboardScale,scoreboardScale);
+}
+
+void addScoreboard(StadiumRoof& roof, const StadiumLayout& layout, glm::vec2 opening) {
+    const auto panel = layout.outerSize*.5f-glm::vec2{6.05f};
+    const auto screen = panel-glm::vec2{.16f};
+    const auto origin = glm::vec3{opening.x-.35f,layout.roofHeight-5.f,0};
+    roof.scoreboardOffset = origin - scoreboardScale*glm::vec3{panel.x,scoreboardBottom,0};
     for (float angle : {-.36f,.36f}) {
-        const auto front = ovalPoint(panel,angle);
-        const auto back = ovalPoint(outer-glm::vec2{.92f},angle);
-        for (float height : {9.25f,16.0f}) {
-            const glm::vec3 a{front.x,height,front.y};
-            const glm::vec3 b{back.x,height,back.y};
-            const glm::vec3 up{0,.23f,0};
-            const auto across = glm::normalize(glm::cross(glm::vec3{0,1,0},b-a))*.15f;
-            addQuad(roof.scoreboardMounts,a-across,b-across,b-across+up,a-across+up);
-            addQuad(roof.scoreboardMounts,b+across,a+across,a+across+up,b+across+up);
-            addQuad(roof.scoreboardMounts,a-across+up,b-across+up,b+across+up,a+across+up);
-            addQuad(roof.scoreboardMounts,a+across,b+across,b-across,a-across);
-        }
+        const auto top = ovalPoint(panel,angle);
+        const auto mount = roof.scoreboardOffset + scoreboardScale*glm::vec3{top.x,scoreboardTop,top.y};
+        const auto anchor = aperturePoint(opening+glm::vec2{.18f},std::atan2(mount.z,mount.x));
+        roof.roofCables.push_back(mount);
+        roof.roofCables.push_back({anchor.x,layout.roofHeight-.84f,anchor.y});
     }
     constexpr int segments = 16;
     constexpr float halfAngle = 0.46f;
     for (int i = 0; i < segments; ++i) {
         const float a = -halfAngle + 2.0f * halfAngle * i / segments;
         const float b = a + 2.0f * halfAngle / segments;
-        addWallStrip(roof.scoreboard, panel, a, b, 8.0f, 17.0f);
+        addWallStrip(roof.scoreboard,panel,a,b,scoreboardBottom,scoreboardTop);
         addWallStrip(roof.clockText, screen, a, b, 8.45f, 8.59f);
         addWallStrip(roof.clockText, screen, a, b, 16.41f, 16.55f);
         addWallStrip(roof.goalStrip, panel - glm::vec2{.10f}, a, b, 8.67f, 10.37f);
@@ -222,7 +225,8 @@ void buildRigging(StadiumRoof& roof,const StadiumLayout& layout,glm::vec2 openin
 }
 
 void drawScoreboard(const StadiumRoof& roof) {
-    drawMesh(roof.scoreboardMounts,palette::steel);
+    const ScopedMatrix screen;
+    placeScoreboard(roof);
     drawMesh(roof.scoreboard, {0.025f, 0.035f, 0.052f});
     {
         const ScopedMaterial finish{semiGloss};
@@ -274,6 +278,8 @@ void updateScoreClock(StadiumRoof& roof, int seconds) {
 
 void drawScoreboardContent(const StadiumRoof& roof, const ScoreText& score, const ScoreText& announcement, bool active) {
     if (showingNormals()) return;
+    const ScopedMatrix screen;
+    placeScoreboard(roof);
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
     drawScoreText(roof.scoreFont,score,{.94f,.97f,1.0f});
@@ -343,7 +349,7 @@ StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx, 
     }
     buildRigging(roof,layout,opening);
     roof.canopyHinge = {layout.mainEntrance.x,4.8f,layout.mainEntrance.y-.4f};
-    addScoreboard(roof,outer);
+    addScoreboard(roof,layout,opening);
     return roof;
 }
 
