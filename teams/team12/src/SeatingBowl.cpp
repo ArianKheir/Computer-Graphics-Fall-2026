@@ -166,7 +166,8 @@ void buildGrandstandSector(GrandstandTier& tier, const StadiumLayout& layout, in
     const auto radii = [&](float offset) { return inner+glm::vec2{offset}; };
     const auto center = ovalPoint(radii((profile.front+profile.back)*.5f),(sector+.5f)*quarter);
     const glm::vec3 origin{center.x,0,center.y};
-    auto& stand = tier.sectors.emplace_back(GrandstandSector{origin,{},{},{},{}});
+    auto& stand = tier.sectors.emplace_back();
+    stand.origin = origin;
     tier.base = profile.base;
     const auto pointOnStrip = [&](float angle,float offset,float y) {
         const auto p = ovalPoint(radii(offset),angle);
@@ -179,6 +180,22 @@ void buildGrandstandSector(GrandstandTier& tier, const StadiumLayout& layout, in
         for (std::size_t level = 0; level < stand.strips.size(); ++level) {
             auto& mesh = stand.strips[level];
             const int segments = stripSegments(span,inner,level != 0);
+            if (tierIndex == 0) {
+                auto& concrete = stand.frontRisers[level];
+                const auto edge = [&](float angle,float y) { return pointOnStrip(angle,profile.front,y); };
+                const float ground = -tier.base;
+                for (int i = 0; i < segments; ++i) {
+                    const float a = segmentAngle(span,i,segments);
+                    const float b = segmentAngle(span,i+1,segments);
+                    addQuad(concrete,edge(a,ground),edge(b,ground),edge(b,0.f),edge(a,0.f));
+                }
+                // Return the base under the first pan at each aisle or tunnel opening.
+                const float back = profile.front+panDepth*depth;
+                addQuad(concrete,edge(span.start,ground),edge(span.start,0.f),
+                        pointOnStrip(span.start,back,0.f),pointOnStrip(span.start,back,ground));
+                addQuad(concrete,edge(span.end,0.f),edge(span.end,ground),
+                        pointOnStrip(span.end,back,ground),pointOnStrip(span.end,back,0.f));
+            }
             for (int i = 0; i < segments; ++i) {
                 const float a = segmentAngle(span,i,segments);
                 const float b = segmentAngle(span,i+1,segments);
@@ -238,6 +255,10 @@ void drawGrandstand(const SeatingBowl& bowl, bool coarse) {
         for (const auto& stand : tier.sectors) {
             const ScopedMatrix sector;
             glTranslatef(stand.origin.x,0,stand.origin.z);
+            if (!stand.frontRisers[coarse].empty()) {
+                const ScopedMaterial concrete{matte};
+                drawMesh(stand.frontRisers[coarse],palette::concrete);
+            }
             drawTexturedMesh(stand.strips[coarse],palette::facadeRed,bowl.seatAtlas);
             drawMesh(stand.soffit,{.092f,.105f,.134f});
             drawMesh(stand.fascia,{.024f,.18f,.59f});
@@ -408,7 +429,9 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, 
     buildStairs(bowl, layout, ctx);
     [[maybe_unused]] std::size_t vertices = 3*(bowl.stairs.size()+bowl.rails.size());
     for (const auto& tier : bowl.grandstand)
-        for (const auto& sector : tier.sectors) vertices += 3 * (sector.strips[0].size()+sector.fascia.size()+sector.soffit.size()+sector.fasciaWords.size());
+        for (const auto& sector : tier.sectors)
+            vertices += 3 * (sector.strips[0].size()+sector.frontRisers[0].size()+sector.fascia.size()
+                             +sector.soffit.size()+sector.fasciaWords.size());
     for (const auto& mesh : bowl.spectators.front()) vertices += 3 * mesh.size();
     assert(vertices <= vertexBudget::seating);
     return bowl;

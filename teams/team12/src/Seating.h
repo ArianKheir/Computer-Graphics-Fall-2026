@@ -19,6 +19,7 @@ RowSpans seatingSpans(const StadiumLayout& layout, int sector, glm::vec2 radii, 
 struct GrandstandSector {
     glm::vec3 origin;
     std::array<Mesh,2> strips;
+    std::array<Mesh,2> frontRisers;
     Mesh fascia;
     Mesh soffit;
     Mesh fasciaWords;

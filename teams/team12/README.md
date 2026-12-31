@@ -444,10 +444,11 @@ The dugout seats reuse the cushion texture, the supporter panels reuse the neutr
 | Restored east scoreboard | 71,667 | 2.37 ms |
 | Smaller scoreboard suspended from the roof rim | 71,575 | 2.37 ms |
 | Eight low-poly seat rows per tier | 85,165 | 2.55 ms |
+| Concrete base below the lower seat strips | 85,507 | 2.38 ms |
 
 The full-day sweep sampled 74,279 vertices at 05:06 across four animation states, leaving 25,721 below the limit. In that build the fine bowl accounted for 8,922 vertices with the crowd and the coarse bowl for 8,568. With the smaller scoreboard suspended from the roof, the full-day regression peaked at 73,903 vertices. The outside-bowl count used by the seating assertion is 64,981. F3 showed 2.07 ms at 15:30 and 2.69 ms at 20:30 in the fixed comparison view. Those snapshots and the checker mean measure CPU draw time on the local Intel Iris Xe setup.
 
-With eight low-poly rows per tier, the full-day sweep peaked at 87,493 vertices and left 12,507 vertices below the limit. The final bowl costs 22,512 vertices in fine mode or 16,848 in coarse mode, including the crowd. **O** switches between the two and **F8** restores fine.
+The eight-row build peaked at 87,493 vertices before the concrete base was added. The grounded lower deck peaks at 87,835 vertices, leaving 12,165 below the limit. **O** switches between the two and **F8** restores fine.
 
 The 1,024 × 512 atlas wraps across the flat seat pans and slanted backrests. It still carries the aisle steps, vomitory doors and FC / BAYERN / MÜNCHEN lettering. The crowd uses 736 single-quad spectators. The street-facing stairs retain a 4.46 m landing and climbed a measured maximum riser of 0.29 m. The two higher seating decks sit above the walkable lower bowl. Two cables hang the smaller east scoreboard from the inner roof rim above the highest seat band. The curved display keeps its live clock, score and goal messages. Six hanging fixture bars replace the floodlight masts while the four OpenGL light positions stay fixed to their existing mounts and animation paths.
 
