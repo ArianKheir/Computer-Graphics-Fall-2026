@@ -1,4 +1,6 @@
 #include "SteamEquipment.h"
+#include "Receiver.h"
+#include "Surface.h"
 
 #include <array>
 #include <cmath>
@@ -51,8 +53,7 @@ void box(vec3 center, vec3 size, vec3 color) {
     glColor3fv(glm::value_ptr(color));
     glPushMatrix();
     glTranslatef(center.x, center.y, center.z);
-    glScalef(size.x, size.y, size.z);
-    shapes::box(1.0f, 1.0f, 1.0f);
+    shapes::box(size.x, size.y, size.z);
     glPopMatrix();
 }
 
@@ -75,30 +76,23 @@ void pipe(vec3 from, vec3 to, float radius, vec3 color, int slices = 12) {
 
 // Extrude a convex, counterclockwise XY outline into a closed solid along Z.
 template <std::size_t N>
-void drawHousing(const std::array<vec2, N>& outline, float depth) {
+void drawHousing(const std::array<vec2, N>& outline, float depth, bool normals) {
+    surface::Mesh mesh(normals, vec3(kYardScale));
     const float half = depth * 0.5f;
     glBegin(GL_QUADS);
     for (std::size_t i = 0; i < N; ++i) {
-        const vec2 a = outline[i];
-        const vec2 b = outline[(i + 1) % N];
-        const vec2 edge = glm::normalize(b - a);
-        glNormal3f(edge.y, -edge.x, 0.0f);
-        glVertex3f(a.x, a.y, -half);
-        glVertex3f(b.x, b.y, -half);
-        glVertex3f(b.x, b.y, half);
-        glVertex3f(a.x, a.y, half);
+        const vec2 a = outline[i], b = outline[(i + 1) % N];
+        mesh.quad({a, -half}, {b, -half}, {b, half}, {a, half});
     }
     glEnd();
-
     glBegin(GL_TRIANGLE_FAN);
-    glNormal3f(0.0f, 0.0f, 1.0f);
-    for (const vec2 point : outline) glVertex3f(point.x, point.y, half);
+    for (auto p : outline) mesh.vertex({p, half}, {0, 0, 1});
     glEnd();
     glBegin(GL_TRIANGLE_FAN);
-    glNormal3f(0.0f, 0.0f, -1.0f);
     for (auto it = outline.rbegin(); it != outline.rend(); ++it)
-        glVertex3f(it->x, it->y, -half);
+        mesh.vertex({*it, -half}, {0, 0, -1});
     glEnd();
+    mesh.drawNormals(0.28f);
 }
 
 void drawTowerBay(bool reverseBrace) {
@@ -143,23 +137,48 @@ void drawPlatform() {
     }
 }
 
-void drawReceiver() {
-    // Twelve outline edges form a faceted casing around the exposed receiver face.
-    constexpr std::array<vec2, 12> outline{{
-        {-1.35f, -1.65f}, {1.35f, -1.65f}, {1.75f, -1.42f}, {1.95f, -0.95f},
-        {1.95f, 0.75f}, {1.75f, 1.28f}, {1.35f, 1.65f}, {-1.35f, 1.65f},
-        {-1.75f, 1.28f}, {-1.95f, 0.75f}, {-1.95f, -0.95f}, {-1.75f, -1.42f},
-    }};
+void drawReceiver(bool normals, bool flat) {
+    const auto shell = receiverMesh();
+    surface::Material metal(surface::kPolished);
+    surface::Mesh mesh(normals, vec3(kYardScale));
     glColor3fv(glm::value_ptr(kSilver));
-    drawHousing(outline, 2.6f);
-    box({0.0f, 0.0f, 1.34f}, {2.95f, 2.45f, 0.13f}, kDark);
-    for (int tube = -7; tube <= 7; ++tube) {
-        const float x = tube * 0.185f;
-        pipe({x, -1.10f, 1.48f}, {x, 1.10f, 1.48f}, 0.062f, kSteel, 8);
+    const auto triangle = [&](const Sample& a, const Sample& b, const Sample& c) {
+        const auto face = glm::normalize(glm::cross(b.position - a.position, c.position - a.position));
+        mesh.vertex(a.position, flat ? face : a.normal);
+        mesh.vertex(b.position, flat ? face : b.normal);
+        mesh.vertex(c.position, flat ? face : c.normal);
+    };
+    glBegin(GL_TRIANGLES);
+    for (int i = 0; i < kSlices; ++i) {
+        const auto& a = shell[i];
+        const auto& b = shell[(i + 1) % kSlices];
+        for (std::size_t j = 1; j < a.size(); ++j) {
+            triangle(a[j - 1], b[j - 1], b[j]);
+            triangle(a[j - 1], b[j], a[j]);
+        }
+        // The caps meet the shell at sharp rims.
+        for (int side : {-1, 1}) {
+            const auto j = side < 0 ? 0u : a.size() - 1;
+            const vec3 n(0, side, 0);
+            mesh.vertex({0, a[j].position.y, 0}, n);
+            mesh.vertex((side < 0 ? b : a)[j].position, n);
+            mesh.vertex((side < 0 ? a : b)[j].position, n);
+        }
     }
-    for (float y : {-1.10f, 1.10f})
-        pipe({-1.39f, y, 1.48f}, {1.39f, y, 1.48f}, 0.095f, kOrange);
-    box({0.0f, 1.65f, 1.20f}, {3.25f, 0.22f, 0.55f}, kOrange);
+    glEnd();
+    mesh.drawNormals(0.18f);
+}
+
+void drawAbsorber() {
+    // Follow the front arc of the tank with an exposed bank of heat tubes.
+    surface::Material paint(surface::kPaint);
+    for (int tube = -7; tube <= 7; ++tube) {
+        const float angle = tube * 0.114f;
+        const float x = 2.0f * std::sin(angle), z = 2.0f * std::cos(angle);
+        pipe({x, -1.02f, z}, {x, 1.02f, z}, 0.094f, kDark, 8);
+    }
+    for (float y : {-1.02f, 1.02f})
+        pipe({0, y - 0.09f, 0}, {0, y + 0.09f, 0}, 2.10f, kOrange, kSlices);
 }
 
 void drawSteamTower() {
@@ -184,17 +203,18 @@ void drawSteamTower() {
 
     glPushMatrix();
     glTranslatef(0.0f, kReceiverY, 0.0f);
-    drawReceiver();
+    drawAbsorber();
     glPopMatrix();
 }
 
-void drawTurbine() {
+void drawTurbine(bool normals) {
+    surface::Material paint(surface::kPaint);
     glColor3fv(glm::value_ptr(kBlue));
     constexpr std::array<vec2, 8> outline{{
         {-1.15f, -1.05f}, {1.15f, -1.05f}, {1.55f, -0.60f}, {1.55f, 0.60f},
         {1.02f, 1.18f}, {-1.02f, 1.18f}, {-1.55f, 0.60f}, {-1.55f, -0.60f},
     }};
-    drawHousing(outline, 3.4f);
+    drawHousing(outline, 3.4f, normals);
     for (float z : {-1.72f, 1.72f})
         pipe({0.0f, 0.0f, z - 0.14f}, {0.0f, 0.0f, z + 0.14f}, 1.24f, kSilver, 24);
     pipe({1.24f, 0.0f, -0.72f}, {2.45f, 0.0f, -0.72f}, 0.32f, kSteel);
@@ -244,7 +264,7 @@ void drawSwitchgear() {
     }
 }
 
-void drawTurbineGenerator() {
+void drawTurbineGenerator(bool normals) {
     box({0.0f, kGeneratorFootprint.y * 0.5f, 0.0f}, kGeneratorFootprint, kConcrete);
     box({0.0f, 0.66f, 0.0f}, {4.55f, 0.32f, 11.7f}, kDark);
     for (float z : {-4.9f, -2.9f, 1.7f, 4.3f})
@@ -252,7 +272,7 @@ void drawTurbineGenerator() {
 
     glPushMatrix();
     glTranslatef(0.0f, kInletY, kInletZ + 0.72f);
-    drawTurbine();
+    drawTurbine(normals);
     glPopMatrix();
     pipe({0.0f, kInletY, -2.3f}, {0.0f, kInletY, 1.42f}, 0.40f, kSilver);
     pipe({0.0f, kInletY, -1.80f}, {0.0f, kInletY, 0.95f}, 0.64f, kYellow);
@@ -292,6 +312,7 @@ void drawSteamLine(const YardLayout& yard) {
         {yard.generator.x + 2.38f, bottom, end},
     }};
     constexpr float radius = 0.25f;
+    surface::Material metal(surface::kPolished);
     for (std::size_t i = 0; i + 1 < route.size(); ++i)
         pipe(route[i], route[i + 1], radius, kSilver);
     for (std::size_t i = 1; i + 1 < route.size(); ++i) {
@@ -302,6 +323,7 @@ void drawSteamLine(const YardLayout& yard) {
         shapes::sphere(radius, 10, 5);
         glPopMatrix();
     }
+    surface::Material matte(surface::kMatte);
     for (int support = 1; support <= 3; ++support) {
         const float z = glm::mix(yard.tower.z, end, support * 0.25f);
         box({x, yard.tower.y + 0.10f, z}, {0.82f, 0.20f, 0.82f}, kConcrete);
@@ -318,7 +340,17 @@ void addFootprint(Context& ctx, const YardLayout& yard, vec3 origin, vec3 size, 
 
 }  // namespace
 
-void draw(const PlotInfo& plot) {
+void drawReceiverShell(const PlotInfo& plot, bool normals, bool flat) {
+    const YardLayout yard(plot);
+    const auto center = yard.world(yard.tower + vec3(0, kReceiverY, 0));
+    glPushMatrix();
+    glTranslatef(center.x, center.y, center.z);
+    glScalef(kYardScale, kYardScale, kYardScale);
+    drawReceiver(normals, flat);
+    glPopMatrix();
+}
+
+void draw(const PlotInfo& plot, bool normals) {
     const YardLayout yard(plot);
     glPushMatrix();
     glTranslatef(yard.origin.x, yard.origin.y, yard.origin.z);
@@ -339,7 +371,7 @@ void draw(const PlotInfo& plot) {
     glPopMatrix();
     glPushMatrix();
     glTranslatef(yard.generator.x, yard.generator.y, yard.generator.z);
-    drawTurbineGenerator();
+    drawTurbineGenerator(normals);
     glPopMatrix();
     drawSteamLine(yard);
     glPopMatrix();
@@ -384,6 +416,7 @@ void addColliders(Context& ctx) {
     const float end = yard.generator.z + kInletZ;
     ctx.addCollider(yard.world({pipeX - 0.29f, yard.tower.y, yard.tower.z - 0.29f}),
                     yard.world({pipeX + 0.29f, yard.tower.y + kReceiverY, yard.tower.z + 0.29f}));
+    surface::Material matte(surface::kMatte);
     for (int support = 1; support <= 3; ++support) {
         const float z = glm::mix(yard.tower.z, end, support * 0.25f);
         addFootprint(ctx, yard, {pipeX, yard.tower.y, z}, {0.82f, 0.20f, 0.82f}, kInletY);

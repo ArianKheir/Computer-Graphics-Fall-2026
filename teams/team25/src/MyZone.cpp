@@ -9,6 +9,7 @@
 #include "BatteryStorage.h"
 #include "CoolingSpray.h"
 #include "SteamEquipment.h"
+#include "Surface.h"
 
 namespace team25 {
 namespace {
@@ -112,9 +113,8 @@ void move(glm::vec3 p) {
 void box(Color c, glm::vec3 center, glm::vec3 size) {
     glPushMatrix();
     move(center);
-    glScalef(size.x, size.y, size.z);
     color(c);
-    shapes::box(1.0f, 1.0f, 1.0f);
+    shapes::box(size.x, size.y, size.z);
     glPopMatrix();
 }
 
@@ -137,7 +137,7 @@ void path(Color c, float x1, float z1, float x2, float z2, float width) {
 }
 
 // Closed eight-sided panel shell: eight rim faces, top and bottom.
-void panelShell() {
+void panelShell(surface::Mesh& mesh) {
     constexpr std::array<glm::vec2, 8> outline{{
         {-kSquareEdge, -kPanelHalfDepth}, {kSquareEdge, -kPanelHalfDepth},
         {2.2f, -1.3f}, {2.2f, 1.3f},
@@ -145,66 +145,51 @@ void panelShell() {
         {-2.2f, 1.3f}, {-2.2f, -1.3f},
     }};
     color(kInk);
-    glNormal3f(0.0f, 1.0f, 0.0f);
     glBegin(GL_TRIANGLE_FAN);
-    for (auto corner = outline.rbegin(); corner != outline.rend(); ++corner) {
-        glVertex3f(corner->x, kPanelThickness, corner->y);
-    }
+    for (auto it = outline.rbegin(); it != outline.rend(); ++it)
+        mesh.vertex({it->x, kPanelThickness, it->y}, {0, 1, 0});
     glEnd();
-
     glBegin(GL_TRIANGLE_FAN);
-    for (const auto& corner : outline) {
-        glVertex3f(corner.x, 0.0f, corner.y);
-    }
+    for (auto p : outline) mesh.vertex({p.x, 0, p.y}, {0, -1, 0});
     glEnd();
 
     color(kSteel);
     glBegin(GL_QUADS);
     for (std::size_t i = 0; i < outline.size(); ++i) {
-        const auto a = outline[i];
-        const auto b = outline[(i + 1) % outline.size()];
-        glVertex3f(a.x, 0.0f, a.y);
-        glVertex3f(a.x, kPanelThickness, a.y);
-        glVertex3f(b.x, kPanelThickness, b.y);
-        glVertex3f(b.x, 0.0f, b.y);
+        const auto a = outline[i], b = outline[(i + 1) % outline.size()];
+        mesh.quad({a.x, 0, a.y}, {a.x, kPanelThickness, a.y},
+                  {b.x, kPanelThickness, b.y}, {b.x, 0, b.y});
     }
     glEnd();
 }
 
 // Closed tapered roof slab, rising toward the street-facing edge.
-void pitchedRoof(float width, float depth, float rise) {
-    const float x = width / 2.0f;
-    const float z = depth / 2.0f;
-    constexpr float backHeight = 0.20f;
-    const float frontHeight = backHeight + rise;
+void pitchedRoof(float width, float depth, float rise, bool normals, glm::vec3 scale) {
+    surface::Mesh mesh(normals, scale);
+    const float x = width / 2.0f, z = depth / 2.0f;
+    const glm::vec3 a{-x, 0, -z}, b{x, 0, -z}, c{x, 0, z}, d{-x, 0, z};
+    const glm::vec3 back{0, 0.20f, 0}, front{0, 0.20f + rise, 0};
+    surface::Material paint(surface::kPaint);
     color(kRoof);
-    glNormal3f(0.0f, 1.0f, 0.0f);
     glBegin(GL_QUADS);
-    // Top and bottom.
-    glVertex3f(-x, backHeight, -z); glVertex3f(-x, frontHeight, z);
-    glVertex3f(x, frontHeight, z); glVertex3f(x, backHeight, -z);
-    glVertex3f(-x, 0.0f, -z); glVertex3f(x, 0.0f, -z);
-    glVertex3f(x, 0.0f, z); glVertex3f(-x, 0.0f, z);
-    // Back and front.
-    glVertex3f(-x, 0.0f, -z); glVertex3f(-x, backHeight, -z);
-    glVertex3f(x, backHeight, -z); glVertex3f(x, 0.0f, -z);
-    glVertex3f(-x, 0.0f, z); glVertex3f(x, 0.0f, z);
-    glVertex3f(x, frontHeight, z); glVertex3f(-x, frontHeight, z);
-    // Left and right.
-    glVertex3f(-x, 0.0f, -z); glVertex3f(-x, 0.0f, z);
-    glVertex3f(-x, frontHeight, z); glVertex3f(-x, backHeight, -z);
-    glVertex3f(x, 0.0f, -z); glVertex3f(x, backHeight, -z);
-    glVertex3f(x, frontHeight, z); glVertex3f(x, 0.0f, z);
+    mesh.quad(a + back, d + front, c + front, b + back);
+    mesh.quad(a, b, c, d);
+    mesh.quad(a, a + back, b + back, b);
+    mesh.quad(d, c, c + front, d + front);
+    mesh.quad(a, d, d + front, a + back);
+    mesh.quad(b, b + back, c + front, c);
     glEnd();
+    mesh.drawNormals(0.55f);
 }
 
-void solarModule() {
-    panelShell();
+void solarModule(bool normals, glm::vec3 scale) {
+    glScalef(scale.x, scale.y, scale.z);
+    surface::Mesh mesh(normals, scale);
+    panelShell(mesh);
     constexpr float gap = 0.045f;
     constexpr float cellWidth = 0.64f;
     constexpr float cellDepth = 0.64f;
     constexpr float height = kPanelThickness + 0.005f;
-    glNormal3f(0.0f, 1.0f, 0.0f);
     glBegin(GL_QUADS);
     for (int row = 0; row < kPanelRows; ++row) {
         for (int column = 0; column < kPanelColumns; ++column) {
@@ -215,13 +200,11 @@ void solarModule() {
             const float z0 = z - cellDepth / 2.0f;
             const float z1 = z + cellDepth / 2.0f;
             color((row + column) % 3 == 0 ? kPanelLight : kPanelBlue);
-            glVertex3f(x0, height, z0);
-            glVertex3f(x0, height, z1);
-            glVertex3f(x1, height, z1);
-            glVertex3f(x1, height, z0);
+            mesh.quad({x0, height, z0}, {x0, height, z1}, {x1, height, z1}, {x1, height, z0});
         }
     }
     glEnd();
+    mesh.drawNormals(0.23f);
     ground(kGlass, 0.0f, 0.0f, 3.97f, 0.014f, kPanelThickness + 0.009f);
 }
 
@@ -268,13 +251,13 @@ void tree(float x, float z, float scale) {
         move(crown);
         glScalef(1.16f, 0.55f, 0.88f);
         color(crown.x < 0.0f ? kGrassLight : kPlanting);
-        shapes::sphere(0.93f, 7, 4);
+        shapes::sphere(0.93f, 6, 4);
         glPopMatrix();
     }
     glPopMatrix();
 }
 
-void dashLine(float x1, float z1, float x2, float z2) {
+void dashLine(surface::Mesh& mesh, float x1, float z1, float x2, float z2) {
     const float length = std::hypot(x2 - x1, z2 - z1);
     const int count = static_cast<int>(std::ceil(length / 1.7f));
     for (int i = 0; i < count; ++i) {
@@ -284,24 +267,32 @@ void dashLine(float x1, float z1, float x2, float z2) {
         const float za = glm::mix(z1, z2, a);
         const float xb = glm::mix(x1, x2, b);
         const float zb = glm::mix(z1, z2, b);
-        ground(kIvory, (xa + xb) / 2.0f, (za + zb) / 2.0f,
-               std::abs(xb - xa) + 0.10f, std::abs(zb - za) + 0.10f, 0.048f);
+        constexpr float y = 0.048f;
+        const float left = xa - 0.05f, right = xb + 0.05f;
+        const float back = za - 0.05f, front = zb + 0.05f;
+        mesh.quad({left, y, back}, {left, y, front}, {right, y, front}, {right, y, back});
     }
 }
 
-void reserve(float x, float z, float width, float depth) {
+void reserve(bool normals, float x, float z, float width, float depth) {
     ground(kReserve, x, z, width, depth, 0.020f);
     const float left = x - width / 2.0f;
     const float right = x + width / 2.0f;
     const float back = z - depth / 2.0f;
     const float front = z + depth / 2.0f;
-    dashLine(left, back, right, back);
-    dashLine(left, front, right, front);
-    dashLine(left, back, left, front);
-    dashLine(right, back, right, front);
+    // Batch the coplanar markings instead of transforming each dash separately.
+    surface::Mesh mesh(normals);
+    color(kIvory);
+    glBegin(GL_QUADS);
+    dashLine(mesh, left, back, right, back);
+    dashLine(mesh, left, front, right, front);
+    dashLine(mesh, left, back, left, front);
+    dashLine(mesh, right, back, right, front);
+    glEnd();
+    mesh.drawNormals(0.12f);
 }
 
-void drawGrounds(const Site& site) {
+void drawGrounds(const Site& site, bool normals) {
     const float w = site.halfWidth;
     const float d = site.halfDepth;
     ground(kGround, 0.0f, 0.0f, 2.0f * w, 2.0f * d, 0.004f);
@@ -312,8 +303,8 @@ void drawGrounds(const Site& site) {
             ground(kDarkPaving, fieldX, site.panel(side, 0, row).z, 0.59f * w, 4.0f, 0.026f);
         }
         ground(kPlanting, side * 0.969f * w, 0.0f, 0.043f * w, 1.94f * d, 0.018f);
-        reserve(side * 0.572f * w, -0.715f * d, 0.72f * w, 0.29f * d);
-        reserve(side * 0.855f * w, 0.537f * d, 0.225f * w, 0.30f * d);
+        reserve(normals, side * 0.572f * w, -0.715f * d, 0.72f * w, 0.29f * d);
+        reserve(normals, side * 0.855f * w, 0.537f * d, 0.225f * w, 0.30f * d);
 
         const float loopX = side * 0.72f * w;
         path(kPaving, loopX, 0.23f * d, loopX, 0.80f * d, 2.8f);
@@ -328,7 +319,7 @@ void drawGrounds(const Site& site) {
         tree(side * 0.35f * w, -0.92f * d, 0.87f);
     }
 
-    reserve(0.0f, -0.755f * d, 0.32f * w, 0.21f * d);
+    reserve(normals, 0.0f, -0.755f * d, 0.32f * w, 0.21f * d);
     ground(kGravel, 0.0f, site.canopy.z, 15.0f, 7.0f, 0.019f);
     ground(kDarkPaving, site.control.x, site.control.z, 21.0f, 16.8f, 0.022f);
     ground(kDarkPaving, site.workshop.x, site.workshop.z, 21.0f, 16.8f, 0.022f);
@@ -384,10 +375,11 @@ void drawControlBuilding(glm::vec3 position) {
     glPopMatrix();
 }
 
-void drawInverterHall(glm::vec3 position) {
+void drawInverterHall(glm::vec3 position, bool normals) {
     glPushMatrix();
     move(position);
-    glScalef(0.56f, 0.86f, 0.73f);
+    constexpr glm::vec3 scale{0.56f, 0.86f, 0.73f};
+    glScalef(scale.x, scale.y, scale.z);
     box(kSteel, {0.0f, 0.16f, 0.0f}, {19.6f, 0.32f, 13.1f});
     box(kIvory, {0.0f, 2.54f, 0.0f}, {17.5f, 4.8f, 11.4f});
     box(kTeal, {0.0f, 4.47f, 5.78f}, {17.7f, 0.45f, 0.27f});
@@ -399,7 +391,7 @@ void drawInverterHall(glm::vec3 position) {
     }
     glPushMatrix();
     move({0.0f, 4.93f, 0.0f});
-    pitchedRoof(18.9f, 12.55f, 1.26f);
+    pitchedRoof(18.9f, 12.55f, 1.26f, normals, scale);
     glPopMatrix();
     glPopMatrix();
 }
@@ -407,7 +399,8 @@ void drawInverterHall(glm::vec3 position) {
 void drawInverterLouvers(glm::vec3 position, float angleDegrees) {
     glPushMatrix();
     move(position);
-    glScalef(0.56f, 0.86f, 0.73f);
+    constexpr glm::vec3 scale{0.56f, 0.86f, 0.73f};
+    glScalef(scale.x, scale.y, scale.z);
     for (float side : {-1.0f, 1.0f}) {
         for (int slat = 0; slat < 7; ++slat) {
             glPushMatrix();
@@ -433,7 +426,7 @@ void drawWorkshopDoor(glm::vec3 workshop, float angleDegrees) {
     glPopMatrix();
 }
 
-void drawWorkshop(glm::vec3 position) {
+void drawWorkshop(glm::vec3 position, bool normals) {
     glPushMatrix();
     move(position);
     box(kSteel, {0.0f, 0.15f, 0.0f}, {20.1f, 0.30f, 14.5f});
@@ -454,7 +447,7 @@ void drawWorkshop(glm::vec3 position) {
     }
     glPushMatrix();
     move({0.0f, 4.66f, 0.0f});
-    pitchedRoof(20.15f, 14.0f, 1.52f);
+    pitchedRoof(20.15f, 14.0f, 1.52f, normals, glm::vec3(1.0f));
     glPopMatrix();
     glPopMatrix();
 }
@@ -465,46 +458,88 @@ void tiltPanel() {
     glTranslatef(0.0f, 0.0f, -kPanelHalfDepth);  // T(-p)
 }
 
-void drawPanelRack(glm::vec3 origin, float yaw, float widthScale) {
+void drawPanelRack(glm::vec3 origin, float yaw, float widthScale, bool normals, bool detailed) {
     glPushMatrix();
     move(origin);
     glRotatef(yaw, 0.0f, 1.0f, 0.0f);
-    for (int side : {-1, 1}) {
-        const float x = side * 1.56f;
-        box(kSteel, {x, -1.43f, 0.0f}, {0.40f, 0.24f, 2.32f});
-        box(kInk, {x, -0.55f, 1.02f}, {0.16f, 1.83f, 0.17f});
-        box(kInk, {x, -0.02f, -0.82f}, {0.16f, 2.68f, 0.17f});
+    if (detailed) {
+        for (int side : {-1, 1}) {
+            const float x = side * 1.56f;
+            box(kSteel, {x, -1.43f, 0.0f}, {0.40f, 0.24f, 2.32f});
+            box(kInk, {x, -0.55f, 1.02f}, {0.16f, 1.83f, 0.17f});
+            box(kInk, {x, -0.02f, -0.82f}, {0.16f, 2.68f, 0.17f});
+        }
+    } else {
+        for (float x : {-1.56f, 1.56f})
+            box(kInk, {x, -0.38f, 0.0f}, {0.18f, 2.34f, 0.28f});
     }
     tiltPanel();
-    for (float z : {-1.18f, 0.95f}) {
-        box(kSteel, {0.0f, -0.082f, z}, {3.62f, 0.17f, 0.24f});
+    if (detailed) {
+        for (float z : {-1.18f, 0.95f})
+            box(kSteel, {0.0f, -0.082f, z}, {3.62f, 0.17f, 0.24f});
     }
-    glScalef(widthScale, 1.0f, 1.0f);
-    solarModule();
+    solarModule(normals, {widthScale, 1.0f, 1.0f});
     glPopMatrix();
 }
 
-void drawSolarField(const Site& site) {
-    for (int bank : {-1, 1}) {
-        for (int row = 0; row < kRackRows; ++row) {
+void drawSolarField(const Site& site, int bank, bool normals, bool detailed) {
+    for (int row = 0; row < kRackRows; ++row) {
+        {
+            surface::Material glass(surface::kPolished);
             for (int column = 0; column < kRackColumns; ++column) {
                 const float yaw = column == kRackColumns - 1 ? bank * 5.0f : 0.0f;
                 const float widthScale = row == kRackRows - 1 ? 0.93f : 1.0f;
-                drawPanelRack(site.panel(bank, column, row), yaw, widthScale);
+                drawPanelRack(site.panel(bank, column, row), yaw, widthScale, normals, detailed);
             }
-            glPushMatrix();
-            move(site.fieldCabinet(bank, row));
-            glRotatef(bank * 90.0f, 0.0f, 1.0f, 0.0f);
-            glScalef(0.74f, row % 2 == 0 ? 0.75f : 0.82f, 0.75f);
-            switchgear();
-            glPopMatrix();
         }
+        glPushMatrix();
+        move(site.fieldCabinet(bank, row));
+        glRotatef(bank * 90.0f, 0.0f, 1.0f, 0.0f);
+        glScalef(0.74f, row % 2 == 0 ? 0.75f : 0.82f, 0.75f);
+        switchgear();
+        glPopMatrix();
     }
 }
 
-void drawEntryCanopy(glm::vec3 position) {
+// Two pressure vessels beside the canopy share the same light and geometry.
+constexpr Color kConcrete{0.70f, 0.70f, 0.70f};
+constexpr Color kEnamel{0.10f, 0.30f, 0.32f};
+constexpr Color kStainless{0.47f, 0.52f, 0.54f};
+constexpr glm::vec3 kVesselBase{7.25f, 0.0f, 0.0f};
+
+void drawPressureStation() {
+    glPushMatrix();
+    move(kVesselBase);
+    surface::Material concrete(surface::kMatte);
+    box(kConcrete, {0, 0.23f, 0}, {2.35f, 0.46f, 1.18f});
+    for (int side : {-1, 1}) {
+        glPushMatrix();
+        move({side * 0.55f, 0.46f, 0});
+        color(kInk);
+        shapes::cylinder(0.42f, 0.13f, 16);
+        move({0, 0.13f, 0});
+        {
+            surface::Material finish(side < 0 ? surface::kPaint : surface::kPolished);
+            color(side < 0 ? kEnamel : kStainless);
+            shapes::cylinder(0.385f, 1.02f, 24, false);
+            move({0, 1.02f, 0});
+            shapes::sphere(0.385f, 24, 12);
+        }
+        move({0, 0.36f, 0});
+        color(kInk);
+        shapes::cylinder(0.09f, 0.16f, 12);
+        move({0, 0.16f, 0});
+        color(kAmber);
+        shapes::cylinder(0.16f, 0.06f, 12);
+        glPopMatrix();
+    }
+    glPopMatrix();
+}
+
+void drawEntryCanopy(glm::vec3 position, bool normals) {
     glPushMatrix();
     move(position);
+    drawPressureStation();
     for (int side : {-1, 1}) {
         const float x = side * 5.8f;
         for (float z : {-2.3f, 2.3f}) {
@@ -517,12 +552,12 @@ void drawEntryCanopy(glm::vec3 position) {
     box(kTeal, {0.0f, kPostHeight, 2.50f}, {13.45f, 0.42f, 0.35f});
     box(kAmber, {0.0f, kPostHeight + 0.13f, 2.71f}, {12.91f, 0.075f, 0.12f});
     box(kSteel, {0.0f, kPostHeight, -2.5f}, {13.45f, 0.35f, 0.31f});
+    surface::Material glass(surface::kPolished);
     for (int i = 0; i < 3; ++i) {
         glPushMatrix();
         move({(i - 1) * 4.40f, kPostHeight + 0.18f, 0.0f});
         glRotatef(12.0f, 1.0f, 0.0f, 0.0f);
-        glScalef(0.99f, 1.0f, 1.59f);
-        solarModule();
+        solarModule(normals, {0.99f, 1.0f, 1.59f});
         glPopMatrix();
     }
     glPopMatrix();
@@ -545,7 +580,7 @@ public:
 
     void reset() { update(0.0); }
 
-    void draw() const {
+    void draw(bool normals) const {
         glPushMatrix();
         move(origin_);
         drawBase();
@@ -567,8 +602,8 @@ public:
         glRotatef(pitch_, 1.0f, 0.0f, 0.0f);
         box(kInk, {0.0f, 0.0f, 0.0f}, {3.46f, 0.12f, 0.18f});
         move({0.0f, 0.07f, 0.0f});
-        glScalef(0.73f, 1.0f, 0.68f);
-        solarModule();
+        surface::Material glass(surface::kPolished);
+        solarModule(normals, {0.73f, 1.0f, 0.68f});
         glPopMatrix();
         glPopMatrix();
         glPopMatrix();
@@ -680,51 +715,58 @@ std::string_view glyph(char letter) {
     return "00000";
 }
 
-void lettering(std::string_view label, float cell) {
+void lettering(std::string_view label, float cell, bool normals) {
     const float width = (label.size() * 4 - 1) * cell;
     color(kInk);
-    glNormal3f(0.0f, 0.0f, 1.0f);
+    surface::Mesh mesh(normals);
     glBegin(GL_QUADS);
     for (std::size_t index = 0; index < label.size(); ++index) {
-        const auto rows = glyph(label[index]);
+        const auto glyphRows = glyph(label[index]);
+        std::array<int, 5> rows{};
+        for (int r = 0; r < 5; ++r) rows[r] = glyphRows[r] - '0';
+        // Merge each solid block into one quad so shared pixels don't need
+        // four extra vertices and four more normal lines apiece.
         for (int row = 0; row < 5; ++row) {
-            for (int column = 0; column < 3; ++column) {
-                if (((rows[row] - '0') & (4 >> column)) == 0) continue;
-                const float x = (4 * index + column) * cell - width / 2.0f;
-                const float y = (2 - row) * cell;
-                glVertex3f(x, y, 0.0f);
-                glVertex3f(x + cell, y, 0.0f);
-                glVertex3f(x + cell, y + cell, 0.0f);
-                glVertex3f(x, y + cell, 0.0f);
+            for (int col = 0; col < 3; ++col) {
+                if (!(rows[row] & (4 >> col))) continue;
+                int mask = 0, end = col;
+                while (end < 3 && (rows[row] & (4 >> end))) mask |= 4 >> end++;
+                int bottom = row;
+                while (bottom < 5 && (rows[bottom] & mask) == mask) rows[bottom++] &= ~mask;
+                const float x = (4 * index + col) * cell - width / 2.0f;
+                const float right = x + (end - col) * cell;
+                const float y = (3 - bottom) * cell, top = (3 - row) * cell;
+                mesh.quad({x, y, 0}, {right, y, 0}, {right, top, 0}, {x, top, 0});
             }
         }
     }
     glEnd();
+    mesh.drawNormals(cell * 0.7f);
 }
 
-void placard(glm::vec3 position, std::string_view label, float cell) {
+void placard(glm::vec3 position, std::string_view label, float cell, bool normals) {
     glPushMatrix();
     move(position);
     box(kIvory, {}, {(label.size() * 4 + 4) * cell, 8.0f * cell, 0.13f});
     move({0.0f, -0.5f * cell, 0.071f});
-    lettering(label, cell);
+    lettering(label, cell, normals);
     glPopMatrix();
 }
 
-void groundLabel(glm::vec3 position, std::string_view label, float cell) {
+void groundLabel(glm::vec3 position, std::string_view label, float cell, bool normals) {
     glPushMatrix();
     move(position);
     glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-    lettering(label, cell);
+    lettering(label, cell, normals);
     glPopMatrix();
 }
 
-void drawWayfinding(const Site& site) {
-    placard(site.control + glm::vec3(0.0f, 7.8f, 7.04f), "CONTROL OFFICE", 0.21f);
-    placard(site.workshop + glm::vec3(0.0f, 5.03f, 7.02f), "MAINTENANCE", 0.22f);
-    placard(site.inverter + glm::vec3(0.0f, 4.05f, 4.59f), "INVERTER ROOM", 0.15f);
-    placard(site.transformer + glm::vec3(0.0f, 1.25f, 4.42f), "TRANSFORMER PAD", 0.15f);
-    placard(site.canopy + glm::vec3(0.0f, 5.11f, 2.75f), "SOLAR VISITOR CANOPY", 0.10f);
+void drawWayfinding(const Site& site, bool normals) {
+    placard(site.control + glm::vec3(0.0f, 7.8f, 7.04f), "CONTROL OFFICE", 0.21f, normals);
+    placard(site.workshop + glm::vec3(0.0f, 5.03f, 7.02f), "MAINTENANCE", 0.22f, normals);
+    placard(site.inverter + glm::vec3(0.0f, 4.05f, 4.59f), "INVERTER ROOM", 0.15f, normals);
+    placard(site.transformer + glm::vec3(0.0f, 1.25f, 4.42f), "TRANSFORMER PAD", 0.15f, normals);
+    placard(site.canopy + glm::vec3(0.0f, 5.11f, 2.75f), "SOLAR VISITOR CANOPY", 0.10f, normals);
 
     const float w = site.halfWidth;
     const float d = site.halfDepth;
@@ -733,12 +775,12 @@ void drawWayfinding(const Site& site) {
         for (float dx : {-2.7f, 2.7f}) {
             box(kSteel, {x + dx, 0.46f, 0.167f * d}, {0.09f, 0.92f, 0.10f});
         }
-        placard({x, 0.83f, 0.167f * d}, bank < 0 ? "PV FIELD A" : "PV FIELD B", 0.19f);
-        groundLabel({bank * 0.572f * w, 0.052f, -0.715f * d}, "PV EXPANSION AREA", 0.27f);
-        groundLabel({bank * 0.855f * w, 0.052f, 0.56f * d}, "PV RESERVE", 0.18f);
+        placard({x, 0.83f, 0.167f * d}, bank < 0 ? "PV FIELD A" : "PV FIELD B", 0.19f, normals);
+        groundLabel({bank * 0.572f * w, 0.052f, -0.715f * d}, "PV EXPANSION AREA", 0.27f, normals);
+        groundLabel({bank * 0.855f * w, 0.052f, 0.56f * d}, "PV RESERVE", 0.18f, normals);
     }
-    groundLabel({0.0f, 0.052f, -0.735f * d}, "TECHNICAL", 0.26f);
-    groundLabel({0.0f, 0.052f, -0.785f * d}, "EXPANSION", 0.26f);
+    groundLabel({0.0f, 0.052f, -0.735f * d}, "TECHNICAL", 0.26f, normals);
+    groundLabel({0.0f, 0.052f, -0.785f * d}, "EXPANSION", 0.26f, normals);
 }
 
 // Cable-tray covers sit almost flush where the route crosses visitor paths.
@@ -790,7 +832,7 @@ void drawPowerLinks(const Site& site, const PlotInfo& plot) {
     cableRun({lever.x, y, batteryBusZ}, {lever.x, y, lever.z}, 0.18f);
 }
 
-void drawBatteryStorage(const Site& site) {
+void drawBatteryStorage(const Site& site, bool normals) {
     const auto bank = site.batteryBank();
     box(kSteel, bank + glm::vec3(0.0f, 0.12f, 0.0f), {6.3f, 0.24f, 2.8f});
     for (float offset : kBatteryOffsets) {
@@ -803,17 +845,17 @@ void drawBatteryStorage(const Site& site) {
             box(kInk, cabinet + glm::vec3(-0.15f, 0.58f + 0.14f * vent, 1.03f),
                 {0.89f, 0.06f, 0.06f});
         }
-        placard(cabinet + glm::vec3(0.0f, 2.04f, 1.12f), "BATTERY", 0.052f);
+        placard(cabinet + glm::vec3(0.0f, 2.04f, 1.12f), "BATTERY", 0.052f, normals);
     }
 
     const auto lever = site.powerLever();
     box(kSteel, lever + glm::vec3(0.0f, 0.12f, 0.0f), {1.48f, 0.24f, 0.85f});
     box(kTeal, lever + glm::vec3(0.0f, 1.02f, 0.0f), {1.28f, 1.80f, 0.52f});
     box(kInk, lever + glm::vec3(0.0f, 1.40f, 0.28f), {1.13f, 0.68f, 0.10f});
-    placard(lever + glm::vec3(0.0f, 2.02f, 0.31f), "PRESS B", 0.046f);
-    placard(lever + glm::vec3(-0.34f, 1.67f, 0.36f), "DIRECT", 0.023f);
-    placard(lever + glm::vec3(0.34f, 1.67f, 0.36f), "BATTERY", 0.023f);
-    placard(lever + glm::vec3(0.0f, 0.76f, 0.29f), "CHARGE", 0.028f);
+    placard(lever + glm::vec3(0.0f, 2.02f, 0.31f), "PRESS B", 0.046f, normals);
+    placard(lever + glm::vec3(-0.34f, 1.67f, 0.36f), "DIRECT", 0.023f, normals);
+    placard(lever + glm::vec3(0.34f, 1.67f, 0.36f), "BATTERY", 0.023f, normals);
+    placard(lever + glm::vec3(0.0f, 0.76f, 0.29f), "CHARGE", 0.028f, normals);
     box(kSteel, lever + glm::vec3(0.0f, 1.20f, 0.40f), {0.15f, 0.14f, 0.12f});
 }
 
@@ -991,31 +1033,32 @@ float solarOutput(const citylab::Frame& frame) {
     return frame.sunDirection.y > 0.0f ? frame.daylight : 0.0f;
 }
 
-void powerBulb(glm::vec3 base, float size, bool powered) {
+void powerBulb(glm::vec3 base, float size, bool powered, bool daylight) {
     glPushMatrix();
     move(base);
     glScalef(size, size, size);
     color(kInk);
     shapes::cylinder(0.27f, 0.17f, 8);
     move({0.0f, 0.37f, 0.0f});
+    constexpr GLfloat dim[]{0.04f, 0.13f, 0.06f, 1.0f};
     constexpr GLfloat glow[]{0.24f, 0.83f, 0.38f, 1.0f};
     constexpr GLfloat dark[]{0.0f, 0.0f, 0.0f, 1.0f};
-    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, powered ? glow : dark);
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, powered ? (daylight ? dim : glow) : dark);
     color(powered ? Color{0.55f, 0.91f, 0.64f} : Color{0.12f, 0.22f, 0.17f});
     shapes::sphere(0.26f, 8, 5);
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, dark);
     glPopMatrix();
 }
 
-void drawPowerFixtures(const Site& site, const PlotInfo& plot, bool powered) {
+void drawPowerFixtures(const Site& site, const PlotInfo& plot, bool powered, bool daylight) {
     for (int bank : {-1, 1}) {
         for (int row = 0; row < kRackRows; ++row) {
             const float height = row % 2 == 0 ? 0.75f : 0.82f;
-            powerBulb(site.fieldCabinet(bank, row) + glm::vec3(0.0f, 1.815f * height, 0.0f), 0.66f, powered);
+            powerBulb(site.fieldCabinet(bank, row) + glm::vec3(0.0f, 1.815f * height, 0.0f), 0.66f, powered, daylight);
         }
     }
-    powerBulb(steam::switchgearPosition(plot) + glm::vec3(0.0f, 1.05f, 0.0f), 0.62f, powered);
-    powerBulb(site.transformer + glm::vec3(3.9f, 3.0f, 0.0f), 0.80f, powered);
+    powerBulb(steam::switchgearPosition(plot) + glm::vec3(0.0f, 1.05f, 0.0f), 0.62f, powered, daylight);
+    powerBulb(site.transformer + glm::vec3(3.9f, 3.0f, 0.0f), 0.80f, powered, daylight);
     for (int fixture = 0; fixture < 2; ++fixture) {
         const auto lamp = site.canopy + glm::vec3(fixture == 0 ? -2.5f : 2.5f, 4.89f, 2.46f);
         if (powered) {
@@ -1031,25 +1074,24 @@ void drawPowerFixtures(const Site& site, const PlotInfo& plot, bool powered) {
         glPushMatrix();
         move(lamp);
         glRotatef(180.0f, 1.0f, 0.0f, 0.0f);
-        powerBulb({}, 1.15f, powered);
+        powerBulb({}, 1.15f, powered, daylight);
         glPopMatrix();
     }
 }
 
-void drawSite(const Site& site, const PlotInfo& plot) {
-    drawGrounds(site);
+void drawSite(const Site& site, const PlotInfo& plot, bool normals) {
+    drawGrounds(site, normals);
     drawControlBuilding(site.control);
-    drawInverterHall(site.inverter);
-    drawWorkshop(site.workshop);
-    drawSolarField(site);
+    drawInverterHall(site.inverter, normals);
+    drawWorkshop(site.workshop, normals);
     drawTransformerPad(site.transformer);
-    drawEntryCanopy(site.canopy);
+    drawEntryCanopy(site.canopy, normals);
     drawVisitorFurniture(site);
     drawSecurity(site);
-    drawWayfinding(site);
-    steam::draw(plot);
+    drawWayfinding(site, normals);
+    steam::draw(plot, normals);
     drawPowerLinks(site, plot);
-    drawBatteryStorage(site);
+    drawBatteryStorage(site, normals);
 }
 
 void solid(Context& ctx, glm::vec3 base, float width, float height, float depth) {
@@ -1058,6 +1100,7 @@ void solid(Context& ctx, glm::vec3 base, float width, float height, float depth)
 }
 
 void registerColliders(Context& ctx, const Site& site) {
+    solid(ctx, site.canopy + kVesselBase, 2.35f, 2.20f, 1.18f);
     solid(ctx, site.control, 17.8f, 8.3f, 13.2f);
     solid(ctx, site.inverter, 9.8f, 4.3f, 8.32f);
     solid(ctx, site.transformer, 10.2f, 4.1f, 7.8f);
@@ -1097,17 +1140,34 @@ public:
         inverterPosition_ = site.inverter;
         registerColliders(ctx, site);
         steam::addColliders(ctx);
-        scenery_ = glGenLists(3);
+        scenery_ = glGenLists(kListCount);
         if (scenery_ == 0) throw std::runtime_error("Could not allocate the Team 25 display lists");
-        glNewList(scenery_, GL_COMPILE);
-        drawSite(site, ctx.plot());
-        spray_.drawFixture();
-        glEndList();
+        for (bool normals : {false, true}) {
+            glNewList(scenery_ + normals, GL_COMPILE);
+            drawSite(site, ctx.plot(), normals);
+            spray_.drawFixture();
+            glEndList();
+            for (int bank : {-1, 1}) {
+                for (bool detailed : {false, true}) {
+                    glNewList(fieldList(bank, normals, detailed), GL_COMPILE);
+                    drawSolarField(site, bank, normals, detailed);
+                    glEndList();
+                }
+            }
+            for (bool flat : {false, true}) {
+                glNewList(receiverList(normals, flat), GL_COMPILE);
+                steam::drawReceiverShell(ctx.plot(), normals, flat);
+                glEndList();
+            }
+        }
         glNewList(scenery_ + kLitFixtures, GL_COMPILE);
-        drawPowerFixtures(site, ctx.plot(), true);
+        drawPowerFixtures(site, ctx.plot(), true, false);
+        glEndList();
+        glNewList(scenery_ + kDayFixtures, GL_COMPILE);
+        drawPowerFixtures(site, ctx.plot(), true, true);
         glEndList();
         glNewList(scenery_ + kUnlitFixtures, GL_COMPILE);
-        drawPowerFixtures(site, ctx.plot(), false);
+        drawPowerFixtures(site, ctx.plot(), false, false);
         glEndList();
     }
 
@@ -1134,6 +1194,8 @@ public:
             leverStartAngle_ = leverAngle_;
             leverElapsed_ = 0.0f;
         }
+        if (key == 'n') showNormals_ = !showNormals_;
+        if (key == 'm') flatReceiver_ = !flatReceiver_;
         if (key == 'p') showRoute_ = !showRoute_;
     }
 
@@ -1150,14 +1212,25 @@ public:
         wheelAngle_ = 0.0f;
         cart_ = cartPose(0.0f);
         showRoute_ = false;
+        showNormals_ = false;
+        flatReceiver_ = false;
     }
 
     void draw(const Context& ctx) const override {
         const bool powered = storage_.lightsPowered(solarOutput(ctx.frame()));
-        glCallList(scenery_ + (powered ? kLitFixtures : kUnlitFixtures));
-        glCallList(scenery_);
+        const GLuint lit = ctx.frame().daylight > 0.35f ? kDayFixtures : kLitFixtures;
+        glCallList(scenery_ + (powered ? lit : kUnlitFixtures));
+        glCallList(scenery_ + showNormals_);
+        // Keep the cell pattern at all distances. The small feet and braces
+        // are only visible close to a bank, so use simpler posts farther away.
+        for (int bank : {-1, 1}) {
+            const glm::vec3 center{bank * 26.1f, kPanelHeight, -4.25f};
+            const bool nearBank = glm::distance(ctx.frame().cameraPosition, center) < 25.0f;
+            glCallList(fieldList(bank, showNormals_, nearBank));
+        }
+        glCallList(receiverList(showNormals_, flatReceiver_));
         drawStorageControls(leverPosition_, leverAngle_, storage_.charge());
-        tracker_.draw();
+        tracker_.draw(showNormals_);
         drawWorkshopDoor(workshopPosition_, doorAngle_);
         drawInverterLouvers(inverterPosition_, louverAngle_);
         drawMaintenanceCart(cart_, wheelAngle_);
@@ -1167,8 +1240,19 @@ public:
     }
 
 private:
-    static constexpr GLuint kLitFixtures = 1;
-    static constexpr GLuint kUnlitFixtures = 2;
+    // The site, shell and each solar bank can switch detail independently.
+    GLuint fieldList(int bank, bool normals, bool detailed) const {
+        return scenery_ + 9 + (bank > 0 ? 4 : 0) + 2 * normals + detailed;
+    }
+    GLuint receiverList(bool normals, bool flat) const {
+        return scenery_ + 2 + 2 * normals + flat;
+    }
+    static constexpr GLuint kLitFixtures = 6;
+    static constexpr GLuint kUnlitFixtures = 7;
+    static constexpr GLuint kDayFixtures = 8;
+    static constexpr GLuint kListCount = 17;
+    bool showNormals_ = false;
+    bool flatReceiver_ = false;
     GLuint scenery_ = 0;
     glm::vec3 leverPosition_{0.0f};
     SolarTracker tracker_;
