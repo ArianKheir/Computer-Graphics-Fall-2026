@@ -57,7 +57,8 @@ public:
         bowlList_.compile([&] { drawSeatingBowl(bowl_, false); });
         coarseBowlList_.compile([&] { drawSeatingBowl(bowl_, true); });
         interiorList_.compile([&] { drawInterior(); });
-        crowdList_.compile([&] { drawSpectators(bowl_); });
+        crowdList_.compile([&] { drawSpectators(bowl_,false); });
+        coarseCrowdList_.compile([&] { drawSpectators(bowl_,true); });
         pitchList_.compile([&] { drawPitch(layout_, pitch_, textures_.turf, textures_.cushions); });
         reset();
     }
@@ -204,7 +205,8 @@ private:
         {
             const ScopedMatrix crowd;
             glTranslatef(0, .06f*strength*(1.f+std::sin(animationPhase_*9.f)), 0);
-            crowdList_.draw([&] { drawSpectators(bowl_); });
+            const auto& stripsCrowd = coarseStrips_ ? coarseCrowdList_ : crowdList_;
+            stripsCrowd.draw([&] { drawSpectators(bowl_,coarseStrips_); });
         }
         drawTunnelHood(layout_, tunnelHood_.value());
         drawTunnelLights(layout_, nightLight);
@@ -256,6 +258,7 @@ private:
     DisplayList coarseBowlList_;
     DisplayList interiorList_;
     DisplayList crowdList_;
+    DisplayList coarseCrowdList_;
     EasedAngle tunnelHood_;
     float animationPhase_ = 0.0f;
     int clockSeconds_ = 0;

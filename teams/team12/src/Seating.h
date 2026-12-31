@@ -18,7 +18,7 @@ RowSpans seatingSpans(const StadiumLayout& layout, int sector, glm::vec2 radii, 
 
 struct GrandstandSector {
     glm::vec3 origin;
-    std::array<Mesh,2> bands;
+    std::array<Mesh,2> strips;
     Mesh fascia;
     Mesh soffit;
     Mesh fasciaWords;
@@ -33,13 +33,13 @@ struct SeatingBowl {
     std::array<GrandstandTier,3> grandstand;
     Mesh stairs;
     Mesh rails;
-    std::array<Mesh, 8> spectators;
+    std::array<std::array<Mesh,8>,2> spectators;
     GLuint seatAtlas = 0;
     GLuint adverts = 0;
 };
 
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, GLuint adverts = 0);
-void drawSpectators(const SeatingBowl& bowl);
+void drawSpectators(const SeatingBowl& bowl, bool coarseStrips);
 void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips);
 
 }  // namespace team12

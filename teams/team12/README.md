@@ -34,7 +34,7 @@ The [Phase 1 handout](../../docs/phases/phase1-build-the-plot.pdf) defines the r
 | Two rotations about off-center pivots | The entrance canopy rotates 12° about its X hinge. The Operations Center door rotates 65° about its Y hinge. | [`drawStadiumRoof`](src/Roof.cpp) |
 | Three reusable models with at least five placements each | 26 trees, at least ten lamps, nine benches and multiple bollards share their respective models. `drawObjects` applies placement, yaw and scale from the layout data. | [`makeGrounds` and `drawObjects`](src/Landscape.cpp) |
 | Two closed hand-built meshes, one with at least ten faces | The monument football has 32 polygon panels. Each closed tree crown has six bottom triangles, two bands of six quads, and six top triangles. | [`buildFootball` and `drawTree`](src/Landscape.cpp) |
-| Three nested frames and at least 12 leaf components | Stadium → tier → sector. Three decks contain four sectors each, with seat bands and separate fascia and soffits. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawSeatingBowl`](src/SeatingBowl.cpp) |
+| Three nested frames and at least 12 leaf components | Stadium → tier → sector. Three decks contain four sectors each, with eight seat strips per sector and separate fascia and soffits. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawSeatingBowl`](src/SeatingBowl.cpp) |
 
 ### Math in code
 
@@ -69,11 +69,11 @@ Plot
 └── Stadium   T(stadiumCenter) · Ry(stadiumYawDegrees)
     └── Tier   T(0, tier.base, 0)
         └── Sector   T(sector.origin)
-            ├── Sloped seat band
+            ├── Eight seat strips with pans and backrests
             └── Fascia and soffit on the raised decks
 ```
 
-Each grandstand sector inherits the stadium, tier and sector transforms. The same stadium transform parents the roof, façade and pitch. The stairs and handrails stay in stadium coordinates, with their stepped collision floor independent of the seat bands.
+Each grandstand sector inherits the stadium, tier and sector transforms. The same stadium transform parents the roof, façade and pitch. The stairs and handrails stay in stadium coordinates, with their stepped collision floor independent of the seat strips.
 
 ### Scene screenshots
 
@@ -281,7 +281,7 @@ At night the entrance plaza and football monument share a warm light, the fan sh
 | Shadows | The sun projects the stadium, buildings, trees, fixtures and cart. At night the plaza lamp projects nearby objects and the floodlight projects onto the pitch. Stencil limits blending to one application per light and pixel. | [`drawStadiumShadows` and `composite`](src/Shadows.cpp) |
 | Textures | The plot uses 16 texture handles, including the 256 × 256 procedural exterior lawn. | [`makeStadiumTextures`](src/Textures.cpp) |
 
-The first Phase 3 budget check reported 78,379 vertices, 316 colliders and 7.3 MB after simplifying the seats, merging tread colliders and converting report images to JPEG. That build used 3 m seat strips. The current lower seat band retains the four aisle cuts and player tunnel opening. A footprint sweep covered the 160 × 100 m plot with paths, gardens, buildings and an inset approximation of the stadium ellipse. It tested the full range of origins for axis-aligned 20 × 20 m squares and found that each square touches at least one designed footprint, excluding the base ground plane from the calculation.
+The first Phase 3 budget check reported 78,379 vertices, 316 colliders and 7.3 MB after simplifying the seats, merging tread colliders and converting report images to JPEG. That build used 3 m seat strips. The current lower seat strips retain the four aisle cuts and player tunnel opening. A footprint sweep covered the 160 × 100 m plot with paths, gardens, buildings and an inset approximation of the stadium ellipse. It tested the full range of origins for axis-aligned 20 × 20 m squares and found that each square touches at least one designed footprint, excluding the base ground plane from the calculation.
 
 ### Lights and materials
 
@@ -301,7 +301,7 @@ All four lights fade in as `daylight` falls from 0.26 to 0.04. Each has ambient 
 | Polished | 0.85 | 80 | Car paint and the monument football |
 | Emissive | 0 | 0 | Entrance fixture, shop strips and roof lamp faces. Emission increases with night strength. |
 
-For the first fine segment of the upper deck, $a=0$ and $b=\pi/26$. The front edge gives $T=(-0.373,0,3.996)$ and the rise to the back gives $R=(4.47,5.35,0)$. Their cross product is $(-21.377,17.861,-1.995)$, which normalizes to $(-0.7654,0.6395,-0.0714)$. The normal points up and into the bowl.
+For the first upper-tier backrest segment, $a=0$ and $b=\pi/26$. The edge along the row gives $T=(-0.375,0,4.038)$ and the rise across the backrest gives $R=(0.212,0.669,0)$. Their cross product is $(-2.700,0.857,-0.251)$, which normalizes to $(-0.9494,0.3014,-0.0883)$. The backrest faces up and into the bowl. The flat pan normal is $(0,1,0)$.
 
 For a nominal 0.70 paving sample at the monument court grid vertex $P=(20,0.109,29.714)$, the lamp offset is $(-1.5,6.091,2.486)$ and the distance is 6.748 m. The upward normal gives $N\cdot L=6.091/6.748=0.903$, and attenuation is $1/(1+6.748^2/256)=0.849$. With lamp diffuse RGB $(1.55,1.10,0.69)$, its diffuse contribution is approximately $(0.832,0.590,0.370)$ and its attenuated ambient contribution is $(0.069,0.049,0.031)$. Both calculations use the same 0.70 paving reflectance.
 
@@ -443,10 +443,13 @@ The dugout seats reuse the cushion texture, the supporter panels reuse the neutr
 | Final audit with hanging screen | 71,789 | 1.72 ms |
 | Restored east scoreboard | 71,667 | 2.37 ms |
 | Smaller scoreboard suspended from the roof rim | 71,575 | 2.37 ms |
+| Eight low-poly seat rows per tier | 85,165 | 2.55 ms |
 
-The full-day sweep sampled 74,279 vertices at 05:06 across four animation states, leaving 25,721 below the limit. The fine bowl accounts for 8,922 vertices with the crowd. The coarse setting uses 8,568. With the smaller scoreboard suspended from the roof, the full-day regression peaked at 73,903 vertices. The outside-bowl count used by the seating assertion is 64,981. F3 showed 2.07 ms at 15:30 and 2.69 ms at 20:30 in the fixed comparison view. Those snapshots and the checker mean measure CPU draw time on the local Intel Iris Xe setup.
+The full-day sweep sampled 74,279 vertices at 05:06 across four animation states, leaving 25,721 below the limit. In that build the fine bowl accounted for 8,922 vertices with the crowd and the coarse bowl for 8,568. With the smaller scoreboard suspended from the roof, the full-day regression peaked at 73,903 vertices. The outside-bowl count used by the seating assertion is 64,981. F3 showed 2.07 ms at 15:30 and 2.69 ms at 20:30 in the fixed comparison view. Those snapshots and the checker mean measure CPU draw time on the local Intel Iris Xe setup.
 
-The 1,024 × 512 atlas replaces the seat mask and paints the aisle steps, vomitory doors and FC / BAYERN / MÜNCHEN lettering. The crowd uses 736 single-quad spectators. The street-facing stairs retain a 4.46 m landing and climbed a measured maximum riser of 0.29 m. The two higher seating decks sit above the walkable lower bowl. Two cables hang the smaller east scoreboard from the inner roof rim above the highest seat band. The curved display keeps its live clock, score and goal messages. Six hanging fixture bars replace the floodlight masts while the four OpenGL light positions stay fixed to their existing mounts and animation paths.
+With eight low-poly rows per tier, the full-day sweep peaked at 87,493 vertices and left 12,507 vertices below the limit. The final bowl costs 22,512 vertices in fine mode or 16,848 in coarse mode, including the crowd. **O** switches between the two and **F8** restores fine.
+
+The 1,024 × 512 atlas wraps across the flat seat pans and slanted backrests. It still carries the aisle steps, vomitory doors and FC / BAYERN / MÜNCHEN lettering. The crowd uses 736 single-quad spectators. The street-facing stairs retain a 4.46 m landing and climbed a measured maximum riser of 0.29 m. The two higher seating decks sit above the walkable lower bowl. Two cables hang the smaller east scoreboard from the inner roof rim above the highest seat band. The curved display keeps its live clock, score and goal messages. Six hanging fixture bars replace the floodlight masts while the four OpenGL light positions stay fixed to their existing mounts and animation paths.
 
 The gate, player tunnel, parking routes and main concourse passed the walking tests. The final checker passed with zero failures, warnings or lint issues. The team folder is 13.8 MB, with 329 colliders and 16 textures. The scene uses zero team lights by day and four at night. The two Bézier grids, 24-slice fountain basin and lamp-receiver subdivisions retain their previous resolution. The fountain renders all 160 particles as triangles.
 

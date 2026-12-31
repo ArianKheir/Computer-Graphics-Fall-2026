@@ -12,9 +12,9 @@ Plot origin is at ground center. +Y is up, +Z faces the street. The SDK reports 
 | Shell and roof | Stadium origin | Plinth band to y = 4.4. Shell spring y = 20. Roof ridge y = 24, with an 82 × 51 rounded-rectangle opening |
 | Pitch | Stadium (0, 0), yaw 0° | 70 × 36. Goal lines at x = ±35 and sidelines at z = ±18 |
 | Goal and sideline reservations | Stadium-local | 3 m behind each goal line and 10 m wide around z = 0. 2 m runoff beside both sidelines within the ends of the pitch |
-| Lower deck | Inner ellipse plus 0.16–6.30 m | Seat skin rises from 0.58 to 4.52 m. Four aisle cuts and the tunnel split the visible band. |
-| Middle deck | Inner ellipse plus 2.35–7.15 m | Seat skin rises from 6.50 to 11.40 m. Blue fascia and a soffit cover the cantilever. |
-| Upper deck | Inner ellipse plus 3.15–7.62 m | Seat skin rises from 12.70 to 18.05 m. Blue fascia sits below the front edge. |
+| Lower deck | Inner ellipse plus 0.16–6.30 m | Seat strips rise from 0.58 to 4.52 m. Four aisle cuts and the tunnel split the visible strips. |
+| Middle deck | Inner ellipse plus 2.35–7.15 m | Seat strips rise from 6.50 to 11.40 m. Blue fascia and a soffit cover the cantilever. |
+| Upper deck | Inner ellipse plus 3.15–7.62 m | Seat strips rise from 12.70 to 18.05 m. Blue fascia sits below the front edge. |
 | Spectator portals | Four cardinal points of the outer ellipse | 4.8 m nominal opening width. Main +Z portal 4 m high, others 3.5 m. Interior aisles 4 m wide. Stair runs occupy one side |
 | Player tunnel | Stadium z = -18, plot z = -23 | 3 m wide, 3.2 m high shell opening. Reserved stadium x = 36 to about 49.32. Exterior route continues to plot x = 47 |
 | Parking lot | Plot (57, -23) | 20 × 18. Two rows of six 3 × 5 m spaces with a central aisle and a west-side connection |
@@ -27,7 +27,7 @@ The 76 × 44 m pitch proposed in the plan crosses the chosen inner ellipse at it
 
 ## Grandstand hierarchy and walking floor
 
-The stadium frame parents three vertically translated deck frames. Each deck parents four sector frames, giving 12 seat bands. The raised sectors also own their blue fascia, fascia lettering, and underside mesh. The 1,024 × 512 seat atlas replaces the old mask and contains three padded strips for the seats, aisle steps, vomitory doors and deck lettering. **O** switches between fine and coarse angular tessellation. **F8** selects fine.
+The stadium frame parents three vertically translated deck frames. Each deck parents four sector frames, giving 12 sectors with eight strips each. A flat pan and slanted backrest form each row, and the atlas stays continuous across their seam. The raised sectors also own their blue fascia, fascia lettering, and underside mesh. The 1,024 × 512 seat atlas replaces the old mask and contains three padded strips for the seats, aisle steps, vomitory doors and deck lettering. **O** switches between fine and coarse angular tessellation and selects matching crowd positions. **F8** selects fine.
 
 The lower walking floor retains the two original tread groups and the independent stepped collision boxes. The street-facing stair reaches the 4.46 m landing. Aisle access on the other side remains at ground level. The two high decks cantilever above that envelope and have no public walking route. The lower tunnel retains its cut. The goal and runoff reservations still clip the stair and tread colliders.
 
