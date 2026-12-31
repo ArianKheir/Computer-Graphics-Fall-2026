@@ -16,6 +16,7 @@
 #include "Pitch.h"
 #include "Roof.h"
 #include "Seating.h"
+#include "SecurityBooth.h"
 #include "Shadows.h"
 #include "Spidercam.h"
 
@@ -33,6 +34,7 @@ public:
         grounds_ = makeGrounds(layout_, ctx);
         facilities_ = makeFacilities(layout_, ctx);
         animatedFacilities_.init(ctx, layout_);
+        booth_.init(ctx, layout_);
         flags_.init(layout_);
         match_.init(layout_, pitch_);
         const auto ball = pitchPointInStadium(layout_, match_.ballPosition());
@@ -143,6 +145,7 @@ public:
         }
         groundsList_.draw([&] { drawGrounds(); });
         animatedFacilities_.draw(layout_, nightLight);
+        booth_.draw(nightLight, animationPhase_, animatedFacilities_.entryGreen());
         flags_.draw();
         fountain_.draw();
         drawFacilityLights(layout_, nightLight);
@@ -164,6 +167,7 @@ public:
         fountain_.drawWater(ctx.frame().time, nightLight);
         fountain_.drawSpray(ctx.frame().cameraPosition);
         drawFacilityGlass(layout_, ctx.frame().cameraPosition);
+        booth_.drawGlass(ctx.frame().cameraPosition);
         setShowingNormals(false);
     }
 
@@ -232,6 +236,7 @@ private:
     StadiumGrounds grounds_;
     StadiumFacilities facilities_{};
     AnimatedFacilities animatedFacilities_;
+    SecurityBooth booth_;
     BroadcastCamera crane_;
     Spidercam spidercam_;
     AnimatedFlags flags_;
