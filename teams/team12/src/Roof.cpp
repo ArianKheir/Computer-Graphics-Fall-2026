@@ -189,7 +189,9 @@ void buildRigging(StadiumRoof& roof,const StadiumLayout& layout,glm::vec2 openin
         addQuad(roof.openingRing,edge(b,-.08f,ringY),edge(a,-.08f,ringY),
                 edge(a,.31f,ringY+.06f),edge(b,.31f,ringY+.06f));
         if (index % 2 == 0) {
-            const auto start = ovalPoint(layout.outerSize*.5f-glm::vec2{.60f},a);
+            // Terminate the full rib width inside the wall at each backing vertex.
+            constexpr float anchorInset = (.95f + 1.14f) * .5f;
+            const auto start = ovalPoint(layout.outerSize*.5f-glm::vec2{anchorInset},a);
             const auto near = edge(a,.12f,ringY-.055f);
             const auto far = glm::vec3{start.x,layout.shellSpringHeight-.15f,start.y};
             const auto along = glm::normalize(glm::vec3{-std::sin(a),0,std::cos(a)})*.12f;
@@ -334,7 +336,9 @@ StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx, 
     constexpr int supportCount = 24;
     for (int i = 0; i < supportCount; ++i) {
         const float angle = (i + 0.5f) * fullTurn / supportCount;
-        const auto column = point(outer - glm::vec2{1.14f}, angle, layout.shellSpringHeight + 0.68f);
+        // Allow for the square column corners and the inclined beam end behind the wall.
+        constexpr float columnInset = 1.14f + .23f;
+        const auto column = point(outer - glm::vec2{columnInset}, angle, layout.shellSpringHeight + 0.68f);
         const auto tunnel = layout.playerTunnel;
         if (column.x > tunnel.center.x - tunnel.size.x * 0.5f &&
             std::abs(column.z - tunnel.center.y) < tunnel.size.y * 0.5f + 0.45f) {

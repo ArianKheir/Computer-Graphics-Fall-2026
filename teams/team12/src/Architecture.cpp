@@ -100,6 +100,12 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
     }
 
     // The upper backing is a single closed ring. Portal cuts end at the plinth.
+    // Match the sloping roof underside at both wall faces on the same 48 rays.
+    const float roofRun = radii.x - (layout.innerSize.x * .5f + 2.2f);
+    const float slope = (layout.roofHeight - .50f - layout.shellSpringHeight) / roofRun;
+    const auto wallRise = [&](float inset) {
+        return glm::vec3{0,layout.shellSpringHeight - lowerWallHeight + inset * slope,0};
+    };
     for (int i = 0; i < backingSlices; ++i) {
         const float a = fullTurn * i / backingSlices;
         const float b = fullTurn * ((i + 1) % backingSlices) / backingSlices;
@@ -109,20 +115,21 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
             const auto p = ovalPoint(radii, angle);
             return glm::vec3{p.x, y, p.y};
         };
-        const float lo = lowerWallHeight, hi = layout.shellSpringHeight;
+        const float lo = lowerWallHeight;
         const auto oa = point(outer, a, lo), ob = point(outer, b, lo);
         const auto ia = point(inner, a, lo), ib = point(inner, b, lo);
-        const glm::vec3 up{0.0f, hi - lo, 0.0f};
-        addQuad(shell.walls, ob, oa, oa + up, ob + up);
-        addQuad(shell.walls, ia, ib, ib + up, ia + up);
+        const auto outerUp = wallRise(radii.x - outer.x);
+        const auto innerUp = wallRise(radii.x - inner.x);
+        addQuad(shell.walls, ob, oa, oa + outerUp, ob + outerUp);
+        addQuad(shell.walls, ia, ib, ib + innerUp, ia + innerUp);
+        if (i % 2 == 0) {
+            // Mount on the inside of the actual flat bay, clear of the cushion panels.
+            const auto inward = glm::normalize(glm::cross(ib - ia, innerUp));
+            const auto foot = (ia + ib) * .5f + inward * .05f;
+            shell.mullions.push_back(foot);
+            shell.mullions.push_back(foot + glm::vec3{0,layout.shellSpringHeight + .20f - lo,0});
+        }
     }
-
-    for (int section = 0; section < facadeBays; section += 2) {
-        const auto p = ovalPoint(facade+glm::vec2{.29f},(section+.5f)*bay);
-        shell.mullions.push_back({p.x,lowerWallHeight,p.y});
-        shell.mullions.push_back({p.x,layout.shellSpringHeight+.20f,p.y});
-    }
-
     const float rowHeight = (layout.shellSpringHeight - lowerWallHeight) / facadeRows;
     for (int row = 0; row < facadeRows; ++row) {
         for (int section = 0; section < facadeBays; ++section) {

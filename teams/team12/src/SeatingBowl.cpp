@@ -71,12 +71,17 @@ void registerTread(citylab::Context& ctx, const StadiumLayout& layout,
 
 struct DeckProfile {
     float front, back, base, crest;
+    float crowdSamplingOffset; // Keep the original angular distribution and RNG sequence.
 };
 
+// The 48-sided inner wall starts at offset 6.86 m and loses up to
+// 0.12 m at chord midpoints. Align all crests with the lower deck,
+// translating both edges equally to retain each tier's pan depth.
+constexpr float rearLimit = 6.30f;
 constexpr std::array<DeckProfile,3> deckProfiles{{
-    {.16f,6.30f,.58f,4.52f},
-    {2.35f,7.15f,6.50f,11.40f},
-    {3.15f,7.62f,12.70f,18.05f},
+    {.16f,rearLimit,.58f,4.52f,0.f},
+    {rearLimit-4.80f,rearLimit,6.50f,11.40f,7.15f-rearLimit},
+    {rearLimit-4.47f,rearLimit,12.70f,18.05f,7.62f-rearLimit},
 }};
 
 constexpr int atlasWidth = 1024;
@@ -291,7 +296,7 @@ void addSpectators(SeatingBowl& bowl, const StadiumLayout& layout, int tier, int
         const int rows = tier == 0 ? 6 : 5;
         for (int row = 0; row < rows; ++row) {
             const float v = (row+.6f)/rows;
-            const auto radii = inner+glm::vec2{glm::mix(deck.front,deck.back,v)-.11f};
+            const auto radii = inner+glm::vec2{glm::mix(deck.front,deck.back,v)+deck.crowdSamplingOffset-.11f};
             const float spacing = tier == 0 ? 5.2f : 5.f;
             const int count = int(std::round((span.end-span.start)*(radii.x+radii.y)*.5f/spacing));
             for (int i = 0; i < count; ++i) {
