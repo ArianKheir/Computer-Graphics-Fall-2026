@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Geometry.h"
+#include "Celebration.h"
 
 namespace team12 {
 
@@ -14,26 +15,45 @@ struct RoofSupport {
     float pitch;
 };
 
+struct ScoreGlyph {
+    std::array<glm::vec3,4> corners;
+    glm::vec2 atlasCell;
+};
+
+using ScoreText = std::vector<ScoreGlyph>;
+
 struct StadiumRoof {
     Mesh membrane;
     Mesh fascia;
     Mesh liner;
-    Mesh banners;
-    Mesh lettering;
+    GLuint membraneTexture = 0;
     Mesh scoreboard;
-    Mesh scoreText;
+    Mesh scoreboardBezel;
+    glm::vec3 scoreboardOffset;
+    glm::vec2 scoreboardPrint;
+    std::vector<glm::vec3> roofCables;
+    std::array<Mesh,3> scoreboardCrests;
     Mesh clockText;
-    Mesh trusses;
-    Mesh roofRing;
-    Mesh lampHousings;
-    Mesh lampFaces;
-    std::array<glm::vec3, 6> bannerFixtures;
+    ScoreText teamNames;
+    ScoreText timer;
+    GLuint scoreFont = 0;
+    Mesh goalStrip;
+    Mesh floodlightLenses;
+    Mesh ribs;
+    Mesh openingRing;
+    std::vector<glm::vec3> lightBars;
+    std::vector<glm::vec3> speakers;
     std::vector<RoofSupport> supports;
     glm::vec3 canopyHinge;
 };
 
-StadiumRoof makeStadiumRoof(const StadiumLayout& layout);
+StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx,
+                           GLuint membraneTexture = 0);
 void drawStadiumRoof(const StadiumRoof& roof);
+void updateScoreboard(const StadiumRoof& roof, const StadiumCelebration& celebration,
+                      ScoreText& score, ScoreText& announcement);
+void updateScoreClock(StadiumRoof& roof, int seconds);
+void drawScoreboardContent(const StadiumRoof& roof, const ScoreText& score, const ScoreText& announcement, bool active);
 
 class RoofSignLists {
 public:
@@ -41,10 +61,7 @@ public:
     void draw(const StadiumRoof& roof, float nightLight) const;
 
 private:
-    DisplayList fixtures_;
-    DisplayList lampFaces_;
-    DisplayList banners_;
-    DisplayList lettering_;
+    DisplayList floodlightLenses_;
     DisplayList scoreboard_;
 };
 

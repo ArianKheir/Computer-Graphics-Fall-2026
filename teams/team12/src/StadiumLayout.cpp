@@ -4,8 +4,6 @@
 #include <cmath>
 #include <glm/gtc/constants.hpp>
 
-#include "Seating.h"
-
 namespace team12 {
 
 StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
@@ -30,7 +28,7 @@ StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
     layout.sidelineClearance = 2.0f * scale;
     layout.pitchYawDegrees = 0.0f;
     layout.mainEntrance = {0.0f, outerRadii.y};
-    layout.tiers = {{
+    layout.lowerTreadGroups = {{
         {4, 0.82f * scale, 1.0f, 0.43f, innerRadii + glm::vec2{0.55f * scale}},
         {3, 0.82f * scale, 4.0f, 0.44f, innerRadii + glm::vec2{4.25f * scale}},
     }};
@@ -47,22 +45,32 @@ StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
         rectangle(-outerRadii.x, -innerRadii.x, -aisleHalfWidth, aisleHalfWidth),
     }};
 
-    layout.playerFacilities = {glm::vec2{59.0f, -23.0f} * scale, glm::vec2{24.0f, 18.0f} * scale};
-    layout.ticketOffice = {glm::vec2{59.0f, 3.0f} * scale, glm::vec2{22.0f, 12.0f} * scale};
-    layout.fanShop = {glm::vec2{59.0f, 25.0f} * scale, glm::vec2{24.0f, 16.0f} * scale};
-    layout.monument = {glm::vec2{15.0f, 40.0f} * scale, glm::vec2{5.0f, 5.0f} * scale};
+    layout.parking = {glm::vec2{57.0f, -23.0f} * scale, glm::vec2{20.0f, 18.0f} * scale};
+    layout.fanShop = {glm::vec2{59.0f, 28.0f} * scale, fanShopSize * scale};
+    layout.operationsCenter = {glm::vec2{59.0f, -41.7f} * scale, operationsCenterSize * scale};
+    layout.serviceLane = {glm::vec2{59.0f, -34.0f} * scale, serviceLaneSize * scale};
+    layout.monument = {glm::vec2{24.5f, 29.f} * scale, glm::vec2{5.0f, 5.0f} * scale};
     const float gateHalfWidth = plot.gateWidth * 0.5f;
     layout.gateClearance = rectangle(-gateHalfWidth, gateHalfWidth, front - checkedGateDepth, front);
+    layout.entrancePortal = {{layout.gateClearance.center.x, front - 10.85f * scale},
+                             {plot.gateWidth + 2.8f * scale, 2.8f * scale}};
+    layout.directory = {-1.6f * scale, 33.45f * scale};
+    layout.ticketOffice = {{-14.f*scale, front - 4.5f*scale}, ticketOfficeSize * scale};
+    layout.ticketCourt = rectangle(-20*scale,-gateHalfWidth,38.3f*scale,front-.3f*scale);
+    layout.entranceBillboard = {{-24.f*scale, front - 3.5f*scale},
+                               entranceBillboardSize * scale};
 
-    const float serviceZ = layout.playerFacilities.center.y;
+    const float serviceZ = -23.0f * scale;
     const float tunnelZ = serviceZ - layout.stadiumCenter.z;
     const float ellipseZ = tunnelZ / outerRadii.y;
     const float shellX = outerRadii.x * std::sqrt(1.0f - ellipseZ * ellipseZ);
     const float tunnelHalfWidth = 1.5f * scale;
     const float tunnelInnerX = layout.pitch.size.x * 0.5f + scale;
     layout.playerTunnel = rectangle(tunnelInnerX, shellX, tunnelZ - tunnelHalfWidth, tunnelZ + tunnelHalfWidth);
-    layout.playerRoute = rectangle(layout.stadiumCenter.x + shellX,
-                                   layout.playerFacilities.center.x - layout.playerFacilities.size.x * 0.5f,
+    const float farTunnelEdge = (tunnelZ - tunnelHalfWidth) / outerRadii.y;
+    const float shellNearX = outerRadii.x * std::sqrt(1.0f - farTunnelEdge * farTunnelEdge);
+    layout.playerRoute = rectangle(layout.stadiumCenter.x + shellNearX,
+                                   layout.parking.center.x - layout.parking.size.x * 0.5f,
                                    serviceZ - tunnelHalfWidth, serviceZ + tunnelHalfWidth);
     const float tunnelStart = std::asin((tunnelZ - tunnelHalfWidth) / outerRadii.y);
     const float tunnelEnd = std::asin((tunnelZ + tunnelHalfWidth) / outerRadii.y);
@@ -79,27 +87,31 @@ StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
 
     const float entranceX = layout.stadiumCenter.x + layout.mainEntrance.x;
     const float entranceZ = layout.stadiumCenter.z + layout.mainEntrance.y;
-    const float plazaBack = 35.0f * scale;
-    const float plazaFront = 37.0f * scale;
+    const float plazaBack = 34.0f * scale;
+    const float plazaFront = 38.3f * scale;
     const float spineLeft = 41.0f * scale;
     const float spineRight = 45.0f * scale;
     const float pathHalfWidth = 2.0f * scale;
-    const auto publicApproach = [&](const Footprint& building) {
-        const float facadeZ = building.center.y + building.size.y * 0.5f;
-        return rectangle(spineRight, building.center.x + pathHalfWidth, facadeZ, facadeZ + 3.0f * scale);
-    };
     const float shopFront = layout.fanShop.center.y + layout.fanShop.size.y * 0.5f;
+    const float validationZ = entranceZ + 3.0f * scale;
+    layout.turnstiles = {{{entranceX - 1.43f * scale, validationZ},
+                          {entranceX + 1.43f * scale, validationZ}}};
+    const float serviceWalkX = layout.operationsCenter.center.x - 4.0f * scale;
+    const float operationsFront = layout.operationsCenter.center.y + layout.operationsCenter.size.y * 0.5f;
+    const float laneBack = layout.serviceLane.center.y - layout.serviceLane.size.y * 0.5f;
     layout.paths = {{
-        rectangle(-gateHalfWidth, gateHalfWidth, plazaFront, front),
+        rectangle(-gateHalfWidth, -1.f*scale, plazaFront, front),
         rectangle(entranceX - pathHalfWidth, layout.fanShop.center.x + pathHalfWidth, plazaBack, plazaFront),
-        rectangle(entranceX - pathHalfWidth, entranceX + pathHalfWidth, entranceZ, plazaBack),
+        rectangle(entranceX - pathHalfWidth, entranceX + pathHalfWidth, entranceZ - 2.6f * scale, plazaBack),
         rectangle(spineLeft, spineRight, serviceZ + tunnelHalfWidth, plazaBack),
-        publicApproach(layout.playerFacilities),
-        publicApproach(layout.ticketOffice),
         rectangle(layout.fanShop.center.x - pathHalfWidth, layout.fanShop.center.x + pathHalfWidth,
                   shopFront, plazaBack),
+        layout.ticketCourt,
+        rectangle(spineLeft, spineRight, operationsFront, serviceZ + tunnelHalfWidth),
+        rectangle(spineLeft, serviceWalkX + 1.15f * scale, operationsFront, laneBack),
+        rectangle(entranceX - 2.65f * scale, entranceX + 2.65f * scale,
+                  plazaBack, validationZ + 1.13f * scale),
     }};
-    layout.seats = makeSeatPlacements(layout);
     return layout;
 }
 

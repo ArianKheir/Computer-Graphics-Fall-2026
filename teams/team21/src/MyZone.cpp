@@ -1,7 +1,14 @@
 #include "Geometry.h"
+#include "Fountain.h"
+#include "Motion.h"
+#include "Flight.h"
 #include "CivicBuildings.h"
 #include "Palace.h"
 #include "SquareGarden.h"
+
+#include <chrono>
+#include <cmath>
+#include <ctime>
 
 namespace team21 {
 namespace {
@@ -34,27 +41,26 @@ void drawSquare(const citylab::PlotInfo& plot) {
     rectangle(0, path, 37, plot.width - 8, 5.5f, paving);
     rectangle(0, path, -23, plot.width - 30, 7, paving);
     for (float side : {-1.0f, 1.0f}) {
-    drawSidePaths(side, halfWidth, halfDepth, plot.depth);
+        drawSidePaths(side, halfWidth, halfDepth, plot.depth);
     }
     rectangle(0, path, -44, plot.width - 8, 3.2f, paving);
 }
 
-constexpr GLuint appearanceListCount = static_cast<GLuint>(Accent::count);
-constexpr GLsizei listCount = 1 + 2 * appearanceListCount;
+constexpr GLsizei listCount = 4;
 
-void compileAppearanceLists(GLuint base, bool night) {
-    for (GLuint i = 0; i < appearanceListCount; ++i) {
-        const auto accent = static_cast<Accent>(i);
-        glNewList(base + i, GL_COMPILE);
-
-        if (accent == Accent::ground) {
-            drawGardenGroundAccents(night);
-        } else if (night) {
-            emission(warmWhite(accentStrength(accent)));
-        }
-
-        glEndList();
-    }
+double localClockSeconds() {
+    using namespace std::chrono;
+    const auto now = system_clock::now();
+    const auto whole = time_point_cast<seconds>(now);
+    const auto stamp = system_clock::to_time_t(whole);
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &stamp);
+#else
+    localtime_r(&stamp, &local);
+#endif
+    return (local.tm_hour % 12) * 3600 + local.tm_min * 60 + local.tm_sec
+           + duration<double>(now - whole).count();
 }
 
 }  // namespace
@@ -66,33 +72,89 @@ public:
     }
 
     void init(citylab::Context& ctx) override {
+        flight_.init();
+        exhibit_.init(ctx);
+        reset();
         addPalaceColliders(ctx);
         addCivicColliders(ctx);
         addGardenColliders(ctx);
+        garden_.init();
 
         scenery_ = glGenLists(listCount);
         if (scenery_ == 0) return;
 
-        compileAppearanceLists(scenery_ + 1, false);
-        compileAppearanceLists(scenery_ + 1 + appearanceListCount, true);
-        glNewList(scenery_, GL_COMPILE);
-        drawScenery(ctx.plot(), {true, false});
-        glEndList();
+        // Record static day and night scenery so each draw replays a flat list.
+        for (GLuint i = 0; i < listCount; ++i) {
+            glNewList(scenery_ + i, GL_COMPILE);
+            drawScenery(ctx.plot(), {bool(i & 1), bool(i & 2)});
+            glEndList();
+        }
+    }
+
+    void reset() override {
+        flight_.reset();
+        exhibit_.reset();
+        doors_ = {};
+        fountain_.reset();
+        time_ = 0;
+        wind_ = 1;
+        distant_ = false;
+        cityMode_ = false;
+        pending_ = {};
+        localSeconds_ = localClockSeconds();
+        seconds_ = static_cast<float>(localSeconds_);
+    }
+
+    void onKey(int key) override {
+        if (key == 'p') pending_.guide = !pending_.guide;
+        if (key == 'm') pending_.exhibit = true;
+        if (key == 'o') pending_.doors = !pending_.doors;
+        if (key == 'f') pending_.pattern = !pending_.pattern;
+        if (key == 't') pending_.clock = !pending_.clock;
     }
 
     void update(const citylab::Frame& frame) override {
+        if (pending_.guide) flight_.toggleGuide();
+        if (pending_.exhibit) exhibit_.activate();
+        if (pending_.doors) doors_.reverse();
+        if (pending_.pattern) fountain_.togglePattern();
+        if (pending_.clock) cityMode_ = !cityMode_;
+        pending_ = {};
+
+        time_ = static_cast<float>(frame.time);
+        wind_ = 1 + 0.28f * std::sin(0.81f * time_) + 0.14f * std::sin(1.73f * time_);
+        flight_.update(frame.dt);
+        exhibit_.update(frame.dt);
+        doors_.update(frame.dt);
+        fountain_.update(frame.dt, wind_);
+        // CityLab smooths long frames. Correct drift after stalls or a clock change.
+        constexpr double dialPeriod = 12 * 3600;
+        localSeconds_ = std::fmod(localSeconds_ + frame.dt, dialPeriod);
+        const double wall = localClockSeconds();
+        if (std::abs(wall - localSeconds_) > 0.10) localSeconds_ = wall;
+        seconds_ = static_cast<float>(cityMode_ ? std::fmod(frame.timeOfDay * 3600.0, dialPeriod)
+                                               : localSeconds_);
+        // Hysteresis prevents repeated detail changes near the viewing threshold.
+        const float distance = glm::length(frame.cameraPosition);
+        distant_ = distance > (distant_ ? 74.0f : 82.0f);
         night_ = frame.daylight < nightDaylightThreshold;
     }
 
     void draw(const citylab::Context& ctx) const override {
+        const Appearance appearance{night_, distant_};
         if (night_) enableNightLights();
         if (scenery_ != 0) {
-            // The one geometry list resolves its appearance slots against this base.
-            glListBase(scenery_ + 1 + (night_ ? appearanceListCount : 0));
-            glCallList(scenery_);
+            glCallList(scenery_ + (distant_ ? 2 : 0) + (night_ ? 1 : 0));
         } else {
-            drawScenery(ctx.plot(), {false, night_});
+            drawScenery(ctx.plot(), appearance);
         }
+        flight_.draw();
+        exhibit_.draw();
+        drawPalaceDoors(doors_.angle);
+        fountain_.draw(night_, distant_);
+        drawClockHands(seconds_);
+        drawFlag(time_, wind_);
+        garden_.draw(time_, wind_, appearance);
     }
 
 private:
@@ -103,8 +165,22 @@ private:
         drawSquareGarden(appearance);
     }
 
+    Flight flight_;
+    Exhibit exhibit_;
+    PalaceDoors doors_;
+    Fountain fountain_;
+    GardenMotion garden_;
     GLuint scenery_ = 0;
+    bool distant_ = false;
     bool night_ = false;
+    bool cityMode_ = false;
+    struct Commands {
+        bool guide = false, exhibit = false, doors = false, pattern = false, clock = false;
+    } pending_;
+    double localSeconds_ = 0;
+    float seconds_ = 0;
+    float time_ = 0;
+    float wind_ = 1;
 };
 
 }  // namespace team21
