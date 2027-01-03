@@ -7,6 +7,8 @@
 
 namespace team06 {
 
+const std::array<std::array<Vec, 4>, 56>& counterformShadowMesh();
+
 class CourtyardSculpture {
 public:
     ~CourtyardSculpture();
@@ -14,7 +16,9 @@ public:
     void reset();
     void update(double time);
     void toggleGuide() { showGuide_ = !showGuide_; }
-    void draw() const;
+    void draw(float lightLevel) const;
+    glm::mat4 poseMatrix() const;
+    static Vec lampSocket();
 
 private:
     static constexpr int kSegments = 4;

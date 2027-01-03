@@ -2,6 +2,8 @@
 
 Phase 1 · Build the Plot · `team06` · Culture & Education · `CU-6` · 80 × 100 m
 
+[Phase 3 report and evidence](#phase-3)
+
 | Member | Student ID | GitHub |
 |---|---|---|
 | Arian Kheirandish | 40231413 | `ArianKheir` |
@@ -39,8 +41,8 @@ The pottery studio, kiln, wheels, shelves, and basin are removed. Trees, beds, a
 ![Recessed checkerboard vortex in the near wall](report/wall-vortex.png)
 ![Straight partition and optical-room side doorway](report/corridor-entry.png)
 ![Faceted main-hall ceiling](report/faceted-ceiling.png)
-![Yellow maze interior](report/backrooms.png)
-![View through the maze's exterior entrance](report/backrooms-entry.png)
+![Yellow maze interior](report/backrooms.jpg)
+![View through the maze's exterior entrance](report/backrooms-entry.jpg)
 
 ## Phase 1 coverage
 
@@ -140,8 +142,8 @@ The shear coefficient is at index 8. Only X uses Z; Y, Z and w pass through.
 
 The current interior PNGs above use CityLab's `--screenshot` command at fixed noon camera poses. Current gate and aerial PNGs come from the checker. Original F12 images remain as historical evidence for the unchanged door experiment, Print Room, ribbon, and mosaic.
 
-- [Current gate at a visitor’s eye height](report/gate-current.png)
-- [Current aerial view](report/aerial-current.png)
+- [Current gate at a visitor’s eye height](report/gate-current.jpg)
+- [Current aerial view](report/aerial-current.jpg)
 - [Close view of *Unfolding*](report/ribbon.jpg)
 - [Red Room interior](report/red-room.png)
 - [Optical corridor](report/optical-corridor.png)
@@ -149,7 +151,7 @@ The current interior PNGs above use CityLab's `--screenshot` command at fixed no
 - [David Lynch portrait](report/lynch-portrait.png)
 - [Print Room interior](report/print-room.jpg)
 - [Faceted main-hall ceiling](report/faceted-ceiling.png)
-- [Backrooms installation](report/backrooms.png)
+- [Backrooms installation](report/backrooms.jpg)
 - [Mosaic Terrace](report/mosaic-terrace.jpg)
 
 ## Contributions and sources
@@ -315,3 +317,169 @@ The trunk pivots at the fixed base origin. Its transform carries the crown pivot
 The stock `check team06` and `lint team06` passed. A separate 24-second run with the route guide on and the floor scrolling captured 180 poses, with at most 72,696 vertices and zero outside the plot. It verified that **P** adds and removes the guide and that **F8** restores the displayed geometry. A separate 180-second mixed-step simulation held 192 active drops throughout and measured a maximum drop radius of 2.157 m inside the 2.54 m water surface.
 
 Sadra Shadmehry contributed the original tree, curtains, Backrooms chair, checkerboard floor and entrance animations. Arian Kheirandish directed the courtyard additions and Phase 2 completion, including the kinetic sculpture, fountain placement, and report. [Contributions and sources](#contributions-and-sources)
+
+## Phase 3
+
+### Light the Plot · Afterimage
+
+**Afterimage** opens the gallery after dark. Amber drawn along the main entrance and walkway leads to the Exhibition Hall. A cooler Print Room window exposes the press and proofs, while mint strips identify the Backrooms doorway. Counterform carries a teal lamp that travels around Unfolding. The two ribbons remain visible from the street, and the amber fountain spotlight gives the ceramic and polished finishes a shared pool of light.
+
+```sh
+python3 tools/citylab.py run team06 --time 20:30
+python3 tools/citylab.py check team06
+python3 tools/citylab.py pack team06 --phase 3
+```
+
+| Key | Action |
+|---|---|
+| **N** | Display sampled vertex normals as turquoise lines on the handmade meshes. |
+| **B** | Switch the entrance canopy between per-vertex smooth normals and per-triangle face normals. |
+| **M** | Switch limestone paving between trilinear mipmaps and linear minification of the base image. |
+| **I** | Toggle ambient RGB on the gallery's lights for the comparison. The city lighting still runs. |
+| **V** | Show the magenta Bézier midpoint and the projected roof-corner markers. |
+| **1**, **2**, **3** | Change the courtyard spotlight direction, cutoff and exponent, respectively. |
+| **O**, **P**, **F8** | Hold the entry doors open, toggle the Bézier route guide, or reset the animations and study controls. |
+| **F6**, **F7**, **F12** | Pause the city clock, advance it by an hour, or save a CityLab screenshot. |
+
+### Required minimums
+
+| Brief requirement | Team 06 implementation |
+|---|---|
+| Unit outward normals and a key to inspect them | **N** uses the actual normals and vertices emitted by the authored geometry. Hard edges use separate face normals. Curves use geometric derivatives or averaged profile tangents. [MeshNormals.cpp](src/MeshNormals.cpp), [GalleryGeometry.cpp](src/GalleryGeometry.cpp), [SurrealInterior.cpp](src/SurrealInterior.cpp), [CourtyardAnimation.cpp](src/CourtyardAnimation.cpp), [MirrorSculpture.cpp](src/MirrorSculpture.cpp) |
+| Revolution with ≥5 profile points and ≥16 slices. Bicubic patch at ≥10 × 10 with smooth vertex normals. | The basin rim uses 11 profile points, 48 angular divisions and exact seam reuse. The hall entrance canopy uses two joined 12 × 12 bicubic patches with analytic vertex normals. [CourtyardAnimation.cpp](src/CourtyardAnimation.cpp), [EntranceAwning.cpp](src/EntranceAwning.cpp) |
+| Day and night light counts, at least one moving light, and at least one attenuated point light | Four positional lights, including Counterform's moving light. The checker sees zero local lights by day and four at night. [GalleryLighting.cpp](src/GalleryLighting.cpp), [MyZone.cpp](src/MyZone.cpp) |
+| Explicit ambient, diffuse and specular per light | Each lamp has independently specified RGB components, with nonzero ambient values below its diffuse values. The show fades with `Frame::daylight`. [GalleryLighting.cpp](src/GalleryLighting.cpp) |
+| Readable night route to ≥2 buildings, visible landmark, a pool of point light, and ≥3 emissive surfaces | Visitor-height gate view shows the paths, Exhibition Hall, Print Room and Unfolding. Hall jambs, the Print Room lamps, Backrooms doorway, paving studs and moving lens emit after dusk. The 10 × 7.5 m fountain receiver places a vertex at most 0.46 m apart per grid axis. [GalleryLighting.cpp](src/GalleryLighting.cpp), [MyZone.cpp](src/MyZone.cpp) |
+| Matte, semi-gloss, polished and emissive materials | The fountain court groups matte basalt and limestone, glazed mosaic and polished water or metal under the same lamp. See the material table. [GalleryLighting.h](src/GalleryLighting.h), [CourtyardAnimation.cpp](src/CourtyardAnimation.cpp) |
+| Day shadows from ≥3 objects including ≥2 buildings. Point-light and moving shadows. | All three buildings and the moving Counterform cast projected sun shadows. The bollard beside the fountain casts a divergent shadow from the courtyard lamp. [GalleryShadows.cpp](src/GalleryShadows.cpp) |
+| ≥4 texture images on ≥4 surfaces, a real-scale repeat, mipmaps, and texture on a required curved surface | Eight distinct images on eight surfaces. The ninth texture object uploads a second copy of the limestone image for the filter study. Both required curved surfaces are textured. [Texture table](#textures) |
+| Existing structures, animations and exterior collisions | The Exhibition Hall, Print Room and Backrooms remain walkable from their existing entrances, and the fixed walls retain colliders. Glazed Print Room window bays now have a continuous collider. Counterform and the fountain remain visible at the gate. The doors, curtains, tree, checkerboard and Backrooms chair retain their Phase 2 behavior. [MyZone.cpp](src/MyZone.cpp), [CourtyardAnimation.cpp](src/CourtyardAnimation.cpp) |
+
+### Lights
+
+Positions are in plot-local metres. Each row uses constant attenuation `Kc = 1`. Multiply ambient, diffuse and specular RGB by `f = 1 − smoothstep(0.10, 0.52, frame.daylight)`. The lamps are enabled when `f > 0` and reach full output at daylight ≤ 0.10. In the **I** study, only the four local ambient RGB values go to zero.
+
+| ID and role | Type and position | Ambient RGB | Diffuse RGB | Specular RGB | Kc, Kl, Kq | Half intensity |
+|---|---|---|---|---|---|---|
+| 1 · Hall entrance | Warm point, (0, 4.65, −8.00) | (.18, .10, .055) | (1, .73, .45) | (1, .82, .56) | (1, .035, .003) | 13.33 m |
+| 2 · Print Room | Cool-white point, (−27.60, 4.10, 14.50) | (.085, .105, .11) | (.72, .88, .94) | (.80, .91, 1) | (1, .045, .004) | 11.16 m |
+| 3 · Fountain court | Amber spotlight from (6.50, 4.60, 42.00) toward (9.30, 0, 42.35) | (.12, .077, .035) | (1, .80, .55) | (1, .91, .73) | (1, .040, .006) | 10.00 m on axis |
+| 4 · Counterform | Teal point at the ribbon's mounted lens, with the same translation, tangent frame and roll as the sculpture | (.035, .078, .084) | (.31, .82, .94) | (.42, .93, 1) | (1, .025, .005) | 11.86 m |
+
+For light 3, `1 / (1 + .040d + .006d²) = .5` gives `.006d² + .040d = 1`, with positive root 10 m. The other roots use their row's coefficients. The sculpture lamp position is `poseMatrix() · vec4(lampSocket(),1)` each frame. The socket lies 0.22 m below a sample on the back of the ribbon and connects via a small bracket. The fixed-function spotlight is scoped to the fountain court receiver, basin, pier and drops.
+
+### Materials
+
+The ambient and diffuse coefficients in the table are tracked by `GL_COLOR_MATERIAL`. With a texture bound, the evaluated lighting is then multiplied by the sampled image. A material that uses one of the sculpture's existing vertex palettes shows the palette range by reference to its code.
+
+| Finish and parts | Ambient / diffuse RGB | Specular RGB | Emission RGB and shininess |
+|---|---|---|---|
+| Matte paving | `kPavingTint` (.90, .88, .83) | (0, 0, 0) | 0, 0 |
+| Matte basalt pier and mast | `kBasalt` (.21, .23, .26) | (0, 0, 0) | 0, 0 |
+| Matte plaster, fabric, planting and other default faces | Named palette colors, including limestone (.90, .82, .66) and the red curtain tones | (0, 0, 0) | 0, 0 |
+| Semi-gloss basin mosaic and canopy | (1, 1, 1), with a cooler (.88, .98, 1) canopy underside | `kCeramicHighlight` (.39, .42, .44) | 0, 12 |
+| Polished basin water and pier cap | (.10, .35, .42) water and (.86, .83, .76) cap | `kPolishedHighlight` (.91, .93, .97) | 0, 90 |
+| Polished Unfolding and hall mirror | Ribbon palette and mirror (.94, .96, 1) | (.91, .78, .57) ribbon and (.98, .98, .98) mirror | 0, 84 ribbon and 104 mirror |
+| Painted Counterform and glazed door accents | Counterform copper, rose, enamel and charcoal, plus the teal and glaze door palettes | (.48, .35, .25) ribbon and (.23, .23, .23) doors | 0, 38 ribbon and 18 doors |
+| Seat wood, maze wood and fountain drops | Wood frame colors and age-varying blue droplets | (.12, .09, .06) seats, (.12, .12, .12) maze wood, (.52, .65, .70) droplets | 0, 10 seats, 12 maze wood, 60 drops |
+| Emissive jambs, studs, ceiling diffusers and moving lens | Amber (1, .56, .25), ivory (.95, .91, .69), and mint (.28, .84, .83) scaled per fixture | (0, 0, 0) | Colored emission fades with `f` and shininess is 0. Jamb emission is tint × (.008 + .76f). The moving lens uses tint × (.008 + .88f). The maze ceiling uses (.56, .60, .32) × (.08 + .92f). |
+| Print Room glass | (.40, .66, .61) | (.36, .42, .48) | (.28, .84, .83) × .27f, 12 |
+
+Paving has about 4.29× the basalt's red diffuse coefficient, 3.83× its green and 3.19× its blue. The materials photo shows the dark pier, tiled basin and polished water/cap from one viewpoint. The tiles give a broad luster around the rim, while the water and cap give sharper reflections. Emissive fixtures remain apparent on faces turned away from the lamps.
+
+### Textures
+
+| Image / surface | Dimensions and tile size | Filtering | Source and permissions |
+|---|---|---|---|
+| Staggered limestone / gate path and forecourt | 512 × 512, 4.8 × 4.8 m repeat, eight 0.60 m slabs per side over a 66 m court | Repeat, linear magnification and trilinear mipmaps. **M** uses a linear base-level copy for comparison | Original, `makePaving()` |
+| Woven canopy / hall entrance canopy | 128 × 128, eight repeats along the ~8–9.4 m span, one across the ~2.0–2.3 m depth. `U = 4(h + u), V = v` for half `h = 0, 1` | Repeat and trilinear mipmaps for the fabric weave and continuous join | Original, `makeAwningWeave()` |
+| Teal-and-ochre mosaic / fountain rim | 256 × 128, eight repeats around the rim (about 2.1 m per tile image at r = 2.7 m), one across the 1.1183 m profile | Repeat and trilinear mipmaps. The band pattern meets at the angular seam | Original, `makeMosaic()` |
+| Diamond wallpaper / Backrooms walls | 128 × 128, 1.25 × 1.25 m repeat | Repeat and trilinear mipmaps for receding passages | Original, `makeBackroomsTexture(0)` |
+| Worn carpet / Backrooms floor | 128 × 128, .625 × .625 m repeat | Repeat and trilinear mipmaps for low viewing angles | Original, `makeBackroomsTexture(1)` |
+| T-grid / Backrooms ceiling | 128 × 128, 1.10 × 1.10 m repeat | Repeat and trilinear mipmaps for the long ceiling | Original, `makeBackroomsTexture(2)` |
+| David Lynch portrait / rear hall frame | 657 × 1024, one 2.631 × 4.10 m image on the frame | Clamp to edge and trilinear mipmaps, to keep frame edges clean and the portrait stable at distance | Alan Light, CC BY 2.0. [Asset credit](assets/README.md) |
+| Room environment / mirror sculpture | 512 × 256, one 360° × 180° angular map, so its physical scale depends on the reflected rays | Repeat and trilinear mipmaps. Face-local U unwrap keeps the longitude seam from crossing a polygon. | Original room map incorporating the credited CC BY 2.0 portrait. [Asset credit](assets/README.md) |
+
+Textures are created or loaded through the SDK in `FoldGallery::init()`. The existing mirror is an environment-map approximation from the center of the sculpture. It has no self-reflection, per-vertex parallax correction or live lighting baked into the image.
+
+### Math in code
+
+#### Hand calculation of a face normal and one light
+
+Use a hand-emitted forecourt cell in `pavers()`, at column 11 and row 19 of the 21 × 26 main paving grid. Its near-left corner is `A = (0.797619, .045, −8.692308)`. Its next two vertices are `B = A + (1.595238, 0, 0)` and `C = A + (1.595238, 0, −1.615385)`. Thus `(B−A) × (C−A) = (0, 2.576923, 0)` and the unit normal is `N = (0,1,0)` as submitted to OpenGL.
+
+At full night, light 1 lies at `Q = (0, 4.65, −8)`. The vector `Q−A = (−.797619, 4.605, .692308)` has length 4.724565 m, so `max(N·L,0) = 4.605 / 4.724565 = .974693`, and `a = 1 / (1 + .035d + .003d²) = .811475`. Before sampling the texture, the two RGB contributions of light 1 are
+
+- `a × materialAmbient × lightAmbient = (.131459, .071410, .037044)`.
+- `a × max(N·L,0) × materialDiffuse × lightDiffuse = (.711845, .508099, .295416)`.
+
+The matte material has zero specular RGB. Fixed-function lighting accumulates the other sources and clamps the primary color. The limestone texture then modulates that color.
+
+#### Revolution and bicubic canopy
+
+The fountain profile lists `(radius, y)` in metres from the exterior foot toward the inside floor.
+
+```text
+(2.62,.05) (2.76,.09) (2.80,.14) (2.80,.36) (2.78,.43) (2.73,.48)
+(2.61,.48) (2.56,.45) (2.54,.40) (2.54,.19) (2.45,.14)
+```
+
+For each of 48 angular intervals, `P(r,y,θ) = (r cos θ, y, r sin θ)`. Rotate each profile segment's unit `(Δy, −Δr)` perpendicular into 3D, averaging adjacent unit perpendiculars at the 9 interior profile points. There are 528 unique geometric grid points, 539 parameter samples with the seam copy, and 960 triangles or 2,880 submitted corners. The last column takes the same angle and normal as the first, with eight complete U repeats between them. The modeled rim meets the basin's interior below its water surface.
+
+The canopy's master control net is in hall-local metres. Columns progress along U and rows along V.
+
+| V row | U0 | U1 | U2 | U3 |
+|---|---|---|---|---|
+| 0 | (−4, 5, 15.92) | (−1.4, 5, 15.92) | (1.4, 5, 15.92) | (4, 5, 15.92) |
+| 1 | (−4, 5, 16.65) | (−2, 5.3, 16.65) | (2, 5.7, 16.65) | (4, 5, 16.65) |
+| 2 | (−4.4, 4.6, 17.30) | (−2, 5.65, 17.55) | (2, 5.95, 17.55) | (4.4, 4.6, 17.30) |
+| 3 | (−4.7, 4.5, 17.90) | (−2, 5.9, 18.25) | (2, 5.9, 18.25) | (4.7, 4.5, 17.90) |
+
+At `u = .5`, the Bernstein weights are `(1,3,3,1)/8`. The four weighted row points are `(0, 5, 15.92)`, `(0, 5.375, 16.65)`, `(0, 5.5, 17.4875)` and `(0, 5.55, 18.1625)`. Applying the same weights in V gives `S(.5,.5) = (0, 5.396875, 17.061875)` in hall space, or `(0, 5.396875, −7.938125)` in plot space. The midpoint sphere uses the hand-computed constants. Each half uses a 13 × 13 sample grid, with 288 triangles per side. The top winding gives `normalize(Sv × Su)`. The underside reverses the winding and normal.
+
+For the **C¹ join**, splitting rows at U = .5 by de Casteljau creates left controls `A` and right controls `B`. For each row `j`, `A[j][3] = B[j][0]` and `3(A[j][3]−A[j][2]) = 3(B[j][1]−B[j][0])`. The shared U tangents for the four rows are `(4.05,0,0)`, `(4.5,.15,0)`, `(4.8,.1125,0)` and `(5.025,0,0)`. The two sides use the same seam curve in V, so its V derivatives match along the join as well.
+
+#### Shadows
+
+Use the analytic intersection of each cast ray with the planar receiver `y = .105 m`. For a point `P` and city unit sun vector `s`, the ray is `P − ts`, with `t = (P.y − .105)/s.y`. At night a point lamp `Q` uses ray `P + t(P−Q)`, with `t = (.105−P.y)/(P.y−Q.y)`. The point-light case diverges with height and distance from the lamp.
+
+At 15:00, `frame.sunDirection ≈ (−.623490,.708580,.330416)` on CU-6. For the front-east upper Print Room roof corner `P = (−16.69,4.77,12.42)`, the solar intersection uses `t ≈ 6.58359` and lands at `(−12.5852,.105,10.2447)`. The **V** sphere has this XZ position, with its center lifted .12 m so it reads above the shadow corner.
+
+The shadows use hulls for the three architectural roofs and 56 projected strips sampled from Counterform's own ribbon, transformed by its current pose. The pier uses its box and the courtyard lamp. Polygons clip to the plot boundaries. The planar stencil pass shades overlapping silhouettes once, blends a translucent slate tint onto the visible ground and releases its stencil bit afterward. The receiver sits above the terrain and below the building floors. The roof hulls omit trim and furniture detail, and the planar receiver cannot carry shadows up walls or onto raised platforms. Day shadows fade at low solar elevation and disappear when the sun sets.
+
+#### Transparent Print Room panes and spotlight study
+
+First draw the opaque Print Room, including its furnishings and mullions, into the depth buffer. Then draw the disjoint panes with depth testing on, depth writes off and `GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA`. Foreground mullions can occlude the glass, while the pane blends with the visible press and proofs behind it. The panes share one plane and don't overlap.
+
+The courtyard light's `GL_SPOT_DIRECTION` points toward the basin, `GL_SPOT_CUTOFF` starts at 32°, and `GL_SPOT_EXPONENT` starts at 8. **1** moves the spot down toward its mast, **2** widens the cutoff to 49°, and **3** sets the exponent to zero for a more even pool inside the cone. See the matched photos below.
+
+### Matched views and F12 evidence
+
+All pictures are CityLab F12 captures. The five comparisons keep the camera fixed within each pair. The times in the view labels refer to the CityLab clock.
+
+| Study | First frame | Second frame |
+|---|---|---|
+| Canopy normals | [Per-face](report/p3-awning-flat.jpg) | [Per-vertex](report/p3-awning-smooth.jpg) |
+| Paving at a shallow angle | [Trilinear mipmaps](report/p3-mip-on.jpg) | [Linear base level](report/p3-mip-off.jpg) |
+| Gallery lights at 21:00 | [With local ambient](report/p3-ambient-on.jpg) | [Local ambient off](report/p3-ambient-off.jpg) |
+| Sun shadow direction | [09:00](report/p3-shadow-am.jpg) | [15:00](report/p3-shadow-pm.jpg) |
+| Whole plot | [12:00](report/p3-overview-day.jpg) | [21:00](report/p3-overview-night.jpg) |
+
+![Gallery entrance at night from visitor eye height](report/p3-gate-night.jpg)
+
+| Evidence | Views |
+|---|---|
+| Geometry and math markers | [Canopy normals](report/p3-normals.jpg), [basin normals](report/p3-basin-normals.jpg), [Bézier midpoint](report/p3-awning-mid.jpg), [projected roof corner](report/p3-shadow-corner.jpg) |
+| Counterform's mounted lamp | [First position](report/p3-moving-a.jpg), [second position](report/p3-moving-b.jpg) |
+| Moving directional shadow | [First position](report/p3-motion-shadow-a.jpg), [second position](report/p3-motion-shadow-b.jpg) |
+| Courtyard materials and point-source shadow | [Matte, glaze and polish](report/p3-materials.jpg), [fountain lamp and pier shadow](report/p3-pool.jpg) |
+| Spotlight variations | [Downward direction](report/p3-spot-direction.jpg), [wider cutoff](report/p3-spot-cutoff.jpg), [zero exponent](report/p3-spot-exponent.jpg) |
+| Entrances and glazing | [Gate by day](report/p3-gate-day.jpg), [Print Room glazing](report/p3-glass.jpg), [Backrooms entry](report/p3-maze-door.jpg) |
+
+### Verification and contributions
+
+The stock checker and lint pass on macOS with zero failures and zero warnings. The checker records 0 day lights, 4 night lights, 9 texture objects and an open 10 m gate. A separate local capture checked submitted handmade normals for unit length and agreement with polygon winding. Phase 1 and 2 evidence above records the earlier design and animation checks.
+
+- **Arian Kheirandish** directed the Phase 3 submission. His follow-up commit added the initial paving and fountain textures and refined the mirror normals.
+- **Sadra Shadmehry** contributed the original surreal exhibits and their Phase 2 movements. His follow-up commit added the initial curved awning, normal display and gallery materials.
+- **AI disclosure:** OpenAI Codex (GPT-6) was used to inspect the brief, implement and refine the Phase 3 code and procedural textures, run validation, capture evidence and prepare the written report. The external photograph and licence are documented in [the asset credit](assets/README.md).

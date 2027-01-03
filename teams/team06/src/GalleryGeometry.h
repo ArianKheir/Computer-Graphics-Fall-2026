@@ -60,8 +60,7 @@ void medallion(float x, float y, float z, float radius, const Vec& rgb, int slic
 void artwork(int edition);
 void seat();
 void bollard();
-void normalLine(const Vec& origin, const Vec& normal);
-void galleryDoor(bool normalsOnly = false);
+void galleryDoor();
 void foldedRoof(const Vec& accent);
 void paperSail(const Vec& tint);
 void ribbon();
@@ -95,7 +94,6 @@ struct InteriorImages {
     GLuint ceiling = 0;
     GLuint mirror = 0;
     GLuint mosaic = 0;
-    GLuint paving = 0;
 };
 
 }  // namespace team06

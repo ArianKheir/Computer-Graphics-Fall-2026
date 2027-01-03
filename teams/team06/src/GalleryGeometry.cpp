@@ -1,3 +1,4 @@
+#include "MeshNormals.h"
 #include "GalleryGeometry.h"
 
 #include <array>
@@ -9,17 +10,17 @@ namespace {
 using namespace palette;
 
 void vertex(const Vec& point) {
-    glVertex3f(point.x, point.y, point.z);
+    meshVertex(point.x, point.y, point.z);
 }
 
 void normal(const Vec& a, const Vec& b, const Vec& c) {
     const Vec n = glm::normalize(glm::cross(b - a, c - a));
-    glNormal3f(n.x, n.y, n.z);
+    meshNormal(n.x, n.y, n.z);
 }
 
 void quad(const Vec& a, const Vec& b, const Vec& c, const Vec& d) {
     const Vec n = glm::normalize(glm::cross(c - a, d - b));
-    glNormal3f(n.x, n.y, n.z);
+    meshNormal(n.x, n.y, n.z);
     vertex(a);
     vertex(b);
     vertex(c);
@@ -39,18 +40,18 @@ void extrusion(const std::array<glm::vec2, N>& profile, float halfDepth) {
     const auto at = [&](std::size_t i, float z) {
         return Vec{profile[i].x, profile[i].y, z};
     };
-    glBegin(GL_TRIANGLES);
+    meshBegin(GL_TRIANGLES);
     for (std::size_t i = 1; i + 1 < N; ++i) {
         triangle(at(0, halfDepth), at(i, halfDepth), at(i + 1, halfDepth));
         triangle(at(0, -halfDepth), at(i + 1, -halfDepth), at(i, -halfDepth));
     }
-    glEnd();
-    glBegin(GL_QUADS);
+    meshEnd();
+    meshBegin(GL_QUADS);
     for (std::size_t i = 0; i < N; ++i) {
         const auto j = (i + 1) % N;
         quad(at(i, -halfDepth), at(j, -halfDepth), at(j, halfDepth), at(i, halfDepth));
     }
-    glEnd();
+    meshEnd();
 }
 
 constexpr int kRibbonSections = 48;
@@ -104,16 +105,16 @@ void taperedBark(const Branch& shape, bool trunk) {
         };
         const Vec tangent = -shape.across(t) * std::sin(a) - Vec{0, 0, std::cos(a)};
         const Vec n = glm::normalize(glm::cross(tangent, onRing(last) - onRing(first)));
-        glNormal3f(n.x, n.y, n.z);
+        meshNormal(n.x, n.y, n.z);
         vertex(shape.center(t) + outward * (shape.radius * radii[ring]));
     };
     for (std::size_t ring = 0; ring + 1 < levels.size(); ++ring) {
-        glBegin(GL_QUAD_STRIP);
+        meshBegin(GL_QUAD_STRIP);
         for (int side = 0; side <= sides; ++side) {
             barkVertex(ring + 1, side);
             barkVertex(ring, side);
         }
-        glEnd();
+        meshEnd();
     }
     for (const std::size_t ring : {std::size_t{0}, levels.size() - 1}) {
         const float t = levels[ring];
@@ -121,15 +122,15 @@ void taperedBark(const Branch& shape, bool trunk) {
         const Vec up{-across.y, across.x, 0.0f};
         const Vec axis = ring == 0 ? -up : up;
         const float radius = shape.radius * radii[ring];
-        glBegin(GL_TRIANGLE_FAN);
+        meshBegin(GL_TRIANGLE_FAN);
         color(kBark * 0.94f);
-        glNormal3f(axis.x, axis.y, axis.z);
+        meshNormal(axis.x, axis.y, axis.z);
         vertex(shape.center(t));
         for (int side = 0; side <= sides; ++side) {
             const float a = (ring == 0 ? -1.0f : 1.0f) * side * kFullTurn / sides;
             vertex(shape.center(t) + radius * (across * std::cos(a) - Vec{0, 0, std::sin(a)}));
         }
-        glEnd();
+        meshEnd();
     }
 }
 
@@ -143,14 +144,14 @@ void mapleLeaf(const Vec& tint) {
     }};
     constexpr std::array<int, 5> left{4, 5, 0, 1, 2};
     constexpr std::array<int, 5> right{8, 9, 0, 5, 6};
-    glBegin(GL_TRIANGLES);
+    meshBegin(GL_TRIANGLES);
     for (std::size_t i = 0; i + 1 < left.size(); ++i) {
         color(tint * 0.86f);
         triangle(edge[3], edge[left[i]], edge[left[i + 1]]);
         color(tint);
         triangle(edge[7], edge[right[i]], edge[right[i + 1]]);
     }
-    glEnd();
+    meshEnd();
 }
 
 void foliageSpray(const Branch& tip, Foliage foliage, float variation) {
@@ -171,11 +172,11 @@ void foliageSpray(const Branch& tip, Foliage foliage, float variation) {
         const Vec petiole = anchor + Vec{radius * std::cos(a), 0.26f - 0.18f * radius,
                                          0.86f * radius * std::sin(a)};
         color(kTwig);
-        glBegin(GL_LINES);
-        glNormal3f(0, 1, 0);
+        meshBegin(GL_LINES);
+        meshNormal(0, 1, 0);
         vertex(anchor);
         vertex(petiole);
-        glEnd();
+        meshEnd();
 
         MatrixFrame leaf;
         glTranslatef(petiole.x, petiole.y, petiole.z);
@@ -226,7 +227,7 @@ void block(const Vec& center, const Vec& size, const Vec& rgb) {
     glTranslatef(center.x, center.y, center.z);
     glScalef(size.x, size.y, size.z);
     color(rgb);
-    citylab::shapes::box(1.0f, 1.0f, 1.0f);
+    if (!drawingNormalOverlay()) citylab::shapes::box(1.0f, 1.0f, 1.0f);
 }
 
 void beam(const Vec& from, const Vec& to, float width, float depth, const Vec& rgb) {
@@ -242,14 +243,14 @@ void surface(float x, float y, float z, float width, float depth, const Vec& rgb
     MatrixFrame part;
     glTranslatef(x, y, z);
     color(rgb);
-    citylab::shapes::plane(width, depth);
+    if (!drawingNormalOverlay()) citylab::shapes::plane(width, depth);
 }
 
 void medallion(float x, float y, float z, float radius, const Vec& rgb, int slices) {
     MatrixFrame part;
     glTranslatef(x, y, z);
     color(rgb);
-    citylab::shapes::disk(radius, slices);
+    if (!drawingNormalOverlay()) citylab::shapes::disk(radius, slices);
 }
 
 // A framed study of folded paper. The surface and relief are separate geometry.
@@ -263,7 +264,7 @@ void artwork(int edition) {
     MatrixFrame paper;
     glTranslatef(0.0f, 0.0f, 0.14f);
     glRotatef(11.0f * edition - 13.0f, 0.0f, 0.0f, 1.0f);
-    glBegin(GL_TRIANGLES);
+    meshBegin(GL_TRIANGLES);
     const Vec left{-0.74f, -0.28f, 0.0f}, top{-0.14f, 0.49f, 0.0f};
     const Vec right{0.74f, 0.24f, 0.0f}, base{0.30f, -0.48f, 0.0f};
     const Vec fold{0.02f, 0.04f, 0.15f};
@@ -275,7 +276,7 @@ void artwork(int edition) {
     triangle(right, fold, base);
     color(bronze);
     triangle(base, fold, left);
-    glEnd();
+    meshEnd();
 }
 
 void seat() {
@@ -296,28 +297,11 @@ void bollard() {
     block({0.0f, 0.81f, 0.0f}, {0.24f, 0.06f, 0.24f}, bronze);
 }
 
-void normalLine(const Vec& origin, const Vec& normal) {
-    vertex(origin);
-    vertex(origin + 0.32f * normal);
-}
-
-void galleryDoor(bool normalsOnly) {
+void galleryDoor() {
     constexpr std::array<glm::vec2, 6> outline{{
         {-1.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 2.50f}, {0.70f, 2.80f},
         {-0.70f, 2.80f}, {-1.0f, 2.50f},
     }};
-    if (normalsOnly) {
-        glBegin(GL_LINES);
-        for (std::size_t i = 0; i < outline.size(); ++i) {
-            const auto edge = outline[(i + 1) % outline.size()] - outline[i];
-            const Vec mid{outline[i] + edge * 0.5f, 0};
-            normalLine(mid, glm::normalize(Vec{edge.y, -edge.x, 0}));
-            normalLine({mid.x, mid.y, 0.075f}, {0, 0, 1});
-            normalLine({mid.x, mid.y, -0.075f}, {0, 0, -1});
-        }
-        glEnd();
-        return;
-    }
     Finish paint(Vec{0.23f}, 18);
     color(teal);
     extrusion(outline, 0.075f);
@@ -342,7 +326,7 @@ void foldedRoof(const Vec& accent) {
         return Vec{x, 0.60f + 0.80f * x + clearance, z};
     };
     // Alternating standing-seam panels follow the slope of the folded roof.
-    glBegin(GL_QUADS);
+    meshBegin(GL_QUADS);
     for (int panel = 0; panel < 10; ++panel) {
         const float a = -0.495f + panel * 0.099f;
         const float b = a + 0.088f;
@@ -353,13 +337,13 @@ void foldedRoof(const Vec& accent) {
         quad(onRoof(b, -0.495f, 0.013f), onRoof(b, 0.495f, 0.013f),
              onRoof(b + 0.004f, 0.495f, 0.013f), onRoof(b + 0.004f, -0.495f, 0.013f));
     }
-    glEnd();
+    meshEnd();
 }
 
 void ribbon() {
     Finish metal({0.91f, 0.78f, 0.57f}, 84);
     constexpr std::array<Vec, 4> faces{clay, bronze, amber, porcelain};
-    glBegin(GL_QUADS);
+    meshBegin(GL_QUADS);
     for (int i = 0; i < kRibbonSections; ++i) {
         const auto current = ribbonSection(i);
         const auto next = ribbonSection((i + 1) % kRibbonSections);
@@ -369,7 +353,7 @@ void ribbon() {
             quad(current[face], next[face], next[adjacent], current[adjacent]);
         }
     }
-    glEnd();
+    meshEnd();
 }
 
 void paperSail(const Vec& tint) {
@@ -380,7 +364,7 @@ void paperSail(const Vec& tint) {
     constexpr Vec crease{-0.08f, 0.48f, 0.29f};
     constexpr Vec thickness{0.0f, 0.0f, 0.026f};
     constexpr std::array<float, 6> shades{0.92f, 1.0f, 0.80f, 0.66f, 0.71f, 0.86f};
-    glBegin(GL_TRIANGLES);
+    meshBegin(GL_TRIANGLES);
     for (std::size_t i = 0; i < edge.size(); ++i) {
         const Vec a = edge[i];
         const Vec b = edge[(i + 1) % edge.size()];
@@ -388,15 +372,15 @@ void paperSail(const Vec& tint) {
         triangle(crease, a, b);
         triangle(crease - thickness, b - thickness, a - thickness);
     }
-    glEnd();
+    meshEnd();
     color(tint * 0.65f);
-    glBegin(GL_QUADS);
+    meshBegin(GL_QUADS);
     for (std::size_t i = 0; i < edge.size(); ++i) {
         const Vec a = edge[i];
         const Vec b = edge[(i + 1) % edge.size()];
         quad(a, a - thickness, b - thickness, b);
     }
-    glEnd();
+    meshEnd();
 }
 
 void ceramicVessel(int sides, const Vec& body, const Vec& slip) {
@@ -411,7 +395,7 @@ void ceramicVessel(int sides, const Vec& body, const Vec& slip) {
         const glm::vec2 p = profile[row];
         return Vec{p.x * std::cos(a), p.y, -p.x * std::sin(a)};
     };
-    glBegin(GL_QUADS);
+    meshBegin(GL_QUADS);
     for (std::size_t row = 0; row + 1 < profile.size(); ++row) {
         color(row == 6 ? amber : (row % 2 == 0 ? body : slip));
         for (int i = 0; i < sides; ++i) {
@@ -419,8 +403,8 @@ void ceramicVessel(int sides, const Vec& body, const Vec& slip) {
                  rotated(row + 1, i + 1), rotated(row + 1, i));
         }
     }
-    glEnd();
-    glBegin(GL_TRIANGLES);
+    meshEnd();
+    meshBegin(GL_TRIANGLES);
     const std::size_t interior = profile.size() - 1;
     for (int i = 0; i < sides; ++i) {
         color(body);
@@ -428,7 +412,7 @@ void ceramicVessel(int sides, const Vec& body, const Vec& slip) {
         color(ink);
         triangle({0.0f, profile.back().y, 0.0f}, rotated(interior, i), rotated(interior, i + 1));
     }
-    glEnd();
+    meshEnd();
 }
 
 void gardenTree(Foliage foliage, float lean) {

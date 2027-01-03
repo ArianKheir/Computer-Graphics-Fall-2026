@@ -1,4 +1,8 @@
+#include "MeshNormals.h"
 #include "CourtyardAnimation.h"
+#include "EntranceAwning.h"
+#include "GalleryLighting.h"
+#include "GalleryShadows.h"
 
 #include <algorithm>
 #include <array>
@@ -19,7 +23,6 @@ constexpr Placement kRibbonCourt{{0.0f, 0.0f, 24.0f}};
 constexpr Vec kLeftDoor{-2.0f, 0.18f, 12.2f};
 constexpr Vec kRightDoor{2.0f, 0.18f, 12.2f};
 
-constexpr float kPath = 0.036f;
 constexpr float kTerrace = 0.060f;
 constexpr float kFloor = 0.18f;
 constexpr float kDoorSwing = 65.0f;
@@ -97,33 +100,57 @@ void solid(const Colliders& colliders, const Vec& center, const Vec& size, const
     colliders.box(center, size);
 }
 
-// Five tile values repeat without a discontinuity across either border.
-GLuint makePaving(Context& context) {
-    constexpr int size = 512;
+// A 4.8 m repeat contains eight 0.60 m limestone slabs in either direction.
+std::array<GLuint, 2> makePaving(Context& context) {
+    constexpr int size = 512, tile = 64;
     std::vector<unsigned char> pixels(size * size * 4, 255);
     for (int y = 0; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
-            const int column = x * 5 / size, row = y * 5 / size;
-            const bool joint = x * 5 % size < 9 || y * 5 % size < 9;
-            const float shade = joint ? 0.72f : 0.84f + 0.029f * ((column * 7 + row * 3) % 5);
+            const int staggered = (x + (y / tile % 2) * (tile / 2)) % size;
+            const int column = staggered / tile, row = y / tile;
+            const int u = staggered % tile, v = y % tile;
+            const bool joint = u < 3 || v < 3;
+            const bool edge = u == 3 || v == 3 || u == tile - 1 || v == tile - 1;
+            const float grain = 0.021f * std::cos(x * 0.43f + y * 0.21f)
+                              + 0.023f * std::sin(x * 0.09f - y * 0.32f);
+            const float tint = joint ? 0.56f : edge ? 0.91f :
+                0.93f + 0.018f * ((column * 7 + row * 3) % 5) + grain;
             for (int c = 0; c < 3; ++c)
-                pixels[4 * (y * size + x) + c] = static_cast<unsigned char>(255 * sand[c] * shade);
+                pixels[4 * (y * size + x) + c] = static_cast<unsigned char>(255 * kPavingWarm[c] * tint);
         }
     }
-    return context.createTexture(size, size, pixels.data());
+    return {context.createTexture(size, size, pixels.data(), {true, true, false}),
+            context.createTexture(size, size, pixels.data(), {true, false, false})};
 }
 
-void pavers(float x, float z, float width, float depth) {
-    // The same 12.5 m square image covers five 2.5 m slabs on each axis.
-    const float u = width / 12.5f, v = depth / 12.5f;
-    const float w = width / 2, d = depth / 2;
-    glBegin(GL_QUADS);
-    glNormal3f(0, 1, 0);
-    glTexCoord2f(0, 0); glVertex3f(x - w, kPath + 0.008f, z + d);
-    glTexCoord2f(u, 0); glVertex3f(x + w, kPath + 0.008f, z + d);
-    glTexCoord2f(u, v); glVertex3f(x + w, kPath + 0.008f, z - d);
-    glTexCoord2f(0, v); glVertex3f(x - w, kPath + 0.008f, z - d);
-    glEnd();
+void pavers(float x, float z, float width, float depth, float spacing, float y = 0.045f) {
+    const int columns = static_cast<int>(std::ceil(width / spacing));
+    const int rows = static_cast<int>(std::ceil(depth / spacing));
+    const float left = x - width * 0.5f, near = z + depth * 0.5f;
+    const auto vertex = [y](float px, float pz) {
+        glTexCoord2f(px / 4.8f, -pz / 4.8f);
+        meshVertex(px, y, pz);
+    };
+    meshBegin(GL_QUADS);
+    meshNormal(0, 1, 0);
+    for (int j = 0; j < rows; ++j) {
+        const float z0 = near - depth * j / rows, z1 = near - depth * (j + 1) / rows;
+        for (int i = 0; i < columns; ++i) {
+            const float x0 = left + width * i / columns, x1 = left + width * (i + 1) / columns;
+            vertex(x0, z0); vertex(x1, z0); vertex(x1, z1); vertex(x0, z1);
+        }
+    }
+    meshEnd();
+}
+
+void drawCourtReceiver(GLuint paving) {
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, paving);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    color(kPavingTint);
+    pavers(10.0f, 42.25f, 10.0f, 7.5f, 0.46f);
+    glPopAttrib();
 }
 
 void grounds(const PlotInfo& plot, GLuint paving) {
@@ -147,15 +174,21 @@ void grounds(const PlotInfo& plot, GLuint paving) {
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, paving);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-    color({1, 1, 1});
-    pavers(24.0f, 40.8f, 15.0f, 3.1f);
-    pavers(0, 13, 33.5f, 66.0f);
+    color(kPavingTint);
+    pavers(24.0f, 40.8f, 15.0f, 3.1f, 1.4f, 0.046f);
+    pavers(0, 30.0f, 33.5f, 16.0f, 1.30f);
+    pavers(-5.875f, 42.0f, 21.75f, 8.0f, 1.30f);
+    pavers(15.875f, 42.0f, 1.75f, 8.0f, 1.30f);
+    pavers(10, 38.25f, 10.0f, 0.5f, 0.65f);
+    pavers(0, 1.0f, 33.5f, 42.0f, 1.65f);
     for (const float side : {-1.0f, 1.0f}) {
-        pavers(26.67f * side, 16.0f, 19.84f, 8.0f);
-        pavers(34.5f * side, -13.325f, 4.2f, 50.65f);
+        pavers(26.67f * side, 16.0f, 19.84f, 8.0f, 1.35f, 0.047f);
+        pavers(34.5f * side, -13.325f, 4.2f, 50.65f, 2.2f);
     }
-    pavers(0.0f, -41.0f, 73.2f, 4.7f);
-    pavers(0.0f, -45.35f, 13.6f, 4.0f);
+    pavers(0.0f, -41.0f, 73.2f, 4.7f, 2.2f, 0.046f);
+    pavers(0.0f, -45.35f, 13.6f, 4.0f, 2.2f);
+    const float front = plot.depth * 0.5f;
+    pavers(0, (front + 42.0f) * 0.5f, plot.gateWidth - 0.4f, front - 42.0f, 1.0f, 0.052f);
     glPopAttrib();
 
     for (const float side : {-1.0f, 1.0f}) {
@@ -169,8 +202,6 @@ void grounds(const PlotInfo& plot, GLuint paving) {
         }
     }
 
-    const float front = plot.depth * 0.5f;
-    surface(0, 0.052f, (front + 42.0f) * 0.5f, plot.gateWidth - 0.4f, front - 42.0f, limestone);
     for (const float side : {-1.0f, 1.0f}) {
         surface(side * (plot.gateWidth * 0.5f - 0.32f), 0.062f, (front + 41.5f) * 0.5f,
                 0.12f, front - 41.5f, bronze);
@@ -191,7 +222,7 @@ void display(const Placement& pose, int edition) {
     artwork(edition);
 }
 
-void openDoor(GLuint mesh, const Vec& center, float hingeX, float degrees, bool normalsOnly = false) {
+void openDoor(GLuint mesh, const Vec& center, float hingeX, float degrees) {
     MatrixFrame leaf;
     glTranslatef(center.x, center.y, center.z);
     // The hinge is on the outer jamb in the door leaf's local coordinates.
@@ -199,7 +230,7 @@ void openDoor(GLuint mesh, const Vec& center, float hingeX, float degrees, bool 
     glRotatef(degrees, 0.0f, 1.0f, 0.0f);           // R
     glTranslatef(-hingeX, 0.0f, 0.0f);              // T(-p)
     if(mesh) glCallList(mesh);
-    else galleryDoor(normalsOnly);
+    else galleryDoor();
 }
 
 void hallRoof() {
@@ -308,82 +339,6 @@ void surrealInterior(const Colliders& hall, const InteriorImages& images) {
     hall.box({15.7f,1.65f,-8.95f},{3.6f,3.0f,0.20f});
 }
 
-// Cubic Bernstein weights and their derivatives on [0,1].
-glm::vec4 basis(float t) {
-    const float s = 1 - t;
-    return {s*s*s, 3*s*s*t, 3*s*t*t, t*t*t};
-}
-
-glm::vec4 derivative(float t) {
-    const float s = 1 - t;
-    return {-3*s*s, 3*s*s - 6*s*t, 6*s*t - 3*t*t, 3*t*t};
-}
-
-void entranceAwning(bool normalsOnly = false) {
-    // Each row runs across the entrance. The back edge embeds in the fascia.
-    constexpr Vec net[4][4] = {
-        {{-4,5,15.92f}, {-1.4f,5,15.92f}, {1.4f,5,15.92f}, {4,5,15.92f}},
-        {{-4,5,16.65f}, {-2,5.3f,16.65f}, {2,5.7f,16.65f}, {4,5,16.65f}},
-        {{-4.4f,4.6f,17.3f}, {-2,5.65f,17.55f}, {2,5.95f,17.55f}, {4.4f,4.6f,17.3f}},
-        {{-4.7f,4.5f,17.9f}, {-2,5.9f,18.25f}, {2,5.9f,18.25f}, {4.7f,4.5f,17.9f}}
-    };
-    constexpr int columns = 12, rows = 10;
-    struct Sample { Vec position, normal; };
-    Sample mesh[rows + 1][columns + 1];
-    for (int j = 0; j <= rows; ++j) {
-        const float v = static_cast<float>(j) / rows;
-        const auto bv = basis(v), dv = derivative(v);
-        for (int i = 0; i <= columns; ++i) {
-            const float u = static_cast<float>(i) / columns;
-            const auto bu = basis(u), du = derivative(u);
-            Vec p{0}, su{0}, sv{0};
-            for (int r = 0; r < 4; ++r) {
-                for (int c = 0; c < 4; ++c) {
-                    p += net[r][c] * (bu[c] * bv[r]);
-                    su += net[r][c] * (du[c] * bv[r]);
-                    sv += net[r][c] * (bu[c] * dv[r]);
-                }
-            }
-            mesh[j][i] = {p, glm::normalize(glm::cross(sv, su))};
-        }
-    }
-
-    if (normalsOnly) {
-        glBegin(GL_LINES);
-        for (const auto& row : mesh)
-            for (const auto& sample : row)
-                normalLine(sample.position, sample.normal);
-        glEnd();
-        return;
-    }
-
-    Finish enamel({0.36f, 0.41f, 0.42f}, 28);
-    glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
-    glEnable(GL_CULL_FACE);
-    glCullFace(GL_BACK);
-    for (int sign : {1, -1}) {
-        const auto emit = [&](int i, int j) {
-            const auto& sample = mesh[j][i];
-            const Vec n = static_cast<float>(sign) * sample.normal;
-            glNormal3f(n.x, n.y, n.z);
-            glVertex3f(sample.position.x, sample.position.y, sample.position.z);
-        };
-        glBegin(GL_QUADS);
-        for (int j = 0; j < rows; ++j) {
-            color(j == rows - 1 ? bronze : (sign == 1 ? teal : glaze));
-            for (int i = 0; i < columns; ++i) {
-                const int start = sign == 1 ? i : i + 1;
-                emit(start, j);
-                emit(start, j + 1);
-                emit(start + sign, j + 1);
-                emit(start + sign, j);
-            }
-        }
-        glEnd();
-    }
-    glPopAttrib();
-}
-
 void exhibitionHall(const Colliders& site, const InteriorImages& images = {}) {
     MatrixFrame hall;
     kHall.apply();
@@ -421,7 +376,6 @@ void exhibitionHall(const Colliders& site, const InteriorImages& images = {}) {
         block({middle,5.05f,13.66f},{width,0.39f,4.68f},porcelain);
         block({middle,4.89f,15.95f},{width,0.13f,0.12f},bronze);
     }
-    entranceAwning();
     block({13.5f,6.54f,12.16f},{27.0f,2.98f,0.65f},limestone);
     block({-1.5f,6.54f,12.16f},{3.0f,2.98f,0.65f},limestone);
     block({0, 8.14f, 12.18f}, {55.3f, 0.34f, 0.85f}, porcelain);
@@ -521,7 +475,7 @@ void roller(const Vec& start, float radius, float width, const Vec& tint) {
     glTranslatef(start.x, start.y, start.z);
     glRotatef(-90.0f, 0, 0, 1);
     color(tint);
-    shapes::cylinder(radius, width, 12);
+    if (!drawingNormalOverlay()) shapes::cylinder(radius, width, 12);
 }
 
 void press(const Colliders& room) {
@@ -546,7 +500,7 @@ void press(const Colliders& room) {
     glTranslatef(2.25f, 1.67f, z);
     glRotatef(90.0f, 0, 0, 1);
     color(ink);
-    shapes::torus(0.79f, 0.065f, 16, 5);
+    if (!drawingNormalOverlay()) shapes::torus(0.79f, 0.065f, 16, 5);
     for (int spoke = 0; spoke < 6; ++spoke) {
         MatrixFrame radial;
         glRotatef(60.0f * spoke + 12.0f, 0, 1, 0);
@@ -565,10 +519,10 @@ void proofSheet(int edition) {
         glTranslatef(0.01f, 0.03f, 0.030f);
         glRotatef(90.0f, 1, 0, 0);
         color(pigment);
-        shapes::disk(0.47f, 18);
+        if (!drawingNormalOverlay()) shapes::disk(0.47f, 18);
         color(porcelain);
         glTranslatef(0.14f, 0.006f, -0.13f);
-        shapes::disk(0.29f, 16);
+        if (!drawingNormalOverlay()) shapes::disk(0.29f, 16);
     } else {
         for (int line = 0; line < 5; ++line) {
             const float y = (line - 2) * 0.20f;
@@ -605,6 +559,7 @@ void printRoom(const Colliders& site) {
         solid(room, {jamb, 2.06f, 7.18f}, {0.22f, 3.76f, 0.54f}, sand);
     }
     block({3.55f, 1.38f, 7.24f}, {10.20f, 0.15f, 0.60f}, bronze);
+    room.box({3.55f, 2.45f, 7.27f}, {10.24f, 2.14f, 0.17f});
     for (int mullion = 0; mullion < 7; ++mullion) {
         const float x = -1.48f + 1.68f * mullion;
         solid(room, {x, 2.44f, 7.17f}, {0.117f, 2.19f, 0.22f}, ink);
@@ -652,10 +607,18 @@ void backroomsWall(const Colliders& site, const InteriorImages& images,
           {0.48f,0.40f,0.20f});
 }
 
-void fluorescent(float x,float y,float z,float width,float depth) {
-    block({x,y+0.035f,z},{width+0.08f,0.07f,depth+0.08f},{0.48f,0.46f,0.30f});
-    Finish diffuser(Vec{0}, 0, {0.50f, 0.53f, 0.35f});
-    surface(x,y-0.007f,z,width,depth,{0.96f,1.0f,0.80f});
+void mazeFixtures(float night) {
+    constexpr int columns = 4, rows = 9;
+    const Finish diffuser(Vec{0}, 0, Vec{0.56f, 0.60f, 0.32f} * (0.08f + 0.92f * night));
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < columns; ++column) {
+            const int cell = row * columns + column;
+            if (cell == 7 || cell == 19 || cell == 30) continue;
+            const float x = 16.6f + (column + 0.5f) * 4.5f + (row % 2 ? 0.40f : -0.35f);
+            const float z = -3.8f + (row + 0.5f) * (42.6f / rows);
+            block({x, 3.025f, z}, {1.20f, 0.062f, 0.58f}, {0.72f, 0.74f, 0.55f});
+        }
+    }
 }
 
 void woodenFurniture(int type) {
@@ -761,8 +724,6 @@ void backrooms(const Colliders& site, const InteriorImages& images) {
             wall({x+cellWidth*0.5f,wallY,z},{0.22f,height,cellDepth+0.22f});
         if(row+1<rows && !(passages[cell]&(1u<<2)))
             wall({x,wallY,z+cellDepth*0.5f},{cellWidth+0.22f,height,0.22f});
-        if(cell!=7 && cell!=19 && cell!=30)
-            fluorescent(x+(row%2 ? 0.40f : -0.35f),3.025f,z,1.20f,0.58f);
     }
 }
 
@@ -843,12 +804,12 @@ void mosaicCourt(const Colliders& site) {
 
     medallion(0, deck + 0.037f, 0, 4.51f, bronze, 32);
     medallion(0, deck + 0.044f, 0, 4.36f, ink, 32);
-    glBegin(GL_TRIANGLES);
-    glNormal3f(0, 1, 0);
+    meshBegin(GL_TRIANGLES);
+    meshNormal(0, 1, 0);
     for (int ray = 0; ray < 8; ++ray) {
         const float angle = glm::radians(45.0f * ray);
         const auto point = [](float a, float radius) {
-            glVertex3f(radius * std::cos(a), deck + 0.054f, -radius * std::sin(a));
+            meshVertex(radius * std::cos(a), deck + 0.054f, -radius * std::sin(a));
         };
         color(ray % 2 == 0 ? clay : glaze);
         point(angle, 0);
@@ -859,7 +820,7 @@ void mosaicCourt(const Colliders& site) {
         point(angle, 4.12f);
         point(angle + 0.3927f, 2.15f);
     }
-    glEnd();
+    meshEnd();
     medallion(0, deck + 0.063f, 0, 0.65f, porcelain, 8);
     medallion(0, deck + 0.071f, 0, 0.42f, bronze, 8);
 
@@ -969,7 +930,7 @@ void gardens(const PlotInfo& plot, const Colliders& site) {
                 glRotatef(static_cast<float>(blade * 41), 0, 1, 0);
                 glRotatef(17.0f, 0, 0, 1);
                 color(blade % 3 == 0 ? amber : olive);
-                shapes::cone(0.12f, 0.54f + 0.12f * (blade % 3), 4);
+                if (!drawingNormalOverlay()) shapes::cone(0.12f, 0.54f + 0.12f * (blade % 3), 4);
             }
         }
     }
@@ -1021,16 +982,26 @@ GLuint makeBackroomsTexture(Context& context, int kind) {
     return context.createTexture(size,size,pixels.data());
 }
 
-void drawSite(const PlotInfo& plot, Context* context, const InteriorImages& images = {}) {
+void courtFixtures(const Colliders& colliders, GLuint mosaic) {
+    const Vec foot{kCourtLamp.x, 0, kCourtLamp.z};
+    solid(colliders, foot + Vec{0, 2.20f, 0}, {0.17f, 4.40f, 0.17f}, kBasalt);
+    block(foot + Vec{0, 4.49f, 0}, {0.48f, 0.25f, 0.39f}, ink);
+    solid(colliders, kCourtPier, kCourtPierSize, kBasalt);
+    {
+        const Finish polished(kPolishedHighlight, kPolishedShininess);
+        block(kCourtPier + Vec{0, 0.72f, 0}, {0.49f, 0.055f, 0.49f}, {0.86f, 0.83f, 0.76f});
+    }
+    CourtyardFountain::drawBasin(mosaic);
+    constexpr float basinWidth = 2.0f * CourtyardFountain::kOuterRadius;
+    colliders.box(CourtyardFountain::kCenter + Vec{0, 0.24f, 0}, {basinWidth, 0.48f, basinWidth});
+}
+
+void drawSite(const PlotInfo& plot, Context* context, const InteriorImages& images) {
     const Colliders colliders(context);
-    grounds(plot, images.paving);
     exhibitionHall(colliders, images);
     printRoom(colliders);
     backrooms(colliders, images);
     ribbonCourt(colliders);
-    CourtyardFountain::drawBasin(images.mosaic);
-    constexpr float basinWidth = 2.0f * CourtyardFountain::kOuterRadius;
-    colliders.box(CourtyardFountain::kCenter + Vec{0, 0.24f, 0}, {basinWidth, 0.48f, basinWidth});
     mosaicCourt(colliders);
     outdoorExhibits(colliders);
     furniture(plot, colliders);
@@ -1049,7 +1020,11 @@ public:
         if (images_.wallpaper) glDeleteTextures(1, &images_.wallpaper);
         if (images_.carpet) glDeleteTextures(1, &images_.carpet);
         if (images_.ceiling) glDeleteTextures(1, &images_.ceiling);
-        if (images_.paving) glDeleteTextures(1, &images_.paving);
+        if (groundLists_) glDeleteLists(groundLists_, 2);
+        if (courtLists_) glDeleteLists(courtLists_, 2);
+        if (awningLists_) glDeleteLists(awningLists_, 2);
+        glDeleteTextures(2, paving_.data());
+        if (awning_) glDeleteTextures(1, &awning_);
         if (images_.mosaic) glDeleteTextures(1, &images_.mosaic);
         if (images_.mirror) glDeleteTextures(1, &images_.mirror);
     }
@@ -1061,11 +1036,12 @@ public:
         images_.wallpaper = makeBackroomsTexture(context,0);
         images_.carpet = makeBackroomsTexture(context,1);
         images_.ceiling = makeBackroomsTexture(context,2);
-        images_.paving = makePaving(context);
+        paving_ = makePaving(context);
+        awning_ = makeAwningWeave(context);
         images_.mosaic = makeMosaic(context);
         images_.mirror = makeMirrorMap(context,images_.lynch);
         if (!images_.lynch || !images_.wallpaper || !images_.carpet || !images_.ceiling
-            || !images_.mirror || !images_.mosaic || !images_.paving)
+            || !images_.mirror || !images_.mosaic || !paving_[0] || !paving_[1] || !awning_)
             throw std::runtime_error("A gallery texture could not be created or loaded");
         treeLists_ = glGenLists(3);
         if (treeLists_) compileUncannyTree(treeLists_);
@@ -1077,6 +1053,25 @@ public:
             glNewList(doorAndFloorLists_+1,GL_COMPILE);
             narrowingGalleryFloor(0.0f);
             glEndList();
+        }
+        groundLists_ = glGenLists(2);
+        courtLists_ = glGenLists(2);
+        awningLists_ = glGenLists(2);
+        for (int mode = 0; mode < 2; ++mode) {
+            if (groundLists_) {
+                glNewList(groundLists_ + mode, GL_COMPILE);
+                grounds(context.plot(), paving_[mode]);
+                glEndList();
+            }
+            if (courtLists_) glNewList(courtLists_ + mode, GL_COMPILE);
+            drawCourtReceiver(paving_[mode]);
+            courtFixtures(Colliders(mode == 0 ? &context : nullptr), images_.mosaic);
+            if (courtLists_) glEndList();
+            if (awningLists_) {
+                glNewList(awningLists_ + mode, GL_COMPILE);
+                entranceAwning(awning_, mode != 0);
+                glEndList();
+            }
         }
         scenery_ = glGenLists(1);
         if (scenery_) glNewList(scenery_, GL_COMPILE);
@@ -1119,59 +1114,120 @@ public:
         doorElapsed_=0;
         doorTargetOpen_=false;
         doorHeldOpen_=false;
-        showNormals_=false;
+        showNormals_ = flatAwning_ = noMipmaps_ = showMarkers_ = false;
+        lightingStudy_ = {};
     }
 
     void onKey(int key) override {
+        if (key == 'b') flatAwning_ = !flatAwning_;
+        if (key == 'm') noMipmaps_ = !noMipmaps_;
+        if (key == 'i') lightingStudy_.noAmbient = !lightingStudy_.noAmbient;
+        if (key == 'v') showMarkers_ = !showMarkers_;
+        if (key == '1') lightingStudy_.verticalSpot = !lightingStudy_.verticalSpot;
+        if (key == '2') lightingStudy_.wideSpot = !lightingStudy_.wideSpot;
+        if (key == '3') lightingStudy_.evenSpot = !lightingStudy_.evenSpot;
         if(key=='n') showNormals_=!showNormals_;
         if(key=='o') doorHeldOpen_=!doorHeldOpen_;
         if(key=='p') sculpture_.toggleGuide();
     }
 
     void draw(const Context& context) const override {
+        const Frame& frame = context.frame();
+        const float night = nightLevel(frame.daylight);
+        const auto pose = sculpture_.poseMatrix();
+        // Install plot lights outside the material scopes so the stock probe can see them.
+        // ZoneHost restores the city's incoming state after draw returns.
+        galleryLights(night, Vec(pose * glm::vec4(CourtyardSculpture::lampSocket(), 1)), lightingStudy_);
         glPushAttrib(GL_CURRENT_BIT | GL_LIGHTING_BIT | GL_ENABLE_BIT | GL_TEXTURE_BIT);
-        glEnable(GL_NORMALIZE);
+        // The narrow spotlight is evaluated only on its courtyard receiver and nearby objects.
+        // On some legacy drivers spotlight evaluation outside its forward half-space darkens other lights.
+        if (courtLists_) glCallList(courtLists_ + noMipmaps_);
+        else {
+            drawCourtReceiver(paving_[noMipmaps_]);
+            courtFixtures(Colliders(nullptr), images_.mosaic);
+        }
+        glDisable(GL_LIGHT3);
+        if (groundLists_) glCallList(groundLists_ + noMipmaps_);
+        else grounds(context.plot(), paving_[noMipmaps_]);
         if (scenery_) glCallList(scenery_);
         else drawSite(context.plot(), nullptr, images_);
+        drawWayfinding(night);
+        mazeFixtures(night);
         drawFallingChair(chairOffset_);
-        sculpture_.draw();
+        sculpture_.draw(night);
+        if (night > 0) glEnable(GL_LIGHT3);
         fountain_.draw();
+        glDisable(GL_LIGHT3);
 
-        MatrixFrame sculpture;
-        kHall.apply();
-        openDoor(doorAndFloorLists_,kLeftDoor,-1.0f,-kDoorSwing*doorOpening_);
-        openDoor(doorAndFloorLists_,kRightDoor,1.0f,kDoorSwing*doorOpening_);
-        if (showNormals_) {
-            glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-            glDisable(GL_LIGHTING);
-            glNormal3f(0, 0, 1);
-            color({0.08f, 0.96f, 0.88f});
-            entranceAwning(true);
-            color({1, 0.46f, 0.08f});
-            openDoor(0, kLeftDoor, -1, -kDoorSwing * doorOpening_, true);
-            openDoor(0, kRightDoor, 1, kDoorSwing * doorOpening_, true);
-            glPopAttrib();
-        }
-        drawPortraitCurtains(curtainOpening_);
         {
-            MatrixFrame tree;
-            glTranslatef(kTreePosition.x,kTreePosition.y,kTreePosition.z);
-            glRotatef(-12,0,1,0);
-            uncannyTree(treeLists_,trunkDegrees_,crownDegrees_);
+            MatrixFrame hall;
+            kHall.apply();
+            if (awningLists_) glCallList(awningLists_ + flatAwning_);
+            else entranceAwning(awning_, flatAwning_);
+            openDoor(doorAndFloorLists_, kLeftDoor, -1.0f, -kDoorSwing * doorOpening_);
+            openDoor(doorAndFloorLists_, kRightDoor, 1.0f, kDoorSwing * doorOpening_);
+            if (showMarkers_) awningMidpointMarker();
+            drawPortraitCurtains(curtainOpening_);
+            {
+                MatrixFrame tree;
+                glTranslatef(kTreePosition.x, kTreePosition.y, kTreePosition.z);
+                glRotatef(-12, 0, 1, 0);
+                uncannyTree(treeLists_, trunkDegrees_, crownDegrees_);
+            }
+            {
+                MatrixFrame hallway;
+                kHallway.apply();
+                if (doorAndFloorLists_ && floorTravel_ == 0.0f) glCallList(doorAndFloorLists_ + 1);
+                else narrowingGalleryFloor(floorTravel_);
+            }
+            constexpr Vec location{0, kFloor + 0.16f, -6.0f};
+            glTranslatef(location.x, location.y, location.z);
+            mirrorSculpture(images_.mirror, frame.cameraPosition - kHall.position - location);
         }
-        {
-            MatrixFrame hallway;
-            kHallway.apply();
-            if(doorAndFloorLists_ && floorTravel_==0.0f) glCallList(doorAndFloorLists_+1);
-            else narrowingGalleryFloor(floorTravel_);
-        }
-        constexpr Vec location{0,kFloor+0.16f,-6.0f};
-        glTranslatef(location.x,location.y,location.z);
-        mirrorSculpture(images_.mirror,context.frame().cameraPosition-kHall.position-location);
+        galleryShadows(context.plot(), frame, pose, night, showMarkers_);
+        drawPrintGlass(night, frame.cameraPosition);
+        if (showNormals_) drawNormals(context, night);
         glPopAttrib();
     }
 
 private:
+    void drawNormals(const Context& context, float night) const {
+        glPushAttrib(GL_DEPTH_BUFFER_BIT);
+        glDepthMask(GL_FALSE);
+        const NormalOverlay overlay;
+        drawSite(context.plot(), nullptr, images_);
+        courtFixtures(Colliders(nullptr), images_.mosaic);
+        {
+            MatrixFrame hall;
+            kHall.apply();
+            entranceAwning(awning_, flatAwning_);
+        }
+        sculpture_.draw(night);
+        fountain_.draw();
+        {
+            MatrixFrame hall;
+            kHall.apply();
+            openDoor(0, kLeftDoor, -1, -kDoorSwing * doorOpening_);
+            openDoor(0, kRightDoor, 1, kDoorSwing * doorOpening_);
+            drawPortraitCurtains(curtainOpening_);
+            {
+                MatrixFrame tree;
+                glTranslatef(kTreePosition.x, kTreePosition.y, kTreePosition.z);
+                glRotatef(-12, 0, 1, 0);
+                uncannyTree(0, trunkDegrees_, crownDegrees_);
+            }
+            {
+                MatrixFrame hallway;
+                kHallway.apply();
+                narrowingGalleryFloor(floorTravel_);
+            }
+            constexpr Vec location{0, kFloor + 0.16f, -6.0f};
+            glTranslatef(location.x, location.y, location.z);
+            mirrorSculpture(images_.mirror, context.frame().cameraPosition - kHall.position - location);
+        }
+        glPopAttrib();
+    }
+
     void updateChair(double time) {
         const float phase=static_cast<float>(std::fmod(time,kChairCycleSeconds));
         const float fall=phase-kChairWaitSeconds;
@@ -1236,7 +1292,16 @@ private:
     GLuint scenery_ = 0;
     GLuint treeLists_ = 0;
     GLuint doorAndFloorLists_ = 0;
+    GLuint groundLists_ = 0;
+    GLuint courtLists_ = 0;
+    GLuint awningLists_ = 0;
+    GLuint awning_ = 0;
+    std::array<GLuint, 2> paving_{};
     bool showNormals_ = false;
+    bool flatAwning_ = false;
+    bool noMipmaps_ = false;
+    bool showMarkers_ = false;
+    LightingStudy lightingStudy_;
     InteriorImages images_;
     CourtyardSculpture sculpture_;
     CourtyardFountain fountain_;

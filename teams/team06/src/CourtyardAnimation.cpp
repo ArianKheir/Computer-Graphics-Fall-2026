@@ -1,4 +1,6 @@
+#include "MeshNormals.h"
 #include "CourtyardAnimation.h"
+#include "GalleryLighting.h"
 
 #include <algorithm>
 #include <cmath>
@@ -36,7 +38,7 @@ constexpr float kStreakSeconds = 0.037f;
 constexpr unsigned kFountainSeed = 406;
 
 void vertex(const Vec& p) {
-    glVertex3f(p.x, p.y, p.z);
+    meshVertex(p.x, p.y, p.z);
 }
 
 Vec pointOn(const Cubic& p, float u) {
@@ -86,7 +88,7 @@ void counterform() {
         const Vec along = ribbonSurface(t + delta, across, face) - ribbonSurface(t - delta, across, face);
         const Vec width = ribbonSurface(t, across + delta, face) - ribbonSurface(t, across - delta, face);
         const Vec n = face * glm::normalize(glm::cross(along, width));
-        glNormal3f(n.x, n.y, n.z);
+        meshNormal(n.x, n.y, n.z);
         vertex(ribbonSurface(t, across, face));
     };
 
@@ -94,7 +96,7 @@ void counterform() {
     const GLfloat sheen[]{0.48f, 0.35f, 0.25f, 1.0f};
     glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, sheen);
     glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 38.0f);
-    glBegin(GL_QUADS);
+    meshBegin(GL_QUADS);
     for (int ring = 0; ring < rings; ++ring) {
         const float t0 = kTau * ring / rings;
         const float t1 = kTau * ((ring + 1) % rings) / rings;
@@ -123,7 +125,7 @@ void counterform() {
             const Vec c = ribbonSurface(t1, side, -face);
             const Vec d = ribbonSurface(t0, side, -face);
             const Vec n = glm::normalize(glm::cross(b - a, d - a));
-            glNormal3f(n.x, n.y, n.z);
+            meshNormal(n.x, n.y, n.z);
             color(polished);
             vertex(a);
             vertex(b);
@@ -131,7 +133,7 @@ void counterform() {
             vertex(d);
         }
     }
-    glEnd();
+    meshEnd();
     glPopAttrib();
 }
 
@@ -156,7 +158,7 @@ void basinProfile(GLuint mosaic) {
     }
     for (auto& n : normals) n = glm::normalize(n);
 
-    Finish ceramic({0.36f, 0.43f, 0.44f}, 32);
+    Finish ceramic(kCeramicHighlight, kCeramicShininess);
     glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT);
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, mosaic);
@@ -168,20 +170,22 @@ void basinProfile(GLuint mosaic) {
         const float angle = kTau * (side % sides) / sides;
         const float c = std::cos(angle), s = std::sin(angle);
         const auto n = normals[row];
-        glNormal3f(n.x * c, n.y, n.x * s);
+        meshNormal(n.x * c, n.y, n.x * s);
         glTexCoord2f(8 * u, distance[row] / distance.back());
-        glVertex3f(profile[row].x * c, profile[row].y, profile[row].x * s);
+        meshVertex(profile[row].x * c, profile[row].y, profile[row].x * s);
     };
-    glBegin(GL_QUADS);
+    meshBegin(GL_TRIANGLES);
     for (std::size_t row = 0; row + 1 < profile.size(); ++row) {
         for (int side = 0; side < sides; ++side) {
             emit(row, side);
             emit(row + 1, side);
             emit(row + 1, side + 1);
+            emit(row, side);
+            emit(row + 1, side + 1);
             emit(row, side + 1);
         }
     }
-    glEnd();
+    meshEnd();
     glPopAttrib();
 }
 
@@ -235,41 +239,63 @@ void CourtyardSculpture::setPose(double distance) {
     rollDegrees_ = kSculptureRollDegrees * std::sin(kTau * lap);
 }
 
-void CourtyardSculpture::draw() const {
-    if (showGuide_) drawGuide();
-    MatrixFrame frame;
-    glTranslatef(position_.x, position_.y, position_.z);
+const std::array<std::array<Vec, 4>, 56>& counterformShadowMesh() {
+    static const auto panels = [] {
+        std::array<std::array<Vec, 4>, 56> mesh;
+        for (std::size_t i = 0; i < mesh.size(); ++i) {
+            const float a = kTau * i / mesh.size();
+            const float b = kTau * ((i + 1) % mesh.size()) / mesh.size();
+            mesh[i] = {ribbonSurface(a, -1, 0), ribbonSurface(b, -1, 0),
+                       ribbonSurface(b, 1, 0), ribbonSurface(a, 1, 0)};
+        }
+        return mesh;
+    }();
+    return panels;
+}
+
+glm::mat4 CourtyardSculpture::poseMatrix() const {
     const Vec right = glm::normalize(glm::cross(Vec{0, 1, 0}, forward_));
     const Vec up = glm::cross(forward_, right);
-    const GLfloat orientation[]{
-        right.x, right.y, right.z, 0,
-        up.x, up.y, up.z, 0,
-        forward_.x, forward_.y, forward_.z, 0,
-        0, 0, 0, 1,
-    };
-    glMultMatrixf(orientation);
-    glRotatef(rollDegrees_, 0, 0, 1);
-    if (mesh_) glCallList(mesh_);
+    const glm::mat4 orientation{glm::vec4(right, 0), glm::vec4(up, 0),
+                                glm::vec4(forward_, 0), glm::vec4(position_, 1)};
+    return glm::rotate(orientation, glm::radians(rollDegrees_), Vec{0, 0, 1});
+}
+
+Vec CourtyardSculpture::lampSocket() {
+    static const Vec mount = ribbonSurface(4.10f, 0, -1);
+    return mount + Vec{0.0f, -0.22f, 0.0f};
+}
+
+void CourtyardSculpture::draw(float lightLevel) const {
+    if (showGuide_ && !drawingNormalOverlay()) drawGuide();
+    MatrixFrame frame;
+    const auto pose = poseMatrix();
+    glMultMatrixf(&pose[0][0]);
+    if (mesh_ && !drawingNormalOverlay()) glCallList(mesh_);
     else counterform();
+    const Vec socket = lampSocket();
+    block(socket + Vec{0, 0.12f, 0}, {0.13f, 0.25f, 0.14f}, kBasalt);
+    const Finish lens(Vec{0}, 0, kMintLens * (0.008f + lightLevel * 0.88f));
+    block(socket, {0.31f, 0.13f, 0.25f}, kMintLens * 0.65f);
 }
 
 void CourtyardSculpture::drawGuide() const {
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
     glDisable(GL_LIGHTING);
-    glNormal3f(0, 1, 0);
+    meshNormal(0, 1, 0);
     constexpr Vec handleTint{0.56f, 0.15f, 0.08f};
     glLineWidth(2.0f);
     color(handleTint);
     for (const Cubic& segment : kRoute) {
-        glBegin(GL_LINE_STRIP);
+        meshBegin(GL_LINE_STRIP);
         for (const Vec& p : segment) vertex(p);
-        glEnd();
+        meshEnd();
         for (const Vec& p : segment) block(p, Vec{0.20f}, handleTint);
     }
     color({0.02f, 0.62f, 0.70f});
-    glBegin(GL_LINE_STRIP);
+    meshBegin(GL_LINE_STRIP);
     for (const PathSample& sample : samples_) vertex(sample.position);
-    glEnd();
+    meshEnd();
     {
         MatrixFrame marker;
         const Vec midpoint = pointOn(kRoute.front(), 0.5f);
@@ -284,17 +310,17 @@ void CourtyardFountain::drawBasin(GLuint mosaic) {
     MatrixFrame basin;
     glTranslatef(kCenter.x, kCenter.y, kCenter.z);
     basinProfile(mosaic);
-    Finish water({0.85f, 0.91f, 0.96f}, 90);
+    Finish water(kPolishedHighlight, kPolishedShininess);
     medallion(0, kWaterHeight, 0, 2.54f, {0.10f, 0.35f, 0.42f}, 48);
     for (const float radius : {0.88f, 1.43f, 2.04f}) {
         color({0.27f, 0.60f, 0.64f});
-        glNormal3f(0, 1, 0);
-        glBegin(GL_LINE_LOOP);
+        meshNormal(0, 1, 0);
+        meshBegin(GL_LINE_LOOP);
         for (int i = 0; i < 48; ++i) {
             const float angle = kTau * i / 48;
-            glVertex3f(radius * std::cos(angle), kWaterHeight + 0.008f, radius * std::sin(angle));
+            meshVertex(radius * std::cos(angle), kWaterHeight + 0.008f, radius * std::sin(angle));
         }
-        glEnd();
+        meshEnd();
     }
     block({0, 0.39f, 0}, {0.83f, 0.22f, 0.83f}, ink);
     block({0, 0.58f, 0}, {0.47f, 0.37f, 0.47f}, bronze);
@@ -349,7 +375,7 @@ void CourtyardFountain::draw() const {
     MatrixFrame basin;
     glTranslatef(kCenter.x, kCenter.y, kCenter.z);
     Finish spray({0.52f, 0.65f, 0.70f}, 60);
-    glBegin(GL_QUADS);
+    meshBegin(GL_QUADS);
     for (const auto& drop : drops_) {
         const float age = drop.age / drop.lifetime;
         const float width = 0.031f - 0.016f * age;
@@ -358,7 +384,7 @@ void CourtyardFountain::draw() const {
         for (const Vec axis : {Vec{width, 0, 0}, Vec{0, 0, width}}) {
             const Vec cross = glm::cross(axis, drop.velocity);
             const Vec n = glm::dot(cross, cross) > 1e-14f ? glm::normalize(cross) : Vec{0, 1, 0};
-            glNormal3f(n.x, n.y, n.z);
+            meshNormal(n.x, n.y, n.z);
             color(0.68f * bright);
             vertex(tail - 0.45f * axis);
             vertex(tail + 0.45f * axis);
@@ -367,7 +393,7 @@ void CourtyardFountain::draw() const {
             vertex(drop.position - axis);
         }
     }
-    glEnd();
+    meshEnd();
 }
 
 }  // namespace team06

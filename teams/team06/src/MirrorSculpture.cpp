@@ -1,3 +1,4 @@
+#include "MeshNormals.h"
 #include "GalleryGeometry.h"
 #include <algorithm>
 #include <array>
@@ -124,18 +125,18 @@ void mirrorSculpture(GLuint texture,const Vec& camera) {
             const auto& corner=sample(indices[k]/8,indices[k]%8);
             glTexCoord2f(uv[k].x,uv[k].y);
             const Vec n = count == 3 ? capNormal : corner.n;
-            glNormal3f(n.x,n.y,n.z);
-            glVertex3f(corner.p.x,corner.p.y,corner.p.z);
+            meshNormal(n.x,n.y,n.z);
+            meshVertex(corner.p.x,corner.p.y,corner.p.z);
         }
     };
-    glBegin(GL_QUADS);
+    meshBegin(GL_QUADS);
     for(int i=0;i<48;++i) for(int j=0;j<8;++j)
         emitFace({i*8+j,i*8+(j+1)%8,(i+1)*8+(j+1)%8,(i+1)*8+j},4);
-    glEnd();
-    glBegin(GL_TRIANGLES);
+    meshEnd();
+    meshBegin(GL_TRIANGLES);
     for(int end : {0,48}) for(int j=1;j<7;++j)
         emitFace({end*8,end*8+(end==0 ? j+1 : j),end*8+(end==0 ? j : j+1),0},3);
-    glEnd();
+    meshEnd();
     glPopAttrib();
 }
 }
