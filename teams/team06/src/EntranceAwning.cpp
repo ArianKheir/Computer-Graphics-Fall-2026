@@ -85,7 +85,7 @@ GLuint makeAwningWeave(citylab::Context& context) {
 }
 
 void entranceAwning(GLuint weave, bool flat) {
-    constexpr int steps = 12;
+    constexpr int steps = 10;
     const auto halves = splitCanopy();
     const Finish glazed(kCeramicHighlight, kCeramicShininess);
     glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT | GL_TEXTURE_BIT);

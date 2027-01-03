@@ -136,20 +136,19 @@ void taperedBark(const Branch& shape, bool trunk) {
 
 void mapleLeaf(const Vec& tint) {
     // Two shaded halves share the ridge from the stem to the central tip.
-    constexpr std::array<Vec, 10> edge{{
-        {0, 0, -0.77f}, {-0.54f, 0.01f, -0.43f}, {-0.80f, 0.04f, 0.29f},
+    constexpr std::array<Vec, 8> edge{{
+        {0, 0, -0.77f}, {-0.80f, 0.04f, 0.29f},
         {-0.35f, -0.06f, 0.23f}, {-0.49f, 0.03f, 0.67f}, {0, 0.14f, 1.0f},
         {0.49f, 0.03f, 0.67f}, {0.35f, -0.06f, 0.23f}, {0.80f, 0.04f, 0.29f},
-        {0.54f, 0.01f, -0.43f},
     }};
-    constexpr std::array<int, 5> left{4, 5, 0, 1, 2};
-    constexpr std::array<int, 5> right{8, 9, 0, 5, 6};
+    constexpr std::array<int, 4> left{3, 4, 0, 1};
+    constexpr std::array<int, 4> right{7, 0, 4, 5};
     meshBegin(GL_TRIANGLES);
     for (std::size_t i = 0; i + 1 < left.size(); ++i) {
         color(tint * 0.86f);
-        triangle(edge[3], edge[left[i]], edge[left[i + 1]]);
+        triangle(edge[2], edge[left[i]], edge[left[i + 1]]);
         color(tint);
-        triangle(edge[7], edge[right[i]], edge[right[i + 1]]);
+        triangle(edge[6], edge[right[i]], edge[right[i + 1]]);
     }
     meshEnd();
 }

@@ -149,7 +149,7 @@ void drawCourtReceiver(GLuint paving) {
     glBindTexture(GL_TEXTURE_2D, paving);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
     color(kPavingTint);
-    pavers(10.0f, 42.25f, 10.0f, 7.5f, 0.46f);
+    pavers(10.0f, 42.25f, 10.0f, 7.5f, 0.66f);
     glPopAttrib();
 }
 
@@ -175,20 +175,20 @@ void grounds(const PlotInfo& plot, GLuint paving) {
     glBindTexture(GL_TEXTURE_2D, paving);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
     color(kPavingTint);
-    pavers(24.0f, 40.8f, 15.0f, 3.1f, 1.4f, 0.046f);
-    pavers(0, 30.0f, 33.5f, 16.0f, 1.30f);
-    pavers(-5.875f, 42.0f, 21.75f, 8.0f, 1.30f);
-    pavers(15.875f, 42.0f, 1.75f, 8.0f, 1.30f);
+    pavers(24.0f, 40.8f, 15.0f, 3.1f, 3.0f, 0.046f);
+    pavers(0, 30.0f, 33.5f, 16.0f, 3.4f);
+    pavers(-5.875f, 42.0f, 21.75f, 8.0f, 3.1f);
+    pavers(15.875f, 42.0f, 1.75f, 8.0f, 3.1f);
     pavers(10, 38.25f, 10.0f, 0.5f, 0.65f);
-    pavers(0, 1.0f, 33.5f, 42.0f, 1.65f);
+    pavers(0, 1.0f, 33.5f, 42.0f, 3.8f);
     for (const float side : {-1.0f, 1.0f}) {
-        pavers(26.67f * side, 16.0f, 19.84f, 8.0f, 1.35f, 0.047f);
-        pavers(34.5f * side, -13.325f, 4.2f, 50.65f, 2.2f);
+        pavers(26.67f * side, 16.0f, 19.84f, 8.0f, 2.5f, 0.047f);
+        pavers(34.5f * side, -13.325f, 4.2f, 50.65f, 5.5f);
     }
-    pavers(0.0f, -41.0f, 73.2f, 4.7f, 2.2f, 0.046f);
-    pavers(0.0f, -45.35f, 13.6f, 4.0f, 2.2f);
+    pavers(0.0f, -41.0f, 73.2f, 4.7f, 5.5f, 0.046f);
+    pavers(0.0f, -45.35f, 13.6f, 4.0f, 5.5f);
     const float front = plot.depth * 0.5f;
-    pavers(0, (front + 42.0f) * 0.5f, plot.gateWidth - 0.4f, front - 42.0f, 1.0f, 0.052f);
+    pavers(0, (front + 42.0f) * 0.5f, plot.gateWidth - 0.4f, front - 42.0f, 2.5f, 0.052f);
     glPopAttrib();
 
     for (const float side : {-1.0f, 1.0f}) {
@@ -610,15 +610,22 @@ void backroomsWall(const Colliders& site, const InteriorImages& images,
 void mazeFixtures(float night) {
     constexpr int columns = 4, rows = 9;
     const Finish diffuser(Vec{0}, 0, Vec{0.56f, 0.60f, 0.32f} * (0.08f + 0.92f * night));
+    color({0.72f, 0.74f, 0.55f});
+    meshBegin(GL_QUADS);
+    meshNormal(0, -1, 0);
     for (int row = 0; row < rows; ++row) {
         for (int column = 0; column < columns; ++column) {
             const int cell = row * columns + column;
             if (cell == 7 || cell == 19 || cell == 30) continue;
             const float x = 16.6f + (column + 0.5f) * 4.5f + (row % 2 ? 0.40f : -0.35f);
             const float z = -3.8f + (row + 0.5f) * (42.6f / rows);
-            block({x, 3.025f, z}, {1.20f, 0.062f, 0.58f}, {0.72f, 0.74f, 0.55f});
+            meshVertex(x - 0.60f, 2.994f, z - 0.29f);
+            meshVertex(x + 0.60f, 2.994f, z - 0.29f);
+            meshVertex(x + 0.60f, 2.994f, z + 0.29f);
+            meshVertex(x - 0.60f, 2.994f, z + 0.29f);
         }
     }
+    meshEnd();
 }
 
 void woodenFurniture(int type) {

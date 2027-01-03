@@ -76,7 +76,7 @@ Vec ribbonSurface(float t, float across, float face) {
 }
 
 void counterform() {
-    constexpr int rings = 112;
+    constexpr int rings = 72;
     constexpr std::array<float, 6> bands{-1.0f, -0.88f, -0.69f, 0.69f, 0.88f, 1.0f};
     constexpr Vec copper{0.82f, 0.40f, 0.21f};
     constexpr Vec rose{0.52f, 0.21f, 0.14f};

@@ -346,10 +346,10 @@ python3 tools/citylab.py pack team06 --phase 3
 | Brief requirement | Team 06 implementation |
 |---|---|
 | Unit outward normals and a key to inspect them | **N** uses the actual normals and vertices emitted by the authored geometry. Hard edges use separate face normals. Curves use geometric derivatives or averaged profile tangents. [MeshNormals.cpp](src/MeshNormals.cpp), [GalleryGeometry.cpp](src/GalleryGeometry.cpp), [SurrealInterior.cpp](src/SurrealInterior.cpp), [CourtyardAnimation.cpp](src/CourtyardAnimation.cpp), [MirrorSculpture.cpp](src/MirrorSculpture.cpp) |
-| Revolution with ≥5 profile points and ≥16 slices. Bicubic patch at ≥10 × 10 with smooth vertex normals. | The basin rim uses 11 profile points, 48 angular divisions and exact seam reuse. The hall entrance canopy uses two joined 12 × 12 bicubic patches with analytic vertex normals. [CourtyardAnimation.cpp](src/CourtyardAnimation.cpp), [EntranceAwning.cpp](src/EntranceAwning.cpp) |
+| Revolution with ≥5 profile points and ≥16 slices. Bicubic patch at ≥10 × 10 with smooth vertex normals. | The basin rim uses 11 profile points, 48 angular divisions and exact seam reuse. The hall entrance canopy uses two joined 10 × 10 bicubic patches with analytic vertex normals. [CourtyardAnimation.cpp](src/CourtyardAnimation.cpp), [EntranceAwning.cpp](src/EntranceAwning.cpp) |
 | Day and night light counts, at least one moving light, and at least one attenuated point light | Four positional lights, including Counterform's moving light. The checker sees zero local lights by day and four at night. [GalleryLighting.cpp](src/GalleryLighting.cpp), [MyZone.cpp](src/MyZone.cpp) |
 | Explicit ambient, diffuse and specular per light | Each lamp has independently specified RGB components, with nonzero ambient values below its diffuse values. The show fades with `Frame::daylight`. [GalleryLighting.cpp](src/GalleryLighting.cpp) |
-| Readable night route to ≥2 buildings, visible landmark, a pool of point light, and ≥3 emissive surfaces | Visitor-height gate view shows the paths, Exhibition Hall, Print Room and Unfolding. Hall jambs, the Print Room lamps, Backrooms doorway, paving studs and moving lens emit after dusk. The 10 × 7.5 m fountain receiver places a vertex at most 0.46 m apart per grid axis. [GalleryLighting.cpp](src/GalleryLighting.cpp), [MyZone.cpp](src/MyZone.cpp) |
+| Readable night route to ≥2 buildings, visible landmark, a pool of point light, and ≥3 emissive surfaces | Visitor-height gate view shows the paths, Exhibition Hall, Print Room and Unfolding. Hall jambs, the Print Room lamps, Backrooms doorway, paving studs and moving lens emit after dusk. The 10 × 7.5 m fountain receiver places a vertex at most 0.66 m apart per grid axis. [GalleryLighting.cpp](src/GalleryLighting.cpp), [MyZone.cpp](src/MyZone.cpp) |
 | Matte, semi-gloss, polished and emissive materials | The fountain court groups matte basalt and limestone, glazed mosaic and polished water or metal under the same lamp. See the material table. [GalleryLighting.h](src/GalleryLighting.h), [CourtyardAnimation.cpp](src/CourtyardAnimation.cpp) |
 | Day shadows from ≥3 objects including ≥2 buildings. Point-light and moving shadows. | All three buildings and the moving Counterform cast projected sun shadows. The bollard beside the fountain casts a divergent shadow from the courtyard lamp. [GalleryShadows.cpp](src/GalleryShadows.cpp) |
 | ≥4 texture images on ≥4 surfaces, a real-scale repeat, mipmaps, and texture on a required curved surface | Eight distinct images on eight surfaces. The ninth texture object uploads a second copy of the limestone image for the filter study. Both required curved surfaces are textured. [Texture table](#textures) |
@@ -406,12 +406,12 @@ Textures are created or loaded through the SDK in `FoldGallery::init()`. The exi
 
 #### Hand calculation of a face normal and one light
 
-Use a hand-emitted forecourt cell in `pavers()`, at column 11 and row 19 of the 21 × 26 main paving grid. Its near-left corner is `A = (0.797619, .045, −8.692308)`. Its next two vertices are `B = A + (1.595238, 0, 0)` and `C = A + (1.595238, 0, −1.615385)`. Thus `(B−A) × (C−A) = (0, 2.576923, 0)` and the unit normal is `N = (0,1,0)` as submitted to OpenGL.
+Use a hand-emitted forecourt cell in `pavers()`, at column 5 and row 9 of the 9 × 12 main paving grid. Its near-left corner is `A = (1.861111, .045, −9.5)`. Its next two vertices are `B = A + (3.722222, 0, 0)` and `C = A + (3.722222, 0, −3.5)`. Thus `(B−A) × (C−A) = (0, 13.027778, 0)` and the unit normal is `N = (0,1,0)` as submitted to OpenGL.
 
-At full night, light 1 lies at `Q = (0, 4.65, −8)`. The vector `Q−A = (−.797619, 4.605, .692308)` has length 4.724565 m, so `max(N·L,0) = 4.605 / 4.724565 = .974693`, and `a = 1 / (1 + .035d + .003d²) = .811475`. Before sampling the texture, the two RGB contributions of light 1 are
+At full night, light 1 lies at `Q = (0, 4.65, −8)`. The vector `Q−A = (−1.861111, 4.605, 1.5)` has length 5.188426 m, so `max(N·L,0) = 4.605 / 5.188426 = .887552`, and `a = 1 / (1 + .035d + .003d²) = .792171`. Before sampling the texture, the two RGB contributions of light 1 are
 
-- `a × materialAmbient × lightAmbient = (.131459, .071410, .037044)`.
-- `a × max(N·L,0) × materialDiffuse × lightDiffuse = (.711845, .508099, .295416)`.
+- `a × materialAmbient × lightAmbient = (.128332, .069711, .036163)`.
+- `a × max(N·L,0) × materialDiffuse × lightDiffuse = (.632784, .451667, .262605)`.
 
 The matte material has zero specular RGB. Fixed-function lighting accumulates the other sources and clamps the primary color. The limestone texture then modulates that color.
 
@@ -435,7 +435,7 @@ The canopy's master control net is in hall-local metres. Columns progress along 
 | 2 | (−4.4, 4.6, 17.30) | (−2, 5.65, 17.55) | (2, 5.95, 17.55) | (4.4, 4.6, 17.30) |
 | 3 | (−4.7, 4.5, 17.90) | (−2, 5.9, 18.25) | (2, 5.9, 18.25) | (4.7, 4.5, 17.90) |
 
-At `u = .5`, the Bernstein weights are `(1,3,3,1)/8`. The four weighted row points are `(0, 5, 15.92)`, `(0, 5.375, 16.65)`, `(0, 5.5, 17.4875)` and `(0, 5.55, 18.1625)`. Applying the same weights in V gives `S(.5,.5) = (0, 5.396875, 17.061875)` in hall space, or `(0, 5.396875, −7.938125)` in plot space. The midpoint sphere uses the hand-computed constants. Each half uses a 13 × 13 sample grid, with 288 triangles per side. The top winding gives `normalize(Sv × Su)`. The underside reverses the winding and normal.
+At `u = .5`, the Bernstein weights are `(1,3,3,1)/8`. The four weighted row points are `(0, 5, 15.92)`, `(0, 5.375, 16.65)`, `(0, 5.5, 17.4875)` and `(0, 5.55, 18.1625)`. Applying the same weights in V gives `S(.5,.5) = (0, 5.396875, 17.061875)` in hall space, or `(0, 5.396875, −7.938125)` in plot space. The midpoint sphere uses the hand-computed constants. Each half uses a 11 × 11 sample grid, with 200 triangles per side. The top winding gives `normalize(Sv × Su)`. The underside reverses the winding and normal.
 
 For the **C¹ join**, splitting rows at U = .5 by de Casteljau creates left controls `A` and right controls `B`. For each row `j`, `A[j][3] = B[j][0]` and `3(A[j][3]−A[j][2]) = 3(B[j][1]−B[j][0])`. The shared U tangents for the four rows are `(4.05,0,0)`, `(4.5,.15,0)`, `(4.8,.1125,0)` and `(5.025,0,0)`. The two sides use the same seam curve in V, so its V derivatives match along the join as well.
 
